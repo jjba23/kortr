@@ -29,7 +29,7 @@ the software renderer runs on any CPU.
 *The Amber Coast demo.*  Setup, tick 1 and tick 2, drawn by the software
 renderer with no GPU.  The map frames are actual BMP files written by
 =kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions were added
-when the GIF was assembled.  A still frame lives at [[file:docs/demo.png][docs/demo.png]].
+when the GIF was assembled.  A still frame lives at =docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
