@@ -79,9 +79,10 @@ instead.
   the 5,000-province case, BMP encoding, and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime: bad callback arguments, setup-only scenarios,
-  the demo setup and ticks, module reset with a full-then-setup-only reload, a
-  missing =tick=, a missing scenario module, a captured Scheme exception,
-  picking, colours and renderer-host selection.
+  the Dutch demo setup and ticks, island ring counts, shared-edge and linked
+  neighbours, module reset with a full-then-setup-only reload, a missing =tick=,
+  a missing scenario module, a captured Scheme exception, picking (including
+  Texel as part of Noord-Holland), colours and renderer-host selection.
 - *=tests/scenario.rs=*: another custom-main process that runs a real scenario
   through `Scenario::run_with_host` with a stub Compatibility backend on an
   integrated adapter, checks the quality plan, output BMP and backend call, and
@@ -113,7 +114,7 @@ green run.
 | =src/render/software.rs= | Software backend: viewport, scanline rasteriser, palette, borders, picking frame |
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks, render, write, report |
 | =src/main.rs= | Command line parsing, summary printing, exit codes |
-| =examples/demo/= | The Amber Coast map, rules and walkthrough |
+| =examples/demo/= | The Netherlands map (12 provinces and 3 sea zones), rules and walkthrough |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The two Guile integration tests |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
@@ -125,9 +126,11 @@ green run.
 1. Create =map.kortr= with =map "Name"= and =size W H= before any province.
 2. Declare each province with =province KEY "Display Name" land|sea= followed by
    one or more =polygon x y ...= lines.
-3. For neighbours, share complete polygon edges.  For straits or an island
-   drawn inside a sea zone, add =link KEY_A KEY_B=.  Declare an island after
-   its sea so it paints on top.
+3. For neighbours, share complete polygon edges.  Extra =polygon= rings of one
+   province are islands of that province and need no link.  For a sea zone
+   under the land, a separate island province or a strait, declare the sea
+   before the land and add =link KEY_A KEY_B=.  The land and its island rings
+   then paint over the sea.
 4. Remember keys are ASCII letters, digits, =_= and =-=, at most 64 characters;
    use quoted strings for display names and =#= for comments.
 5. Run =kortr <dir> --out /tmp/check.bmp= and inspect the result.  Map errors
@@ -205,7 +208,8 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    account's conventions (default branch =trunk=, issues on, wiki off, secret
    scanning on, squash/rebase merges, delete branch on merge).
 
-The 0.1.0 release is the first release cut with this ritual.
+The 0.1.0 release was the first release cut with this ritual; 0.2.0 follows
+the same steps.
 
 * Commit messages and style
 

@@ -16,9 +16,10 @@ and pixels live in Rust; the rules live in GNU Guile Scheme.
 
 * Is Kortr a game?
 
-No.  It is an engine for making map-centred strategy games.  The Amber Coast in
-=examples/demo/= is a small worked scenario, not a product.  Games built on
-Kortr bring their own maps, rules, scenarios and interface.
+No.  It is an engine for making map-centred strategy games.  The Netherlands in
+=examples/demo/= is a worked scenario with twelve real province outlines, not a
+product.  Games built on Kortr bring their own maps, rules, scenarios and
+interface.
 
 * Who is it for?
 
@@ -41,12 +42,12 @@ string keys, and one synchronous borrow of the campaign.
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.1.0 yet; they are the next milestone.  The
+backends are not implemented in 0.2.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.1.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.2.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -64,7 +65,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.1.0.  The fallback ladder deliberately
+Because no native backend is built in 0.2.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -76,10 +77,13 @@ input and UI are milestones for later.
 
 * How do I make islands and straits?
 
-Give a province more than one =polygon= line for islands.  An island whose ring
-sits inside a sea zone shares no edge with the sea, so declare it after the sea
-(in file order) and add =link island_key sea_key=.  The same =link= directive
-adds a strait between two provinces that share no edge.  Links are two-way and
+Give a province more than one =polygon= line for islands that belong to it: the
+Wadden islands are rings of Friesland and Groningen, Texel is a ring of
+Noord-Holland, and Zeeland's detached land is split across three rings.  Extra
+rings of the same province need no link.  A sea zone
+under the land, a separate island province or a strait shares no edge with the
+land, so add =link KEY_A KEY_B= between the provinces.  Declare sea zones before
+the land so land and island rings paint over them.  Links are two-way and
 unknown keys or self-links are errors with line numbers.
 
 * How does Kortr find province borders?
@@ -99,10 +103,11 @@ machine.
 * What are the limits?
 
 Up to 65,535 provinces (16-bit IDs; 65,535 is reserved for "no province" in ID
-buffers).  No polygon holes yet; islands are several outer rings.  Coordinates
-are integers, polygons with zero area are rejected, and overlapping or
-self-intersecting polygons are not repaired.  Output frames are at most 8,192
-pixels per side and 16,777,216 pixels total.
+buffers).  No polygon holes yet; islands are several outer rings, and the demo
+fills the tiny Baarle-Nassau/Baarle-Hertog enclave.  Coordinates are integers,
+polygons with zero area are rejected, and overlapping or self-intersecting
+polygons are not repaired.  Output frames are at most 8,192 pixels per side and
+16,777,216 pixels total.
 
 * Why is it called Kortr?
 

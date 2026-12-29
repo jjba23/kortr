@@ -38,7 +38,7 @@ colours and what each tick does.  This page is the map of the documentation.
   neighbour comparison for borders, and picking from the same buffer.
 - *Hardware tiers* are chosen by policy: =auto= tries =native=, then
   =compatibility=, then =software=.  Only the software tier is implemented in
-  0.1.0; the other two are contracts with a tested fallback ladder and backend
+  0.2.0; the other two are contracts with a tested fallback ladder and backend
   seam.
 
 * Documentation pages

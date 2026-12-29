@@ -233,17 +233,18 @@ impl Map {
     /// Parse the line-oriented `.kortr` map format.
     ///
     /// ```text
-    /// map "The Amber Coast"
-    /// size 960 600
-    /// province northwatch "Northwatch" land
-    /// polygon 160 64  310 84  325 238  130 210
+    /// map "The Netherlands"
+    /// size 1440 810
+    /// province groningen "Groningen" land
+    /// polygon 960 71  1022 127  1022 187  914 139
     /// ```
     ///
-    /// A province may have more than one `polygon` line (for islands).  The
-    /// `size` line must come before the first province.  A `link KEY_A KEY_B`
-    /// line adds a two-way neighbour link for a strait or an island that
-    /// shares no edge with the surrounding sea zone; links may appear before
-    /// or after the provinces they name.
+    /// A province may have more than one `polygon` line (for islands, such as
+    /// Texel as a ring of Noord-Holland).  The `size` line must come before the
+    /// first province.  A `link KEY_A KEY_B` line adds a two-way neighbour link
+    /// for a strait, a separate island province, or a sea zone that shares no
+    /// edge with the land; links may appear before or after the provinces they
+    /// name.
     pub fn parse(source: &str) -> Result<Self, MapError> {
         let mut name = "Unnamed map".to_owned();
         let mut seen_name = false;
@@ -901,7 +902,7 @@ mod tests {
 
     #[test]
     fn validates_keys() {
-        assert!(is_valid_key("north_sea-2"));
+        assert!(is_valid_key("noord_holland-2"));
         assert!(!is_valid_key(""));
         assert!(!is_valid_key("two words"));
         assert!(!is_valid_key("café"));

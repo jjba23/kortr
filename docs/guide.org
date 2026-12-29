@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.1.0 release provides.
+documents every file, callback and option the 0.2.0 release provides.
 
 * 1. Install and build
 
@@ -51,7 +51,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.1.0
+kortr --version                         # kortr 0.2.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -59,20 +59,22 @@ so other Unix-like systems with Guile 3.0 are expected to work.
 
 * 2. Your first run
 
-The repository ships with the *Amber Coast* demo: a 960×600 map with 16
-provinces (12 land, 4 sea), three realms and two ticks of expansion.
+The repository ships with *The Netherlands* demo: a 1440×810 map with 15
+provinces (12 land, 3 sea), detailed real-world outlines including Texel, the
+Wadden islands and the Zeeland delta, three realms and two ticks of expansion.
+The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions.
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 #+end_src
 
 #+begin_example
-scenario: The Amber Coast
-provinces: 16
+scenario: The Netherlands
+provinces: 15
 realms: 3 (12 owned provinces)
 ticks: 2
 renderer: software
-wrote: /tmp/kortr-demo.bmp (1280x720, 12.2 ms)
+wrote: /tmp/kortr-demo.bmp (1280x720, 15.1 ms)
 #+end_example
 
 Open =/tmp/kortr-demo.bmp= in any image viewer, or convert it:
@@ -83,10 +85,14 @@ magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png    # ImageMagick 7
 
 Watch the story tick by tick by changing =--ticks=:
 
-- =--ticks 0=: only =setup= runs.  Aurora, Vesper and Sylva hold their
-  starting provinces; the rest of the land is neutral.
-- =--ticks 1=: each realm claims its first frontier province.
-- =--ticks 2=: all twelve land provinces are claimed; the sea stays free.
+- =--ticks 0=: only =setup= runs.  Frisia holds Groningen, Friesland and
+  Drenthe; Holland holds Noord-Holland, Zuid-Holland and Utrecht; Brabant holds
+  Noord-Brabant.  The other five land provinces and the three sea zones are
+  neutral.
+- =--ticks 1=: each realm claims its first frontier province: Frisia takes
+  Overijssel, Holland takes Flevoland and Brabant takes Gelderland.
+- =--ticks 2=: Holland takes Zeeland and Brabant takes Limburg; all twelve land
+  provinces are claimed, while the sea stays free.
 
 Run the test suite with:
 
@@ -118,20 +124,21 @@ The =.kortr= format is line-oriented text.  Each non-empty line starts with a
 directive:
 
 #+begin_src text
-map "The Amber Coast"
+map "A Dutch Coast"
 size 960 600
 
-province northwatch "Northwatch" land
-polygon 160 64  310 84  325 238  130 210
+province wadden_sea "The Wadden Sea" sea
+polygon 0 0  960 0  960 40  300 40  120 80  0 80
 
-province north_sea "The North Sea" sea
-polygon 0 0  960 0  960 70  810 70  680 90  500 58  310 84  160 64  0 64
+province groningen "Groningen" land
+polygon 120 80  300 70  320 200  140 220
+polygon 170 46  205 46  200 58  172 58
 
-province north_isle "North Isle" land
-polygon 600 20  640 20  640 52  600 52
-
-link north_isle north_sea
+link groningen wadden_sea
 #+end_src
+
+The full demo map in =examples/demo/map.kortr= uses the same rules on the
+twelve Dutch provinces, with dozens of shared edges along real land borders.
 
 ** Syntax
 
@@ -162,11 +169,17 @@ link north_isle north_sea
   is not enough.  This removes the need for a hand-written adjacency table for
   ordinary borders.
 - *Several rings are allowed.*  A province can have more than one =polygon=
-  line, which is how islands are drawn.  Polygons do not have holes.
-- *Islands and straits need a link.*  An island ring inside a sea zone shares no
-  edge with the sea polygon, so edge topology alone gives it no neighbours.
-  Declare the island after the sea so its ring paints over the sea, then add
-  =link island sea=.  Use =link= for strait crossings too.
+  line, which is how islands are drawn.  Extra rings belong to the same
+  province and need no =link=: Texel is a ring of Noord-Holland, the Wadden
+  islands are rings of Friesland and Groningen, and Zeeland's detached land is
+  split across three rings.  Polygons do not have holes.  Declare the sea zone
+  before the land so island rings paint over the sea.
+- *Separate islands, sea zones and straits need a link.*  A sea zone under the
+  land, a separate island province or a strait shares no complete edge with its
+  neighbour, so edge topology alone gives it no neighbours.  Add =link KEY_A
+  KEY_B= for coastal provinces and crossings.  The demo links =north_sea=,
+  =wadden_sea= and =zeeland_delta= to the coast; the three sea zones also share
+  edges with each other.
 - *Links are bidirectional and checked.*  A duplicate link is harmless.  An
   unknown province key, a self-link, a malformed key or a wrong token count is
   an error that names the line.
@@ -180,7 +193,8 @@ link north_isle north_sea
 
 - Up to 65,535 provinces (16-bit IDs; =65535= is reserved for "no province" in
   ID buffers).
-- No holes inside a polygon, no automatic polygon repair, no floating-point
+- No holes inside a polygon (the demo map fills the tiny Baarle-Nassau/
+  Baarle-Hertog enclave), no automatic polygon repair, no floating-point
   coordinates.
 - Map syntax, range, topology and link errors carry a 1-based line number
   whenever the parser knows the offending line.  General errors, such as a
@@ -198,14 +212,14 @@ optionally, =tick=.  A minimal complete file:
   #:export (setup tick))
 
 (define (setup)
-  (set-realm-color! "aurora" "#3f7fd1")
+  (set-realm-color! "frisia" "#3f7fd1")
   (for-each (lambda (province)
-              (set-province-owner! province "aurora"))
-            '("northwatch" "frostmere" "westreach")))
+              (set-province-owner! province "frisia"))
+            '("groningen" "friesland" "drenthe")))
 
 (define (tick _tick)
-  (unless (province-owner "highfen")
-    (set-province-owner! "highfen" "aurora")))
+  (unless (province-owner "overijssel")
+    (set-province-owner! "overijssel" "frisia")))
 #+end_src
 
 ** Lifecycle
@@ -282,7 +296,7 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.1.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.2.0= and exits with status 0. |
 
 Exit status is 0 on success and 2 for errors.  Errors are printed to standard
 error as =kortr: ...=.  Renderer selection happens before Guile starts, so an
@@ -298,10 +312,10 @@ Examples:
 kortr examples/demo --ticks 0
 
 # Render a 1080p image after three ticks
-kortr examples/demo --ticks 3 --size 1920x1080 --out /tmp/amber.bmp
+kortr examples/demo --ticks 3 --size 1920x1080 --out /tmp/netherlands.bmp
 
 # Request software explicitly
-kortr examples/demo --renderer software --out /tmp/amber.bmp
+kortr examples/demo --renderer software --out /tmp/netherlands.bmp
 
 # Ask for a tier that is not built yet (exits 2 with a clear message)
 kortr examples/demo --renderer native
@@ -374,7 +388,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.1.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.2.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =scenario does not define the (kortr scenario) module= | The rules file lacks =(define-module (kortr scenario) ...)= | Add the module definition; see the example above |
 | =scenario does not export a `setup` procedure= | The module does not export =setup=, or a reload file lacks it | Export =setup= from =(kortr scenario)= |
 | A tick does nothing after reloading a setup-only file | That file has no =tick= export | Expected: loading resets the scenario module and its exports |

@@ -1,4 +1,4 @@
-;;; The Amber Coast -- example game rules for Kortr.
+;;; The Netherlands -- example game rules for Kortr.
 ;;;
 ;;; Rust calls (setup) once after loading this file, then (tick n) once for
 ;;; every campaign tick.  The engine owns provinces and ownership storage;
@@ -9,25 +9,25 @@
   #:use-module (srfi srfi-1)
   #:export (setup tick))
 
-(define realms '("aurora" "vesper" "sylva"))
+(define realms '("frisia" "holland" "brabant"))
 
 (define (setup)
   ;; A realm's colour can be set before or after its first province.
-  (set-realm-color! "aurora" "#3f7fd1")
-  (set-realm-color! "vesper" "#cb5946")
-  (set-realm-color! "sylva" "#4b9a68")
+  (set-realm-color! "frisia" "#3f7fd1")
+  (set-realm-color! "holland" "#cb5946")
+  (set-realm-color! "brabant" "#4b9a68")
 
   ;; Starting holdings.  Every argument is a stable province key, never an
   ;; array index, so reordering provinces in map.kortr cannot break the rules.
   (for-each (lambda (province)
-              (set-province-owner! province "aurora"))
-            '("northwatch" "frostmere" "westreach"))
+              (set-province-owner! province "frisia"))
+            '("groningen" "friesland" "drenthe"))
 
   (for-each (lambda (province)
-              (set-province-owner! province "vesper"))
-            '("eastmarch" "suncoast" "southgate"))
+              (set-province-owner! province "holland"))
+            '("noord_holland" "zuid_holland" "utrecht"))
 
-  (set-province-owner! "kingsmere" "sylva"))
+  (set-province-owner! "noord_brabant" "brabant"))
 
 ;; An unowned land province with at least one land neighbour in `realm`.
 (define (frontier? province realm)

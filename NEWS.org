@@ -10,6 +10,48 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.2.0 — 2026-12-29
+
+The demo scenario becomes a detailed map of the Netherlands: all twelve Dutch
+provinces, Texel, the Wadden islands and the separate Zeeland land rings are
+drawn from real outlines.
+
+** Changed
+
+- The demo map in =examples/demo/map.kortr= is now *The Netherlands*: twelve
+  land provinces with detailed real-world outlines (adapted from Eurostat GISCO
+  NUTS 2021 level-2 regions) and three sea zones (=north_sea=, =wadden_sea= and
+  =zeeland_delta=).  Texel, the Wadden islands and the separate Zeeland land
+  rings are extra polygon rings of their provinces; the twelve land provinces
+  have 23 shared-edge border pairs and the coast uses explicit =link= lines.
+- The demo rules now play *Frisia*, *Holland* and *Brabant* over the Dutch
+  provinces: seven provinces at setup, three claims on tick 1 and two on tick 2,
+  so all twelve land provinces are owned after two ticks.
+- The README animated GIF and =docs/demo.png= now show the Netherlands map.
+  The GIF covers setup, tick 1 and tick 2, and the still image matches the
+  release render at 1280×720.
+- =tests/script.rs= now checks the Dutch map: 15 provinces, the complete
+  neighbour graph (all 23 shared-edge land borders, 9 coastal links and 2 sea
+  seams), all ring counts, setup and both ticks, picking Texel as part of
+  Noord-Holland, colours and the sea corner.
+- Documentation snippets and the map format guide now explain island rings of
+  one province, sea zones under the land, and links to the coast.
+
+** Verified
+
+- =cargo fmt --all -- --check=, =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and =cargo test --locked=
+  pass (24 unit tests plus both integration tests).
+- The README and guide map/rules snippets run; a fresh 1280×720 tick-2 render
+  matches =docs/demo.png= pixel for pixel.
+- The release binary renders the 15-province demo at 1280×720 in 15.1 ms.
+
+** Known limitations
+
+- The engine limits are unchanged from 0.1.0: no window or UI, no GPU
+  renderer, no save games or map modes, no polygon holes or map importer, and
+  Linux only.
+
 * 0.1.0 — 2026-12-29
 
 The first public release: a working vertical slice from a plain map file,

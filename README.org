@@ -23,13 +23,16 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 960 :alt Animated demo of Kortr rendering the Amber Coast map while Guile Scheme rules run setup and two ticks, spreading three realm colours across twelve land provinces
+#+attr_html: :width 960 :alt Animated demo of Kortr rendering the map of the Netherlands with twelve provinces, the Wadden islands and the Zeeland delta while Guile Scheme rules run setup and two ticks, spreading three realm colours across the land provinces
 [[file:docs/demo.gif]]
 
-*The Amber Coast demo.*  Setup, tick 1 and tick 2, drawn by the software
-renderer with no GPU.  The map frames are actual BMP files written by
-=kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions were added
-when the GIF was assembled.  A still frame lives at =docs/demo.png=.
+*The Netherlands demo.*  Setup, tick 1 and tick 2, drawn by the software
+renderer with no GPU.  All twelve Dutch provinces have detailed real-world
+outlines, with Texel, the Wadden islands and the separate Zeeland land rings,
+and three sea zones surround the coast.  The map frames are actual BMP files
+written by =kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions
+were added when the GIF was assembled.  A still frame lives at
+=docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
@@ -62,7 +65,7 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.1.0 is the foundation, not a finished engine.  It proves the whole
+Version 0.2.0 is the foundation, not a finished engine.  It proves the whole
 data flow from a map file, through Scheme rules, to a rendered image.
 
 ** Works now
@@ -113,7 +116,7 @@ reader can go as deep as they need:
 | [[file:docs/contributing.org][Contributing]] | Development setup, the test suite, a map of the source, how to add maps, callbacks or backends, and the release ritual |
 | [[file:docs/faq.org][FAQ]] | Short answers about scope, GPUs, speed, islands, data and getting help |
 | [[file:docs/index.org][Documentation index]] | Every document in one place |
-| [[file:NEWS.org][Changelog]] | Release notes, starting with v0.1.0 |
+| [[file:NEWS.org][Changelog]] | Release notes for every version |
 | [[file:LICENSE][License]] | The MIT license text |
 
 * Installation and requirements
@@ -159,7 +162,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.1.0
+kortr --version        # kortr 0.2.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -168,8 +171,9 @@ with =cargo run --release -- ...=.
 
 * Quick start: your first map in under a minute
 
-The worked example is [[file:examples/demo/map.kortr][The Amber Coast]], a 16-province map
-(twelve land, four sea) with three realms and two ticks of expansion:
+The worked example is [[file:examples/demo/map.kortr][The Netherlands]], a 15-province map
+(twelve land, three sea) with detailed outlines of all twelve Dutch provinces,
+three realms and two ticks of expansion:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -179,17 +183,21 @@ You will see a summary like this (timing from a release build on an AMD
 Ryzen 5 7640U):
 
 #+begin_example
-scenario: The Amber Coast
-provinces: 16
+scenario: The Netherlands
+provinces: 15
 realms: 3 (12 owned provinces)
 ticks: 2
 renderer: software
-wrote: /tmp/kortr-demo.bmp (1280x720, 12.2 ms)
+wrote: /tmp/kortr-demo.bmp (1280x720, 15.1 ms)
 #+end_example
 
 =examples/demo/map.kortr= is the world; [[file:examples/demo/rules.scm][rules.scm]]
-is the policy.  The output is a 24-bit BMP that any image viewer opens.  To
-convert it to PNG (ImageMagick 7; use =convert= on ImageMagick 6):
+is the policy.  The outlines are adapted from the Eurostat GISCO NUTS 2021
+level-2 regions; Texel, the Wadden islands and the separate Zeeland land rings
+are extra polygon rings of their provinces, and land borders share complete
+edges so the engine derives the province graph from the shapes.  The output is
+a 24-bit BMP that any image viewer opens.  To convert it to PNG (ImageMagick 7;
+use =convert= on ImageMagick 6):
 
 #+begin_src sh
 magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png
@@ -203,9 +211,12 @@ cargo run --release -- examples/demo --ticks 1 --out /tmp/tick1.bmp
 cargo run --release -- examples/demo --ticks 2 --out /tmp/tick2.bmp
 #+end_src
 
-At setup, three realms hold their starting provinces.  On tick 1 each realm
-claims its first frontier province; on tick 2 all twelve land provinces are
-claimed, while the sea stays unowned.  Run the checks with:
+At setup, Frisia holds Groningen, Friesland and Drenthe; Holland holds
+Noord-Holland, Zuid-Holland and Utrecht; and Brabant holds Noord-Brabant.  On
+tick 1 each realm claims its first frontier province: Overijssel, Flevoland and
+Gelderland.  On tick 2 Holland takes Zeeland and Brabant takes Limburg, so all
+twelve land provinces are claimed while the sea stays unowned.  Run the checks
+with:
 
 #+begin_src sh
 cargo test
@@ -235,7 +246,7 @@ OPTIONS:
 | =--size WxH= | Output size for =--out=.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
 | =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.1.0=. |
+| =-V=, =--version= | Print =kortr 0.2.0=. |
 
 Exit status is 0 on success and 2 for a usage, map, rule, renderer or output
 error.  Errors go to standard error and name the cause:
@@ -260,44 +271,46 @@ examples/demo/
 #+end_example
 
 =map.kortr= describes geography; =rules.scm= decides policy.  The engine never
-hard-codes "Aurora" or "Vesper": those names come from the Scheme file.
+hard-codes "Frisia" or "Holland": those names come from the Scheme file.
 
 ** Map format at a glance
 
+A small map shows the shape of the file (the full demo in
+=examples/demo/map.kortr= has 15 provinces and detailed outlines):
+
 #+begin_src text
-map "The Amber Coast"
+map "A Dutch Coast"
 size 960 600
 
-province northwatch "Northwatch" land
-polygon 160 64  310 84  325 238  130 210
+province wadden_sea "The Wadden Sea" sea
+polygon 0 0  960 0  960 40  300 40  120 80  0 80
 
-province north_sea "The North Sea" sea
-polygon 0 0  960 0  960 70  810 70  680 90  500 58  310 84  160 64  0 64
+province groningen "Groningen" land
+polygon 120 80  300 70  320 200  140 220
+polygon 170 46  205 46  200 58  172 58
 
-# An island drawn inside the sea zone needs its own polygon and a link.
-province north_isle "North Isle" land
-polygon 600 20  640 20  640 52  600 52
-
-link north_isle north_sea
+link groningen wadden_sea
 #+end_src
 
 - Coordinates are integer map units, origin at the top left, =y= growing down.
-- A province may have several =polygon= lines (islands).  An island drawn inside
-  a sea zone should come after the sea in the file so its ring paints over the
-  sea, and it needs a =link= to the sea.
+- A province may have several =polygon= lines (islands).  Extra rings belong to
+  the same province and need no =link=; the island is painted when the province
+  is painted.  Declare the sea zone before the land so an island ring paints
+  over the sea.
 - Two provinces become neighbours when they share a complete polygon edge (in
   either direction).  Sharing only a corner is not enough.
-- =link KEY_A KEY_B= adds a two-way neighbour link.  Use it for straits and
-  for islands drawn inside a sea zone, whose rings share no edge with the sea.
-  Links may appear before or after the provinces they name; unknown keys and
-  self-links are errors.
+- =link KEY_A KEY_B= adds a two-way neighbour link.  Use it for straits, for a
+  separate island province, or for sea zones that lie under the land (as the
+  three sea zones in the demo do).  Links may appear before or after the
+  provinces they name; unknown keys and self-links are errors.
 - Keys use ASCII letters, digits, =_= and =-=, up to 64 characters.  Names are
   quoted Unicode strings; =#= starts a comment; a quoted name may use =\"= and
   =\\=.
 - Every error found on a known line reports its 1-based line number, including
   unknown keys in a link, zero-area polygons and provinces without a polygon.
-- Limits: 65,535 provinces; no holes inside a polygon; no automatic repair of
-  overlaps or self-intersections.
+- Limits: 65,535 provinces; no holes inside a polygon (the demo fills the tiny
+  Baarle-Nassau/Baarle-Hertog enclave); no automatic repair of overlaps or
+  self-intersections.
 
 The full grammar and all limits are in the [[file:docs/guide.org][User guide]].
 
@@ -326,15 +339,15 @@ optionally, =tick=:
   #:export (setup tick))
 
 (define (setup)
-  (set-realm-color! "aurora" "#3f7fd1")
+  (set-realm-color! "frisia" "#3f7fd1")
   (for-each (lambda (province)
-              (set-province-owner! province "aurora"))
-            '("northwatch" "frostmere" "westreach")))
+              (set-province-owner! province "frisia"))
+            '("groningen" "friesland" "drenthe")))
 
 (define (tick _tick)
-  ;; Every tick, Aurora takes Highfen if it is still free.
-  (unless (province-owner "highfen")
-    (set-province-owner! "highfen" "aurora")))
+  ;; Every tick, Frisia takes Overijssel if it is still free.
+  (unless (province-owner "overijssel")
+    (set-province-owner! "overijssel" "frisia")))
 #+end_src
 
 - =setup= runs once after the file is evaluated.  =tick= receives the 1-based
@@ -368,7 +381,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.1.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.2.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -441,7 +454,7 @@ src/render/plan.rs      tiers, fallback ladder, quality profiles
 src/render/software.rs  scanline renderer, palette, picking
 src/scenario.rs         run one scenario directory (run_with_host)
 src/main.rs             command line
-examples/demo/          the Amber Coast map and its rules
+examples/demo/          the Netherlands map and its rules
 tests/script.rs         end-to-end rules and callback check with libguile
 tests/scenario.rs       scenario run through a stub Compatibility host
 docs/                   guide, rendering, architecture, contributing, FAQ, index

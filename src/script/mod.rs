@@ -13,10 +13,10 @@
 //! ```scheme
 //! (use-modules (kortr engine))
 //!
-//! (set-realm-color! "aurora" "#3f7fd1")
-//! (set-province-owner! "northwatch" "aurora")
-//! (province-neighbors "northwatch")   ; => ("frostmere" "westreach" ...)
-//! (province-owner "northwatch")       ; => "aurora"
+//! (set-realm-color! "frisia" "#3f7fd1")
+//! (set-province-owner! "groningen" "frisia")
+//! (province-neighbors "groningen")   ; => ("friesland" "drenthe" ...)
+//! (province-owner "groningen")       ; => "frisia"
 //! ```
 //!
 //! Boundary rules:
