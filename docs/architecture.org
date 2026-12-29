@@ -36,7 +36,8 @@ rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours, clock
 
 | Layer | Owns | Must not do |
 |-------+------+-------------|
-| Rust map core | Scheme/Lisp reader, schema, geometry, keys, shared-edge and explicit-link neighbours, bounds, localized names, date-aware province data | game policy |
+| Rust map core | static S-expression reader, schema, geometry, keys, shared-edge and explicit-link neighbours, bounds, localized names, date-aware province data | game policy |
+| Guile map sandbox | evaluating map programs (helpers, macros, SRFI-1, match) under pure bindings and time/allocation limits | file, network, process, clock or random access; mutate Rust state directly |
 | Rust campaign | dense owner array, realm table, invariants, clock, save/load | per-pixel or per-frame geometry work |
 | Guile rules | setup, tick policy, colours, realm languages, future events | hold Rust pointers, run inside pixel loops |
 | Renderer | tier choice, quality profile, IDs, palette, borders, output | change campaign state |
@@ -45,9 +46,11 @@ rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours, clock
 checks.  Scheme gives rules that a designer can read and change without
 touching the engine.  A rule names provinces by stable keys; the engine can
 change storage layout, add fields or move to GPU tiles without breaking the
-rules.  Maps use Scheme/Lisp syntax too, but as a pure data datum read by a
-deterministic Rust S-expression reader, not as executed code: the map stays
-data, while Rust keeps every invariant.
+rules.  Maps use Scheme/Lisp syntax too: a `map.scm` program is evaluated in a
+fresh `(ice-9 sandbox)` module (pure bindings, SRFI-1 and `(ice-9 match)`), its
+final value is a `(map ...)` datum, and Rust validates every invariant.  A
+single quoted datum takes a fast deterministic Rust data-parser path with
+1-based line numbers.
 
 ** Determinism
 
@@ -62,19 +65,27 @@ property:
 - Rendering may use floats; simulation state may not depend on rendered pixels.
 - The Scheme rules are part of the simulation, so rule callbacks must be called
   in a fixed order with explicit tick numbers.
-- Map data is read, not executed: no random, time or hash-order dependence can
-  enter a map at load time, and the state hash covers map identity, the clock,
-  realms (sorted by key), owners and realm languages with explicit
-  little-endian bytes.
+- Map programs run in a sandbox without file, network, process, clock or random
+  bindings, with time and allocation limits; static map data is read directly.
+  The state hash covers map identity, the clock, realms (sorted by key), owners
+  and realm languages with explicit little-endian bytes.
 
 * 3. Map data
 
-`map.scm` is a pure Scheme/Lisp datum: a quoted `(map ...)` form read by the
-deterministic Rust reader in =src/sexp.rs= and validated by the schema parser
-in =src/map.rs=.  The reader supports lists, symbols, strings, integers, ='=
-quotes, =;= comments, nested =#|= comments and =#;= datum comments, and keeps
-a 1-based line number on every datum so map errors point at the offending
-form.  It never evaluates code and does not need Guile.
+`map.scm` is a Scheme/Lisp program whose final value is a `(map ...)` datum.
+Kortr evaluates it in a fresh `(ice-9 sandbox)` module created with pure Guile
+bindings, SRFI-1 and `(ice-9 match)`, removing clock/sleep bindings and never
+providing file, network or process access.  Evaluation is bounded by a two
+second time limit and a 128 MB allocation limit, and the sandbox module is
+severed afterwards.  The resulting datum is serialized to Scheme text and
+validated by the schema parser in =src/map.rs=; schema errors in generated data
+name the offending form, not an original source line.
+
+A single quoted `(map ...)` datum takes a fast static path instead: the
+deterministic Rust reader in =src/sexp.rs= supports lists, symbols, strings,
+integers, ='= quotes, =;= comments, nested =#|= comments and =#;= datum
+comments and keeps a 1-based line number on every datum.  This is the path for
+fast-loading data files and line-numbered schema tests.
 
 A province has an ASCII key, a default display name, a kind (=land= or =sea=),
 one or more own languages, localized names, one or more outer rings, a bounding
@@ -355,8 +366,12 @@ BMP encoding and write).  Load and setup without rendering took 28-34 ms.
   answers =#f= for an absent export instead of raising through the catch.
 - Resuming a save calls =ScriptEngine::load_rules=, which evaluates =rules.scm=
   and checks the module without calling =setup=; the save file then replaces
-  the campaign state and the clock continues.  =map.scm= is not evaluated by
-  Guile at all: it is read as data by Rust.
+  the campaign state and the clock continues.
+- `map.scm` programs are evaluated in the separate `(kortr map sandbox)` loader
+  built on `(ice-9 sandbox)`.  The loader reads all forms, evaluates them in a
+  fresh sandbox module and returns a serialized `(map ...)` datum for Rust to
+  validate.  It runs once per process; later =ScriptEngine::new= calls return
+  additional handles sharing the same Guile runtime.
 
 This keeps the C ABI surface small and reviewable.  Guile's own FFI crates are
 either old, tied to a different Guile ABI or use longjmp across Rust frames in

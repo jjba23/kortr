@@ -13,9 +13,13 @@
 //! as a strait or an island drawn inside a sea zone, a `(link A B)` form adds
 //! a two-way connection explicitly.
 //!
-//! `map.scm` is a pure Scheme datum read by a deterministic Rust S-expression
-//! reader (see `src/sexp.rs`), not by evaluating Guile code.  It uses Scheme
-//! comments and syntax, supports nested forms for future province attributes,
+//! `map.scm` is a Scheme/Lisp program evaluated in a sandboxed Guile module
+//! (see [`crate::script::ScriptEngine::load_map_source`]) whose final value
+//! is the `(map ...)` datum.  The program may use helper functions, macros,
+//! SRFI-1 and `(ice-9 match)` but no file, network, process, clock or random
+//! bindings, under time and allocation limits.  The resulting datum is
+//! serialized and validated here.  A single quoted `(map ...)` datum is read
+//! directly by the deterministic Rust S-expression reader (see `src/sexp.rs`)
 //! and keeps 1-based line numbers on every map error.  Rust still owns every
 //! invariant: keys, bounds, polygon area, shared-edge topology and links.
 
@@ -445,7 +449,7 @@ pub struct MapError {
 }
 
 impl MapError {
-    fn general(message: impl Into<String>) -> Self {
+    pub(crate) fn general(message: impl Into<String>) -> Self {
         Self {
             line: None,
             message: message.into(),
@@ -526,22 +530,31 @@ fn find_localized<'a>(names: &'a [LocalizedName], language: &str) -> Option<&'a 
 }
 
 impl Map {
-    /// Read a map from a Scheme/Lisp `map.scm` file.
+    /// Read and evaluate a Scheme/Lisp `map.scm` file.
+    ///
+    /// The file is evaluated as a sandboxed Scheme program (see
+    /// [`crate::script::ScriptEngine::load_map_source`]).  A single quoted
+    /// `(map ...)` datum still takes the deterministic static data parser and
+    /// keeps 1-based line numbers on schema errors.
     pub fn from_file(path: &Path) -> Result<Self, MapError> {
         let source = std::fs::read_to_string(path).map_err(|error| {
             MapError::general(format!("could not read {}: {error}", path.display()))
         })?;
 
-        Self::parse(&source)
+        crate::script::evaluate_map_source(&source)
     }
 
-    /// Parse a Scheme/Lisp map file.
+    /// Parse a static Scheme/Lisp `map.scm` datum with the Rust data reader.
     ///
-    /// `map.scm` is a pure Scheme datum: a `(map ...)` form, conventionally
-    /// quoted (`'(map ...)`).  The map form carries the default name, primary
-    /// language, size and localised names; each `province` form carries its
-    /// key, name, kind, own languages, localised names and polygons; each
-    /// `link` form adds an explicit two-way neighbour link.
+    /// This reads the declarative data subset (a single `(map ...)` form,
+    /// conventionally quoted) without starting Guile, keeping 1-based line
+    /// numbers on schema errors.  Use [`Map::from_file`] or
+    /// [`crate::script::ScriptEngine::load_map_source`] to evaluate a full
+    /// sandboxed `map.scm` program with helpers and macros.  The map form
+    /// carries the default name, primary language, size and localised names;
+    /// each `province` form carries its key, name, kind, own languages,
+    /// localised names, data, history and polygons; each `link` form adds an
+    /// explicit two-way neighbour link.
     ///
     /// ```scheme
     /// '(map
@@ -561,6 +574,12 @@ impl Map {
     /// line number.
     pub fn parse(source: &str) -> Result<Self, MapError> {
         let datum = parse_sexp(source).map_err(|error| MapError::at(error.line, error.message))?;
+        Self::parse_datum(datum)
+    }
+
+    /// Validate and build a map from a parsed Scheme/Lisp datum.  Line numbers
+    /// on the datum are preserved in errors when the datum came from source.
+    pub(crate) fn parse_datum(datum: Sexp) -> Result<Self, MapError> {
         let items = datum.list().ok_or_else(|| {
             MapError::at(
                 datum.line,

@@ -3,12 +3,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! GNU Guile Scheme rules in-process.
+//! GNU Guile Scheme rules and sandboxed map programs in-process.
 //!
-//! Rust starts one Guile runtime, defines the `(kortr engine)` module and
-//! evaluates a scenario's `rules.scm`.  The scenario exports `setup` (run once
-//! after loading) and optionally `tick` (called once per campaign tick).
-//! Rules see stable province keys, not raw pointers and not array indices:
+//! Rust starts one Guile runtime, defines the `(kortr engine)` module and the
+//! `(kortr map sandbox)` loader, and evaluates a scenario's `rules.scm`.  The
+//! scenario exports `setup` (run once after loading) and optionally `tick`
+//! (called once per campaign tick).  `map.scm` programs are evaluated in a
+//! fresh `(ice-9 sandbox)` module with pure bindings only.  Rules see stable
+//! province keys, not raw pointers and not array indices:
 //!
 //! ```scheme
 //! (use-modules (kortr engine))
@@ -42,18 +44,81 @@ mod callbacks;
 mod sys;
 
 use std::cell::Cell;
-use std::ffi::CStr;
+use std::ffi::{CStr, c_void};
 use std::fmt;
 use std::marker::PhantomData;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::campaign::Campaign;
+use crate::map::{Map, MapError};
 use callbacks::{ActiveCampaign, ENGINE_MODULE, init_engine_module};
 
 const SCENARIO_MODULE: &CStr = c"kortr scenario";
 const SCENARIO_MODULE_EXISTS: &str =
     "(not (eq? #f (resolve-module '(kortr scenario) #:ensure #f)))";
+const MAP_SANDBOX_MODULE: &CStr = c"kortr map sandbox";
+const MAP_SANDBOX_LOADER: &CStr = c"load-map-program";
+
+/// Host code that evaluates `map.scm` inside a fresh `(ice-9 sandbox)`
+/// module.  The sandbox exposes pure Guile bindings, SRFI-1 and
+/// `(ice-9 match)` but removes clock/sleep bindings and never provides file,
+/// network, process, time or random primitives.  Evaluation is bounded by a
+/// two-second time limit and a 128 MB allocation limit.  The final value of
+/// the program must be a `(map ...)` datum, serialized as UTF-8 Scheme text
+/// for Rust's deterministic data reader and schema validator.
+const MAP_SANDBOX_DEFINITION: &str = r#"
+(use-modules (ice-9 sandbox))
+(define (kortr-interface-bindings module)
+  (cons module
+        (module-map (lambda (name variable) name)
+                    (resolve-interface module))))
+(define (kortr-without-clock bindings)
+  (let loop ((bindings bindings) (out '()))
+    (if (null? bindings)
+        (reverse out)
+        (loop (cdr bindings)
+              (if (equal? (car bindings) (car clock-bindings))
+                  out
+                  (cons (car bindings) out))))))
+(define kortr-sandbox-bindings
+  (append
+    (kortr-without-clock all-pure-bindings)
+    (list (kortr-interface-bindings '(srfi srfi-1))
+          (kortr-interface-bindings '(ice-9 match)))))
+(define (kortr-read-forms port)
+  (let loop ((forms '()))
+    (let ((form (read port)))
+      (if (eof-object? form)
+          (reverse forms)
+          (loop (cons form forms))))))
+(define (load-map-program source)
+  (let* ((port (open-input-string source))
+         (forms (kortr-read-forms port)))
+    (when (null? forms)
+      (error "map program has no forms"))
+    (let* ((module (make-sandbox-module kortr-sandbox-bindings))
+           (program (cons 'begin forms))
+           (result (eval-in-sandbox program
+                     #:module module
+                     #:sever-module? #t
+                     #:time-limit 2.0
+                     #:allocation-limit 134217728)))
+      (when (unspecified? result)
+        (error "map program must end with a map datum"))
+      (call-with-output-string
+        (lambda (out) (write result out))))))
+"#;
+
+unsafe extern "C" fn init_map_sandbox_module(_data: *mut c_void) {
+    let _ = sys::eval_utf8(MAP_SANDBOX_DEFINITION);
+    sys::export(MAP_SANDBOX_LOADER);
+}
+
+fn map_sandbox_loader() -> sys::Scm {
+    let variable = sys::public_variable(MAP_SANDBOX_MODULE, MAP_SANDBOX_LOADER);
+    sys::variable_ref(variable)
+}
 
 /// Clear the persistent scenario module and its export interface before new
 /// rules are evaluated.  Guile keeps a module once created, and clearing only
@@ -109,12 +174,15 @@ impl std::error::Error for ScriptError {}
 
 /// A handle to the one Guile runtime and the loaded scenario module.
 ///
-/// Create it once, on the thread that will run the game loop.  The handle is
-/// not `Send` or `Sync` because libguile is global and thread-affine.
+/// Guile is global and thread-affine: the first [`ScriptEngine::new`] starts
+/// it, and later calls return additional handles sharing the same runtime.
+/// Use all handles on the thread that started Guile.  The handle is not
+/// `Send` or `Sync` because libguile is global and thread-affine.
 pub struct ScriptEngine {
     true_value: sys::Scm,
     false_value: sys::Scm,
     describe: Root,
+    map_loader: Root,
     _thread_bound: PhantomData<*mut ()>,
 }
 
@@ -156,16 +224,16 @@ unsafe extern "C" fn catch_handler(
 }
 
 impl ScriptEngine {
-    /// Start Guile (once per process) and define the `(kortr engine)` module.
+    /// Start Guile (once per process), define the `(kortr engine)` and map
+    /// sandbox modules, and return a handle.
+    ///
+    /// Later calls return additional handles that share the same runtime.
     pub fn new() -> Result<Self, ScriptError> {
-        if INITIALIZED.swap(true, Ordering::SeqCst) {
-            return Err(ScriptError::Initialization(
-                "Guile was already initialized in this process".to_owned(),
-            ));
+        if !INITIALIZED.swap(true, Ordering::SeqCst) {
+            sys::init();
+            sys::define_module(ENGINE_MODULE, init_engine_module);
+            sys::define_module(MAP_SANDBOX_MODULE, init_map_sandbox_module);
         }
-
-        sys::init();
-        sys::define_module(ENGINE_MODULE, init_engine_module);
 
         let true_value = sys::eval_utf8("#t");
         let false_value = sys::eval_utf8("#f");
@@ -175,13 +243,61 @@ impl ScriptEngine {
         let describe = Root::new(sys::eval_utf8(
             "(lambda (args) (with-output-to-string (lambda () (write args))))",
         ));
+        let map_loader = Root::new(map_sandbox_loader());
 
         Ok(Self {
             true_value,
             false_value,
             describe,
+            map_loader,
             _thread_bound: PhantomData,
         })
+    }
+
+    /// Evaluate a `map.scm` source as a sandboxed Scheme program and build a
+    /// [`Map`].
+    ///
+    /// A source that is a single declarative `(map ...)` datum takes the
+    /// deterministic Rust data parser and keeps 1-based line numbers on
+    /// schema errors.  Any other source is evaluated in a fresh Guile
+    /// `(ice-9 sandbox)` module with pure bindings, SRFI-1 and
+    /// `(ice-9 match)`, without file, network, process or clock bindings,
+    /// under time and allocation limits.  The program's final value must be
+    /// a `(map ...)` datum; it is then validated by the same schema parser.
+    pub fn load_map_source(&self, source: &str) -> Result<Map, MapError> {
+        if let Ok(datum) = crate::sexp::parse(source) {
+            let is_static = datum
+                .list()
+                .and_then(|items| items.first())
+                .and_then(|head| head.text())
+                == Some("map");
+            if is_static {
+                return Map::parse_datum(datum);
+            }
+        }
+
+        let serialized = self
+            .catch(|| Ok(sys::call_1(self.map_loader.0, sys::from_utf8(source))))
+            .map_err(|error| MapError::general(format!("map program failed: {error}")))?;
+        let text = sys::text(serialized)
+            .ok_or_else(|| MapError::general("map program did not return a datum"))?;
+        let datum = crate::sexp::parse(&text).map_err(|error| {
+            MapError::general(format!("map program returned invalid data: {error}"))
+        })?;
+        Map::parse_datum(datum).map_err(|error| {
+            MapError::general(format!(
+                "map program produced an invalid map: {}",
+                error.message
+            ))
+        })
+    }
+
+    /// Read and evaluate a `map.scm` file as a sandboxed Scheme program.
+    pub fn load_map_file(&self, path: &Path) -> Result<Map, MapError> {
+        let source = std::fs::read_to_string(path).map_err(|error| {
+            MapError::general(format!("could not read {}: {error}", path.display()))
+        })?;
+        self.load_map_source(&source)
     }
 
     /// Read a rules file, evaluate it, then call its exported `setup`.
@@ -341,4 +457,13 @@ impl ScriptEngine {
 
         Ok(value)
     }
+}
+
+/// Evaluate `map.scm` source in a sandboxed Scheme runtime, creating a
+/// short-lived Guile handle if this process has not started Guile yet.
+pub(crate) fn evaluate_map_source(source: &str) -> Result<Map, MapError> {
+    let engine = ScriptEngine::new().map_err(|error| {
+        MapError::general(format!("could not start Guile for map evaluation: {error}"))
+    })?;
+    engine.load_map_source(source)
 }

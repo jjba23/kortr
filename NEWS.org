@@ -10,6 +10,88 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.4.0 — 2026-12-29
+
+=map.scm= becomes a real sandboxed Guile Scheme program: helpers, macros,
+SRFI-1 and =(ice-9 match)= work at map load, while file, network, process,
+clock and random bindings are absent under time and allocation limits.  Static
+quoted map data still takes the fast, line-numbered Rust path.
+
+** Added
+
+- *Sandboxed Scheme map programs*: =Map::from_file= and the new
+  =ScriptEngine::load_map_source= / =load_map_file= evaluate =map.scm= in a
+  fresh Guile =(ice-9 sandbox)= module with pure bindings, SRFI-1 and
+  =(ice-9 match)=.  The clock/sleep group is removed from =all-pure-bindings=;
+  file, network, process, environment and random primitives are never bound.
+  Evaluation is limited to 2 seconds wall time and 128 MB allocation, and the
+  sandbox module is severed afterwards.  The program's final value must be a
+  non-unspecified =(map ...)= datum; it is serialized as UTF-8 Scheme text and
+  validated by the same Rust map schema as static data.  =define=,
+  =define-syntax=, =define-syntax-rule=, =define-macro=, quasiquote, SRFI-1
+  list helpers and =(ice-9 match)= all work.
+- *Static fast path preserved*: a single quoted =(map ...)= datum is still
+  read by the deterministic Rust S-expression reader in =src/sexp.rs=, without
+  starting Guile, and keeps 1-based line numbers on schema errors.  Data
+  computed by a program has no original source line; validation errors name
+  the offending form or key instead.
+- *Map program errors*: evaluation failures surface as =map program failed:
+  ...= with Guile's message; generated data that fails schema validation
+  surfaces as =map program produced an invalid map: ...=.  Rejected programs
+  leave the runtime usable for later loads.
+- *Several Scheme handles per process*: =ScriptEngine::new= now starts Guile
+  and defines the =(kortr engine)= and =(kortr map sandbox)= modules once per
+  process; later calls return additional handles sharing that runtime, so
+  =Map::from_file= / =Scenario::open= can evaluate a map and rules can still
+  create a handle.  The old "Guile was already initialized in this process"
+  error is gone.
+- *Demo map as a program*: =examples/demo/map.scm= now uses helper functions,
+  a =define-syntax-rule= era macro, quasiquote and list processing to build
+  the same Low Countries =(map ...)= datum.  The rendered tick-2 BMP and the
+  demo state hash are identical to 0.3.0.
+- *Tests and docs*: =tests/script.rs= covers helpers/macros/SRFI-1/match,
+  computed map data, static line-numbered errors, rejected file/process/clock
+  operations (including checking that no shell command ran), the infinite-loop
+  limit and loading after a rejected program.  README, user guide,
+  architecture, contributing, FAQ, index and rendering notes describe map
+  programs, the sandbox policy, the static fast path and the 0.4.0 version.
+
+** Changed
+
+- =Map::parse= remains the static Rust data parser; =Map::from_file= now reads
+  the file and evaluates it as a sandboxed program.  Internally the schema
+  validation moved to =Map::parse_datum=, shared by both paths.
+- =src/script/mod.rs= adds the =(kortr map sandbox)= loader module and a
+  reusable map loader reference on =ScriptEngine=.
+- The crate version is 0.4.0.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
+  =cargo test --locked= pass: 50 unit tests (47 library plus 3 CLI) and three
+  Guile integration processes (=script=, =scenario=, =resume=).
+- The demo map program produces the same result as the 0.3.0 static datum:
+  =scenario: The Low Countries=, 26 provinces, 12 owned after tick 2, state
+  hash =d243683f32f8a364=, and the 1280×720 tick-2 BMP is byte-identical.
+- Forbidden map operations (=open-input-file=, =system=,
+  =get-internal-real-time=) are rejected as unbound variables and the
+  infinite loop =(let loop () (loop))= is stopped by the allocation limit in
+  under a second.
+
+** Known limitations
+
+- The sandbox time limit is wall-clock and applies to evaluation; a map
+  program that allocates heavily may hit the 128 MB allocation limit first.
+- No polygon holes yet (the demo fills the Baarle enclave and draws Brussels
+  over Flemish Brabant with an explicit link); no automatic polygon repair.
+- No window, input, UI, GPU renderer, map importer, event queue, command log
+  or map modes beyond the political view.
+- Demo population, culture and religion values are approximate and
+  illustrative; the data model is ready for richer/demographic data later.
+- Tested on Linux only.
+
 * 0.3.0 — 2026-12-29
 
 Persistent campaigns, a campaign clock and deterministic state hash, localised

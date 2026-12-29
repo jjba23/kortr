@@ -510,6 +510,97 @@ fn run() -> Result<(), String> {
 
     let engine = ScriptEngine::new().map_err(|error| error.to_string())?;
 
+    // map.scm is a sandboxed Scheme program: helpers, macros, SRFI-1 and
+    // (ice-9 match) work, and its final value is validated as map data.
+    let program_map = engine
+        .load_map_source(
+            r#"
+(define-syntax-rule (scaled n) (* 2 n))
+(define (choose xs) (car (delete-duplicates xs)))
+(let ((n 21))
+  (match (list 'alpha n)
+    (('alpha value)
+     `(map
+        (name "Sandbox Map")
+        (size 100 100)
+        (province alpha
+          (name "Alpha")
+          (kind land)
+          (culture ,(choose '(latin latin dutch)))
+          (inhabitants ,(scaled value))
+          (polygon 0 0 100 0 100 100 0 100))))))
+"#,
+        )
+        .map_err(|error| format!("sandboxed map program failed: {error}"))?;
+    check_eq(program_map.name(), "Sandbox Map", "sandbox map name")?;
+    check_eq(
+        program_map
+            .province_data("alpha")
+            .and_then(|data| data.culture.as_deref()),
+        Some("latin"),
+        "sandbox map culture from SRFI-1 helper",
+    )?;
+    check_eq(
+        program_map
+            .province_data("alpha")
+            .and_then(|data| data.inhabitants),
+        Some(42),
+        "sandbox map computed inhabitants",
+    )?;
+
+    // The static data path is still fast and keeps source line numbers.
+    let static_error = engine
+        .load_map_source(
+            r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (polygon 0 0 5 5 10 10)))"#,
+        )
+        .unwrap_err();
+    check_eq(static_error.line, Some(6), "static map error line")?;
+    check(
+        static_error.to_string().contains("zero area"),
+        format!("static map error lost its reason: {static_error}"),
+    )?;
+
+    // File, process and clock bindings are absent from the map sandbox.
+    let escaped =
+        std::env::temp_dir().join(format!("kortr-sandbox-escaped-{}", std::process::id()));
+    for source in [
+        r#"(open-input-file "/etc/passwd")"#.to_owned(),
+        format!(r#"(system "touch {}")"#, escaped.display()),
+        "(get-internal-real-time)".to_owned(),
+    ] {
+        let error = engine.load_map_source(&source).unwrap_err();
+        check(
+            error.to_string().contains("map program failed"),
+            format!("forbidden map operation was not rejected: {error}"),
+        )?;
+    }
+    check(
+        !escaped.exists(),
+        "sandboxed map program executed a shell command",
+    )?;
+
+    // Infinite programs are stopped by the sandbox time limit.
+    let timeout_error = engine.load_map_source("(let loop () (loop))").unwrap_err();
+    check(
+        timeout_error.to_string().contains("map program failed"),
+        format!("infinite map program was not stopped: {timeout_error}"),
+    )?;
+
+    // The runtime and static path still work after a rejected program.
+    let after_rejection = engine
+        .load_map_source(
+            r#"'(map
+  (size 10 10)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+        )
+        .map_err(|error| format!("map load after sandbox errors failed: {error}"))?;
+    check_eq(after_rejection.len(), 1, "map load after sandbox errors")?;
+
     // A rules file that never defines (kortr scenario) gets a clear error.
     let no_module_rules =
         std::env::temp_dir().join(format!("kortr-no-module-{}.scm", std::process::id()));

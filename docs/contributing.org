@@ -82,13 +82,15 @@ instead.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime against the Low Countries demo (Netherlands and
   Belgium): bad callback arguments, setup-only scenarios, setup and ticks
-  including Belgian expansion on tick 3, island and exclave ring counts,
+  including Belgian expansion through tick 4, island and exclave ring counts,
   shared-edge and linked neighbours, localized names (Frisian endonyms,
   bilingual Brussels), dated province data and divisions, Scheme data
-  callbacks, tick 4 expansion, module reset with a full-then-setup-only
-  reload, a missing =tick=, a missing scenario module, a captured Scheme
-  exception, picking (including Texel and Brussels), colours and renderer-host
-  selection.
+  callbacks, module reset with a full-then-setup-only reload, a missing =tick=,
+  a missing scenario module, a captured Scheme exception, picking (including
+  Texel and Brussels), colours, renderer-host selection, and sandboxed map
+  programs: helpers/macros/SRFI-1/match, static line-numbered errors, blocked
+  file/process/clock bindings, allocation/time limits and recovery after a
+  rejected program.
 - *=tests/scenario.rs=*: another custom-main process that runs a real scenario
   through `Scenario::run_with_host` with a stub Compatibility backend on an
   integrated adapter, checks the quality plan, output BMP and backend call,
@@ -114,12 +116,12 @@ green run.
 | Path | Responsibility |
 |------+----------------|
 | =src/sexp.rs= | Deterministic Scheme/Lisp data reader for =map.scm=: lists, symbols, strings, integers, quotes, =;= and =#|= comments, line numbers |
-| =src/map.rs= | Scheme map schema, keys, polygons, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
+| =src/map.rs= | Static Scheme map reader and schema, keys, polygons, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
 | =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, tick clock, deterministic state hash |
 | =src/save.rs= | =kortr-save 1= text saves, validation, atomic load, save tokenizer |
 | =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
 | =src/script/callbacks.rs= | The eighteen =(kortr engine)= callbacks, argument validation, panic boundary, campaign borrow |
-| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, module reset, =setup=/=tick= lookup, rules-only load for resume, exception catching |
+| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, rules-only load for resume, exception catching |
 | =src/render/frame.rs= | =Frame= (colours + 16-bit province IDs), =FrameError=, BMP encoder/writer, frame limits |
 | =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
 | =src/render/mod.rs= | =MapRenderer= trait, =RendererHost=, =SelectedRenderer=, factories, host tests |
@@ -153,9 +155,13 @@ green run.
    =(link KEY_A KEY_B)=.  Land and island rings then paint over the sea.
 6. Remember keys are ASCII letters, digits, =_= and =-=, at most 64 characters;
    use symbols or quoted strings for keys, quoted Unicode strings for names and
-   =;= or =#| ... |#= for comments.  =map.scm= is read as data, not executed.
-7. Run =kortr <dir> --out /tmp/check.bmp= and inspect the result.  Map errors
-   report the offending form's line.
+   =;= or =#| ... |#= for comments.  A single quoted datum is read by the fast
+   data path; a =map.scm= program is evaluated in the pure Guile sandbox and
+   may use helper functions, macros, SRFI-1 and =(ice-9 match)=, but not file,
+   network, process, clock or random bindings.
+7. Run =kortr <dir> --out /tmp/check.bmp= and inspect the result.  Static
+   data errors report the offending form's line; program-generated data errors
+   name the offending form or key.
 
 Useful tests to extend: =sexp::tests= and =map::tests=.  The README map snippet
 is a good smoke test for the format.
@@ -229,8 +235,8 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    account's conventions (default branch =trunk=, issues on, wiki off, secret
    scanning on, squash/rebase merges, delete branch on merge).
 
-The 0.1.0 release was the first release cut with this ritual; 0.2.0 and 0.3.0
-follow the same steps.
+The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0 and
+0.4.0 follow the same steps.
 
 * Commit messages and style
 

@@ -84,7 +84,7 @@ mod raw {
 /// sure this runs exactly once.
 pub fn init() {
     // SAFETY: no arguments; the runtime initialises its global state on this
-    // thread.  `ScriptEngine::new` enforces the once-per-process rule.
+    // thread.  `ScriptEngine::new` runs this only once per process.
     unsafe { raw::scm_init_guile() }
 }
 

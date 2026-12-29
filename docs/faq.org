@@ -34,22 +34,23 @@ it easy to extend.
 Rust gives fast, predictable storage, safe boundary checks and portable CPU
 rendering without a garbage collector in per-pixel or per-province loops.
 Scheme gives rules that a designer can read, change and reload without touching
-the engine.  Maps are written in Scheme/Lisp too (=map.scm=), but as a pure
-data datum read by a deterministic Rust S-expression reader, not executed code.
-The boundary is deliberately small: eighteen callbacks, stable string keys, and
-one synchronous borrow of the campaign.
+the engine.  Maps are written in Scheme/Lisp too (=map.scm=), evaluated in a
+restricted Guile sandbox module whose final value is map data; a single quoted
+datum still takes a deterministic Rust data fast path.  The boundary is
+deliberately small: eighteen callbacks, stable string keys, and one synchronous
+borrow of the campaign.
 
 * Does it work on integrated GPUs and weak hardware?
 
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.3.0 yet; they are the next milestone.  The
+backends are not implemented in 0.4.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.3.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.4.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -67,7 +68,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.3.0.  The fallback ladder deliberately
+Because no native backend is built in 0.4.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -96,13 +97,18 @@ direction.  Touching at one corner is not enough.  There is no hand-written
 adjacency table for ordinary land borders; the parser derives the neighbour
 graph from the polygons and then adds any explicit =(link ...)= pairs.
 
-* Why is the map written in Scheme/Lisp?
+* Why is the map written in Scheme/Lisp, and is it safe to load?
 
-=map.scm= is a pure Scheme datum: nested lists, symbols, strings, integers,
-comments and optional =names=/=own-language= forms, read by a deterministic Rust
-S-expression reader with line-numbered errors.  Lisp syntax keeps the format
-extensible without inventing a new directive per concept.  It is not executed
-as code, so map loading stays fast, deterministic and independent of Guile.
+=map.scm= is a Scheme program whose final value is a =(map ...)= datum.  It is
+evaluated in a fresh Guile =(ice-9 sandbox)= module with pure bindings, SRFI-1
+and =(ice-9 match)=: helper functions, =define-syntax= / =define-syntax-rule= /
+=define-macro= macros and quasiquote work, while file, network, process,
+clock/sleep and random bindings are absent.  Evaluation has a 2 second time
+limit and a 128 MB allocation limit, and the sandbox module is severed after
+each load.  A single quoted =(map ...)= datum still takes the deterministic
+Rust data path (keeping 1-based line numbers), and Rust validates every map
+invariant after either path.  Lisp data keeps the format extensible without
+inventing a new directive per concept.
 
 * Can names be translated, with endonyms and exonyms?
 

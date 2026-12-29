@@ -57,9 +57,11 @@ The split is simple:
 
 - *Rust* owns the map, topology, campaign storage, invariants and pixels.
 - *GNU Guile Scheme* owns the setup, the tick policy and the realm colours.
-- Maps are written in Scheme/Lisp too: =map.scm= is a pure Scheme datum read
-  by a deterministic Rust S-expression reader, so map data gets Lisp syntax
-  and nesting without executing code at load time.
+- Maps are written in Scheme/Lisp too: =map.scm= is a sandboxed Scheme program
+  whose final value is a map datum.  Macros, helper functions, SRFI-1 and
+  =(ice-9 match)= work, while file, network, process, clock and random bindings
+  are absent and time/allocation limits apply.  A static quoted datum is still
+  read by a deterministic Rust S-expression reader with line-numbered errors.
 - *Stable province keys* cross the boundary.  Scheme never sees raw pointers or
   array indices, so you can reorder provinces in the map file without breaking
   your rules.
@@ -70,23 +72,28 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.3.0 builds on the 0.2.0 foundation: it adds a Scheme/Lisp map format,
-localised names, date-aware province data with cities, municipalities and
-historical eras, persistent campaigns with saves, a campaign clock, a
-deterministic state hash, and a demo map covering the Netherlands and Belgium.
-It is still a vertical slice, not a finished engine.
+Version 0.4.0 builds on the 0.3.0 foundation: it turns =map.scm= into a real
+sandboxed Guile Scheme program with helpers and macros, on top of the Scheme
+map format, localised names, date-aware province data with cities/municipalities
+and historical eras, persistent saves, the campaign clock, the deterministic
+state hash and the Netherlands-Belgium demo.  It is still a vertical slice, not
+a finished engine.
 
 ** Works now
 
-- *Scheme map format*: =map.scm= is a pure Scheme/Lisp datum read by a
-  deterministic Rust S-expression reader (lists, symbols, strings, integers,
-  =;= comments, nested =#|= comments, =#;= datum comments and ='= quotes),
-  with 1-based line numbers on errors.  The =(map ...)= form carries =name=,
-  =language=, =size=, =year=, =names=, =province= and =link= forms;
-  provinces carry =name=, =kind= (=land= or =sea=), =own-language= forms,
-  =names=, data forms and one or more =polygon= forms for islands.  Rust
-  validates keys, bounds, area and builds shared-edge topology plus explicit
-  links; up to 65,535 provinces (16-bit IDs).
+- *Scheme map programs*: =map.scm= is a Scheme/Lisp program evaluated in a
+  fresh Guile =(ice-9 sandbox)= module with pure bindings, SRFI-1 and
+  =(ice-9 match)=; file, network, process, clock and random bindings are
+  absent, with a 2 second time limit and 128 MB allocation limit.  Helper
+  functions, =define-syntax= / =define-syntax-rule= / =define-macro= macros,
+  quasiquote and list processing all work, and the program's final value must
+  be a =(map ...)= datum.  A single quoted =(map ...)= datum still takes the
+  deterministic Rust data path, keeping 1-based line numbers on schema errors.
+  The map datum carries =name=, =language=, =size=, =year=, =names=,
+  =province= and =link= forms; provinces carry =name=, =kind=, =own-language=,
+  =names=, data, =history= and one or more =polygon= forms.  Rust validates
+  keys, bounds, area and builds shared-edge topology plus explicit links; up to
+  65,535 provinces (16-bit IDs).
 - *Province data and history*: each province has default data for the map's
   reference year — =country=, =culture=, =religion=, =inhabitants=, repeatable
   =division= forms (cities, =gemeente=, =commune=, counties, duchies, civitas,
@@ -204,7 +211,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.3.0
+kortr --version        # kortr 0.4.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -235,8 +242,10 @@ wrote: /tmp/kortr-demo.bmp (1280x720, 13.1 ms)
 #+end_example
 
 =examples/demo/map.scm= is the world; [[file:examples/demo/rules.scm][rules.scm]]
-is the policy.  The map is a pure Scheme/Lisp datum: a quoted =(map ...)= form
-read by Kortr's deterministic S-expression reader, with line-numbered errors.
+is the policy.  The map is a sandboxed Scheme program: helper functions, a
+=define-syntax-rule= macro, quasiquote and list processing build a =(map ...)=
+datum that Rust then validates.  A static quoted datum is still read without
+Guile for fast, line-numbered schema errors.
 The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions for
 the Netherlands and Belgium, projected with the same equirectangular transform
 so the Dutch-Belgian border shares complete edges; Texel, the Wadden islands,
@@ -337,7 +346,7 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.3.0=. |
+| =-V=, =--version= | Print =kortr 0.4.0=. |
 
 Exit status is 0 on success and 2 for a usage, map, rule, save, viewer realm,
 renderer or output error.  Errors go to standard error and name the cause:
@@ -363,11 +372,13 @@ examples/demo/
   rules.scm  the rules: colours, languages, starting owners and tick policy
 #+end_example
 
-=map.scm= describes geography as a pure Scheme datum; =rules.scm= decides
+=map.scm= describes geography as a sandboxed Scheme program; =rules.scm= decides
 policy.  The engine never hard-codes "Frisia" or "Holland": those names come
-from the Scheme file.  Map files are read, not executed: a deterministic Rust
-S-expression reader gives line-numbered errors and keeps Rust in charge of
-every map invariant.
+from the Scheme file.  Map programs run in a fresh sandbox module (pure
+bindings, SRFI-1, =ice-9 match=, no file/network/process/clock/random, bounded
+time and memory) and must return a =(map ...)= datum; Rust then validates every
+map invariant.  A single quoted =(map ...)= datum takes a fast Rust data-parser
+path that keeps 1-based line numbers.
 
 ** Map format at a glance
 
@@ -375,6 +386,8 @@ A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
 26 provinces: 12 Dutch, 11 Belgian and 3 sea zones, with detailed outlines):
 
 #+begin_src scheme
+; The final value of map.scm is a (map ...) datum.  A static quoted datum is
+; accepted; programs can build the same datum with helpers and macros.
 '(map
   (name "A Dutch Coast")
   (language en)
@@ -421,11 +434,20 @@ A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
   (link groningen wadden_sea))
 #+end_src
 
-- =map.scm= is a pure Scheme/Lisp datum: lists, symbols, strings, integers,
-  `'` quotes, =;= line comments, nested =#| ... |#= block comments and =#;=
-  datum comments are understood.  The reader is deterministic and gives every
-  error a 1-based line number.  Map files are not evaluated as code.
-- The top-level ='(map ...)= form holds =name=, =language=, =size=, =year=,
+- =map.scm= is a sandboxed Scheme program (or a static quoted datum).  Programs
+  are evaluated in a fresh Guile =(ice-9 sandbox)= module with pure bindings,
+  SRFI-1 and =(ice-9 match)=; no file, network, process, clock or random
+  bindings exist, and evaluation is limited to 2 seconds and 128 MB.  Helper
+  functions, =define-syntax=, =define-syntax-rule=, =define-macro=, quasiquote,
+  list processing and the rest of pure Scheme work.  The final value must be a
+  =(map ...)= datum; a static quoted datum takes the deterministic Rust
+  S-expression reader instead, which keeps a 1-based line number on every
+  schema error.  Program evaluation errors come back as =map program failed:
+  ...= with Guile's message.
+- =map.scm= is valid Guile data when it is a quoted datum; =;= line comments,
+  nested =#| ... |#= block comments, =#;= datum comments, ='= quotes, strings
+  and integers are understood by both readers.
+- The top-level =(map ...)= form holds =name=, =language=, =size=, =year=,
   =names=, =province= and =link= child forms.  Province order is the province
   ID and paint order; map-level forms may appear in any order around the
   provinces.
@@ -557,7 +579,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.3.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.4.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to

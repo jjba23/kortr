@@ -30,9 +30,11 @@ colours and what each tick does.  This page is the map of the documentation.
 - *Maps* are Scheme/Lisp data: =map.scm= is a quoted =(map ...)= form holding
   provinces, polygons, localised names, own languages, date-aware province data
   (country, culture, religion, inhabitants, cities/municipalities/counties),
-  historical eras and =link= forms.  It is read, not executed, by a
-  deterministic Rust S-expression reader with line-numbered errors.  Up to
-  65,535 provinces are supported.
+  historical eras and =link= forms.  Map programs are evaluated in a pure Guile
+  sandbox (helpers, macros, SRFI-1 and match; no file/network/process/clock or
+  random bindings) and their final value is validated by Rust; a static quoted
+  datum keeps a fast line-numbered Rust reader.  Up to 65,535 provinces are
+  supported.
 - *Rules* are Scheme: =rules.scm= defines =(kortr scenario)= and exports
   =setup= and optionally =tick=.  The engine provides a small =(kortr engine)=
   module of callbacks.
@@ -44,7 +46,7 @@ colours and what each tick does.  This page is the map of the documentation.
   neighbour comparison for borders, and picking from the same buffer.
 - *Hardware tiers* are chosen by policy: =auto= tries =native=, then
   =compatibility=, then =software=.  Only the software tier is implemented in
-  0.3.0; the other two are contracts with a tested fallback ladder and backend
+  0.4.0; the other two are contracts with a tested fallback ladder and backend
   seam.
 
 * Documentation pages
