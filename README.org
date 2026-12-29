@@ -23,9 +23,13 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+caption: *The Amber Coast demo.*  Setup, tick 1 and tick 2, drawn by the software renderer with no GPU.  The map frames are actual BMP files written by =kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions were added when the GIF was assembled.  A still frame lives at [[file:docs/demo.png][docs/demo.png]].
 #+attr_html: :width 960 :alt Animated demo of Kortr rendering the Amber Coast map while Guile Scheme rules run setup and two ticks, spreading three realm colours across twelve land provinces
 [[file:docs/demo.gif]]
+
+*The Amber Coast demo.*  Setup, tick 1 and tick 2, drawn by the software
+renderer with no GPU.  The map frames are actual BMP files written by
+=kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions were added
+when the GIF was assembled.  A still frame lives at [[file:docs/demo.png][docs/demo.png]].
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
