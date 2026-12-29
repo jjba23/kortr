@@ -17,17 +17,28 @@ use libc::c_void;
 
 use super::sys;
 use crate::campaign::{Campaign, Rgb};
+use crate::map::{Division, LocalizedName, ProvinceData};
 
 pub(super) const ENGINE_MODULE: &std::ffi::CStr = c"kortr engine";
-pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 8] = [
+pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 18] = [
     c"province-count",
     c"province-keys",
     c"province-name",
+    c"province-name-in",
+    c"province-endonym",
+    c"province-exonym",
+    c"province-languages",
     c"province-kind",
     c"province-owner",
     c"province-neighbors",
+    c"map-language",
+    c"map-name-in",
+    c"map-year",
+    c"province-data",
+    c"province-data-at",
     c"set-province-owner!",
     c"set-realm-color!",
+    c"set-realm-language!",
 ];
 
 #[derive(Clone, Copy)]
@@ -156,6 +167,177 @@ unsafe extern "C" fn callback_province_name(key: sys::Scm) -> sys::Scm {
     })
 }
 
+unsafe extern "C" fn callback_province_name_in(key: sys::Scm, language: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        let language = sys::text(language)?;
+        with_campaign(|campaign| {
+            campaign
+                .map()
+                .province_name_in(&key, &language)
+                .map(sys::from_utf8)
+        })
+        .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_province_endonym(key: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        with_campaign(|campaign| campaign.map().province_endonym(&key).map(sys::from_utf8))
+            .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_province_exonym(key: sys::Scm, language: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        let language = sys::text(language)?;
+        with_campaign(|campaign| {
+            campaign
+                .map()
+                .province_exonym(&key, &language)
+                .map(sys::from_utf8)
+        })
+        .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_province_languages(key: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        with_campaign(|campaign| {
+            let languages = campaign.map().province_languages(&key)?;
+            let mut list = nil_scm();
+            for language in languages.iter().rev() {
+                list = sys::cons(sys::from_utf8(language), list);
+            }
+            Some(list)
+        })
+        .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_map_language() -> sys::Scm {
+    callback(|| {
+        with_campaign(|campaign| campaign.map().primary_language().map(sys::from_utf8)).flatten()
+    })
+}
+
+unsafe extern "C" fn callback_map_name_in(language: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let language = sys::text(language)?;
+        with_campaign(|campaign| campaign.map().name_in(&language).map(sys::from_utf8)).flatten()
+    })
+}
+
+fn list_scm(items: Vec<sys::Scm>) -> sys::Scm {
+    let mut list = nil_scm();
+    for item in items.into_iter().rev() {
+        list = sys::cons(item, list);
+    }
+    list
+}
+
+fn pair_scm(key: sys::Scm, value: sys::Scm) -> sys::Scm {
+    sys::cons(key, value)
+}
+
+fn alist_scm(entries: Vec<(&str, sys::Scm)>) -> sys::Scm {
+    let pairs = entries
+        .into_iter()
+        .map(|(key, value)| pair_scm(sys::from_symbol(key), value))
+        .collect();
+    list_scm(pairs)
+}
+
+fn name_alist_scm(names: &[LocalizedName]) -> sys::Scm {
+    let pairs = names
+        .iter()
+        .map(|entry| {
+            pair_scm(
+                sys::from_symbol(&entry.language),
+                sys::from_utf8(&entry.name),
+            )
+        })
+        .collect();
+    list_scm(pairs)
+}
+
+fn division_scm(division: &Division) -> sys::Scm {
+    let mut entries: Vec<(&str, sys::Scm)> = Vec::new();
+    entries.push(("kind", sys::from_symbol(&division.kind)));
+    if let Some(local_kind) = &division.local_kind {
+        entries.push(("local-kind", sys::from_symbol(local_kind)));
+    }
+    entries.push(("name", sys::from_utf8(&division.name)));
+    if let Some(inhabitants) = division.inhabitants {
+        entries.push(("inhabitants", sys::from_u64(inhabitants)));
+    }
+    if let Some(role) = &division.role {
+        entries.push(("role", sys::from_symbol(role)));
+    }
+    if !division.names.is_empty() {
+        entries.push(("names", name_alist_scm(&division.names)));
+    }
+    alist_scm(entries)
+}
+
+fn province_data_scm(data: &ProvinceData) -> sys::Scm {
+    let mut entries: Vec<(&str, sys::Scm)> = Vec::new();
+    if let Some(country) = &data.country {
+        entries.push(("country", sys::from_symbol(country)));
+    }
+    if let Some(culture) = &data.culture {
+        entries.push(("culture", sys::from_symbol(culture)));
+    }
+    if let Some(religion) = &data.religion {
+        entries.push(("religion", sys::from_symbol(religion)));
+    }
+    if let Some(inhabitants) = data.inhabitants {
+        entries.push(("inhabitants", sys::from_u64(inhabitants)));
+    }
+    if !data.divisions.is_empty() {
+        let divisions = data.divisions.iter().map(division_scm).collect();
+        entries.push(("divisions", list_scm(divisions)));
+    }
+    if !data.properties.is_empty() {
+        let properties = data
+            .properties
+            .iter()
+            .map(|(key, value)| pair_scm(sys::from_symbol(key), sys::from_utf8(value)))
+            .collect();
+        entries.push(("properties", list_scm(properties)));
+    }
+    alist_scm(entries)
+}
+
+unsafe extern "C" fn callback_map_year() -> sys::Scm {
+    callback(|| with_campaign(|campaign| campaign.map().year().map(sys::from_i32)).flatten())
+}
+
+unsafe extern "C" fn callback_province_data(key: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        with_campaign(|campaign| campaign.map().province_data(&key).map(province_data_scm))
+            .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_province_data_at(key: sys::Scm, year: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        let year = sys::to_i32(year)?;
+        with_campaign(|campaign| {
+            campaign
+                .map()
+                .province_data_at(&key, year)
+                .map(province_data_scm)
+        })
+        .flatten()
+    })
+}
+
 unsafe extern "C" fn callback_province_kind(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
@@ -235,6 +417,23 @@ unsafe extern "C" fn callback_set_realm_color(
     })
 }
 
+unsafe extern "C" fn callback_set_realm_language(
+    realm_key: sys::Scm,
+    language: sys::Scm,
+) -> sys::Scm {
+    callback(|| {
+        let realm_key = sys::text(realm_key)?;
+        let language = sys::text(language)?;
+
+        let changed = with_campaign(|campaign| {
+            Some(campaign.set_realm_language(&realm_key, &language).is_ok())
+        })
+        .flatten()?;
+
+        Some(boolean_scm(changed))
+    })
+}
+
 /// Runs while `scm_c_define_module` has made `(kortr engine)` current.
 pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
     use libc::c_void as Raw;
@@ -255,6 +454,26 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         callback_province_name as *const () as *mut Raw,
     );
     sys::define_subr(
+        c"province-name-in",
+        2,
+        callback_province_name_in as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"province-endonym",
+        1,
+        callback_province_endonym as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"province-exonym",
+        2,
+        callback_province_exonym as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"province-languages",
+        1,
+        callback_province_languages as *const () as *mut Raw,
+    );
+    sys::define_subr(
         c"province-kind",
         1,
         callback_province_kind as *const () as *mut Raw,
@@ -270,6 +489,27 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         callback_province_neighbors as *const () as *mut Raw,
     );
     sys::define_subr(
+        c"map-language",
+        0,
+        callback_map_language as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"map-name-in",
+        1,
+        callback_map_name_in as *const () as *mut Raw,
+    );
+    sys::define_subr(c"map-year", 0, callback_map_year as *const () as *mut Raw);
+    sys::define_subr(
+        c"province-data",
+        1,
+        callback_province_data as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"province-data-at",
+        2,
+        callback_province_data_at as *const () as *mut Raw,
+    );
+    sys::define_subr(
         c"set-province-owner!",
         2,
         callback_set_province_owner as *const () as *mut Raw,
@@ -278,6 +518,11 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         c"set-realm-color!",
         2,
         callback_set_realm_color as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"set-realm-language!",
+        2,
+        callback_set_realm_language as *const () as *mut Raw,
     );
 
     for name in ENGINE_EXPORTS {

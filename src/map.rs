@@ -3,18 +3,27 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! The map: vector provinces, their topology and the `.kortr` text format.
+//! The map: vector provinces, their topology and the Scheme/Lisp `map.scm`
+//! format.
 //!
 //! Coordinates are integer map units, with the origin at the top left and `y`
 //! growing down.  Polygons must share complete edges for provinces to become
 //! neighbours; touching at one corner is not enough.  Most borders therefore
 //! need no separate adjacency table.  For crossings that share no edge, such
-//! as a strait or an island drawn inside a sea zone, a `link A B` line adds a
-//! two-way connection explicitly.
+//! as a strait or an island drawn inside a sea zone, a `(link A B)` form adds
+//! a two-way connection explicitly.
+//!
+//! `map.scm` is a pure Scheme datum read by a deterministic Rust S-expression
+//! reader (see `src/sexp.rs`), not by evaluating Guile code.  It uses Scheme
+//! comments and syntax, supports nested forms for future province attributes,
+//! and keeps 1-based line numbers on every map error.  Rust still owns every
+//! invariant: keys, bounds, polygon area, shared-edge topology and links.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
+
+use crate::sexp::{Sexp, parse as parse_sexp};
 
 /// The number of usable provinces.  IDs are 16-bit; `u16::MAX` is reserved
 /// for "no province" in the software ID buffer and in the planned GPU path.
@@ -120,6 +129,89 @@ impl Bounds {
     }
 }
 
+/// A name in one language.  `language` is stored in canonical form: lower
+/// case ASCII with `_` written as `-`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalizedName {
+    pub language: String,
+    pub name: String,
+}
+
+/// One administrative or settlement unit inside a province: a city, town,
+/// municipality (=gemeente= or =commune=), county, duchy, civitas and so on.
+///
+/// `kind` is the canonical English kind and `local_kind` is the
+/// country-specific term, so one province can hold a Dutch =gemeente=, a
+/// Walloon =commune=, a medieval =county= or a Roman =civitas= without
+/// changing the schema.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Division {
+    /// Canonical kind, e.g. `municipality`, `county`, `duchy` or `civitas`.
+    pub kind: String,
+    /// Display name, e.g. `Amsterdam`.
+    pub name: String,
+    /// Country- or language-specific term for the kind, e.g. `gemeente`,
+    /// `commune` or `county`.
+    pub local_kind: Option<String>,
+    /// Inhabitants of this division, when known.
+    pub inhabitants: Option<u64>,
+    /// Optional role such as `national-capital`, `provincial-capital` or
+    /// `city`.
+    pub role: Option<String>,
+    /// Localized names for this division, in declaration order.
+    pub names: Vec<LocalizedName>,
+}
+
+impl Division {
+    /// The explicit localized division name for `language`, matching
+    /// case-insensitively and falling back from a region tag to its base.
+    pub fn localized_name(&self, language: &str) -> Option<&str> {
+        find_localized(&self.names, language)
+    }
+}
+
+/// The descriptive data of a province for one period.
+///
+/// A province has a default `ProvinceData` (the map's reference period, for
+/// example the present day) and may override it with [`HistoricalEra`]
+/// entries for earlier years.  Missing fields are absent, not inherited, so
+/// an era is a complete description of its period.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ProvinceData {
+    /// Sovereign or polity key, e.g. `netherlands`, `belgium` or `rome`.
+    pub country: Option<String>,
+    /// Culture tag, e.g. `dutch`, `belgian`, `latin` or `frisian`.
+    pub culture: Option<String>,
+    /// Religion tag, e.g. `secular`, `catholic` or `roman-pagan`.
+    pub religion: Option<String>,
+    /// Total inhabitants of the province, when known.
+    pub inhabitants: Option<u64>,
+    /// Cities, municipalities, counties and other divisions.
+    pub divisions: Vec<Division>,
+    /// Free-form scalar properties `(key, value)` for future attributes, in
+    /// declaration order.
+    pub properties: Vec<(String, String)>,
+}
+
+impl ProvinceData {
+    /// The value of a free-form property, when defined.
+    pub fn property(&self, key: &str) -> Option<&str> {
+        self.properties
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// A dated description of a province.  `from` and `to` are inclusive years;
+/// a negative year is BCE.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoricalEra {
+    pub from: i32,
+    pub to: i32,
+    pub data: ProvinceData,
+}
+
 /// A province in a loaded map.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Province {
@@ -127,8 +219,17 @@ pub struct Province {
     pub id: ProvinceId,
     /// Stable ASCII key used by map files and Scheme scripts.
     pub key: String,
-    /// Display name.  May contain any Unicode text.
+    /// Default display name, used when no localized name applies.  May
+    /// contain any Unicode text.
     pub name: String,
+    /// The province's own local languages, from `own-language` forms.  A
+    /// province can be bilingual; the localized name in one of these
+    /// languages is an endonym.
+    pub own_languages: Vec<String>,
+    /// Localized names from the province's `names` form, in declaration
+    /// order.  A name in an own language is an endonym; a name in another
+    /// language is an exonym.
+    pub names: Vec<LocalizedName>,
     pub kind: ProvinceKind,
     /// Outer rings.  A province with islands has more than one ring; holes
     /// are not supported in this first format.
@@ -136,8 +237,91 @@ pub struct Province {
     /// Provinces that share at least one complete edge with this province,
     /// plus any provinces joined to it by a `link` directive in a map file.
     pub neighbors: Vec<ProvinceId>,
+    /// Default descriptive data for the map's reference period.
+    pub data: ProvinceData,
+    /// Historical overrides, sorted by `from` and non-overlapping.
+    pub history: Vec<HistoricalEra>,
     /// Bounding box of all rings.
     pub bounds: Bounds,
+}
+
+impl Province {
+    /// The explicit localized name for `language`, matching
+    /// case-insensitively and falling back from a region tag such as `nl-NL`
+    /// to its base `nl`.  Does not fall back to the default name.
+    pub fn localized_name(&self, language: &str) -> Option<&str> {
+        find_localized(&self.names, language)
+    }
+
+    /// The province's endonym: its name in the first own language that has a
+    /// translation, otherwise the default name.
+    pub fn endonym(&self) -> &str {
+        self.own_languages
+            .iter()
+            .find_map(|language| self.localized_name(language))
+            .unwrap_or(&self.name)
+    }
+
+    /// A name a foreign viewer sees, or `None` when `language` matches one
+    /// of the province's own languages or no translation exists.
+    pub fn exonym(&self, language: &str) -> Option<&str> {
+        if self
+            .own_languages
+            .iter()
+            .any(|own| same_language(language, own))
+        {
+            return None;
+        }
+        self.localized_name(language)
+    }
+
+    /// Resolve the name a viewer sees.
+    ///
+    /// An empty viewer gets the default name.  Otherwise the viewer's
+    /// preferred languages are tried in order, then the province's own
+    /// language (the endonym), then the map's primary language, then the
+    /// default name.
+    pub fn name_for(&self, viewer: &Viewer, map_primary: Option<&str>) -> &str {
+        if viewer.is_empty() {
+            return &self.name;
+        }
+        for language in viewer.languages() {
+            if let Some(name) = self.localized_name(language) {
+                return name;
+            }
+            if map_primary.is_some_and(|primary| same_language(language, primary)) {
+                return &self.name;
+            }
+        }
+        self.fallback_name(map_primary)
+    }
+
+    fn fallback_name(&self, map_primary: Option<&str>) -> &str {
+        for own in &self.own_languages {
+            if let Some(name) = self.localized_name(own) {
+                return name;
+            }
+        }
+        if let Some(primary) = map_primary
+            && let Some(name) = self.localized_name(primary)
+        {
+            return name;
+        }
+        &self.name
+    }
+
+    /// The historical era covering `year`, if any.
+    pub fn era_at(&self, year: i32) -> Option<&HistoricalEra> {
+        self.history
+            .iter()
+            .find(|era| era.from <= year && year <= era.to)
+    }
+
+    /// Descriptive data for `year`: the era covering it, or the default data
+    /// when no era matches.
+    pub fn data_at(&self, year: i32) -> &ProvinceData {
+        self.era_at(year).map(|era| &era.data).unwrap_or(&self.data)
+    }
 }
 
 /// A province before it receives an ID and its derived topology.
@@ -147,6 +331,10 @@ pub struct ProvinceDraft {
     pub name: String,
     pub kind: ProvinceKind,
     pub polygons: Vec<Vec<Point>>,
+    pub own_languages: Vec<String>,
+    pub names: Vec<LocalizedName>,
+    pub data: ProvinceData,
+    pub history: Vec<HistoricalEra>,
 }
 
 impl ProvinceDraft {
@@ -161,7 +349,77 @@ impl ProvinceDraft {
             name: name.into(),
             kind,
             polygons,
+            own_languages: Vec::new(),
+            names: Vec::new(),
+            data: ProvinceData::default(),
+            history: Vec::new(),
         }
+    }
+
+    /// Replace this province's default descriptive data.
+    pub fn with_data(mut self, data: ProvinceData) -> Self {
+        self.data = data;
+        self
+    }
+
+    /// Add a historical era override.
+    pub fn with_history(mut self, era: HistoricalEra) -> Self {
+        self.history.push(era);
+        self
+    }
+
+    /// Declare one of this province's own languages (an endonym language).
+    /// Call it more than once for a bilingual province.
+    pub fn with_own_language(mut self, language: impl Into<String>) -> Self {
+        self.own_languages.push(language.into());
+        self
+    }
+
+    /// Add a localized name for `language`.
+    pub fn with_name(mut self, language: impl Into<String>, name: impl Into<String>) -> Self {
+        self.names.push(LocalizedName {
+            language: language.into(),
+            name: name.into(),
+        });
+        self
+    }
+}
+
+/// Who is reading the map: a player, spectator or interface with an ordered
+/// list of preferred language tags.  An empty viewer asks for the map's
+/// default names.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Viewer {
+    languages: Vec<String>,
+}
+
+impl Viewer {
+    /// Build a viewer from preferred language tags, most preferred first.
+    /// Tags are canonicalised, duplicates are dropped and invalid tags are
+    /// ignored; the remaining order is preserved.
+    pub fn new(languages: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        let mut preferred: Vec<String> = Vec::new();
+        for language in languages {
+            let language = language.into();
+            if !is_valid_language_tag(&language) {
+                continue;
+            }
+            let language = normalize_language_tag(&language);
+            if !preferred.contains(&language) {
+                preferred.push(language);
+            }
+        }
+        Self {
+            languages: preferred,
+        }
+    }
+
+    pub fn languages(&self) -> &[String] {
+        &self.languages
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.languages.is_empty()
     }
 }
 
@@ -169,6 +427,9 @@ impl ProvinceDraft {
 #[derive(Debug, Clone)]
 pub struct Map {
     name: String,
+    primary_language: Option<String>,
+    names: Vec<LocalizedName>,
+    year: Option<i32>,
     width: u32,
     height: u32,
     provinces: Vec<Province>,
@@ -220,8 +481,52 @@ pub fn is_valid_key(key: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
+/// Language tags use the same short ASCII shape as keys: `nl`, `en-GB` or
+/// `zh_CN`.
+pub fn is_valid_language_tag(tag: &str) -> bool {
+    is_valid_key(tag)
+}
+
+/// Canonical form used for matching and storage: ASCII lower case with `_`
+/// written as `-`.  `en-GB` and `en_gb` therefore name the same language.
+pub fn normalize_language_tag(tag: &str) -> String {
+    tag.chars()
+        .map(|character| match character {
+            '_' => '-',
+            other => other.to_ascii_lowercase(),
+        })
+        .collect()
+}
+
+/// True when two tags name the same language or one is a region/script
+/// variant of the other's base language.
+fn same_language(left: &str, right: &str) -> bool {
+    let left = normalize_language_tag(left);
+    let right = normalize_language_tag(right);
+    left == right || left.split('-').next().unwrap_or("") == right.split('-').next().unwrap_or("")
+}
+
+/// Find an explicit localized name: exact canonical tag first, then the base
+/// language of a region tag such as `nl-NL` -> `nl`.
+fn find_localized<'a>(names: &'a [LocalizedName], language: &str) -> Option<&'a str> {
+    let wanted = normalize_language_tag(language);
+    if wanted.is_empty() {
+        return None;
+    }
+    if let Some(entry) = names.iter().find(|entry| entry.language == wanted) {
+        return Some(&entry.name);
+    }
+    let base = wanted.split('-').next().unwrap_or(wanted.as_str());
+    if base != wanted.as_str()
+        && let Some(entry) = names.iter().find(|entry| entry.language.as_str() == base)
+    {
+        return Some(&entry.name);
+    }
+    None
+}
+
 impl Map {
-    /// Read a map from a `.kortr` file.
+    /// Read a map from a Scheme/Lisp `map.scm` file.
     pub fn from_file(path: &Path) -> Result<Self, MapError> {
         let source = std::fs::read_to_string(path).map_err(|error| {
             MapError::general(format!("could not read {}: {error}", path.display()))
@@ -230,173 +535,112 @@ impl Map {
         Self::parse(&source)
     }
 
-    /// Parse the line-oriented `.kortr` map format.
+    /// Parse a Scheme/Lisp map file.
     ///
-    /// ```text
-    /// map "The Netherlands"
-    /// size 1440 810
-    /// province groningen "Groningen" land
-    /// polygon 960 71  1022 127  1022 187  914 139
+    /// `map.scm` is a pure Scheme datum: a `(map ...)` form, conventionally
+    /// quoted (`'(map ...)`).  The map form carries the default name, primary
+    /// language, size and localised names; each `province` form carries its
+    /// key, name, kind, own languages, localised names and polygons; each
+    /// `link` form adds an explicit two-way neighbour link.
+    ///
+    /// ```scheme
+    /// '(map
+    ///    (name "A Tiny Coast")
+    ///    (language nl)
+    ///    (size 100 100)
+    ///    (province a
+    ///      (name "Alpha")
+    ///      (kind land)
+    ///      (polygon 0 0  100 0  100 100  0 100)))
     /// ```
     ///
-    /// A province may have more than one `polygon` line (for islands, such as
-    /// Texel as a ring of Noord-Holland).  The `size` line must come before the
-    /// first province.  A `link KEY_A KEY_B` line adds a two-way neighbour link
-    /// for a strait, a separate island province, or a sea zone that shares no
-    /// edge with the land; links may appear before or after the provinces they
-    /// name.
+    /// Province order is the province ID order and the paint order.  Map-level
+    /// forms may appear in any order around the provinces; a province may have
+    /// several `polygon` forms (islands) and several `own-language` forms (a
+    /// bilingual province).  Every error on a known form carries its 1-based
+    /// line number.
     pub fn parse(source: &str) -> Result<Self, MapError> {
+        let datum = parse_sexp(source).map_err(|error| MapError::at(error.line, error.message))?;
+        let items = datum.list().ok_or_else(|| {
+            MapError::at(
+                datum.line,
+                format!(
+                    "map file must contain a (map ...) form, found {}",
+                    datum.describe()
+                ),
+            )
+        })?;
+        let Some(head) = items.first() else {
+            return Err(MapError::at(datum.line, "the map form is empty"));
+        };
+        if head.text() != Some("map") {
+            return Err(MapError::at(
+                datum.line,
+                "map file must start with a `(map ...)` form",
+            ));
+        }
+
         let mut name = "Unnamed map".to_owned();
         let mut seen_name = false;
+        let mut primary_language: Option<String> = None;
+        let mut map_names: Vec<LocalizedName> = Vec::new();
+        let mut seen_map_names = false;
         let mut size: Option<(u32, u32)> = None;
-        let mut drafts: Vec<ProvinceDraft> = Vec::new();
-        let mut province_lines: Vec<usize> = Vec::new();
-        let mut links: Vec<(usize, String, String)> = Vec::new();
-        let mut keys: HashSet<String> = HashSet::new();
-        let mut current: Option<usize> = None;
+        let mut year: Option<i32> = None;
 
-        for (line_index, raw_line) in source.lines().enumerate() {
-            let line = line_index + 1;
-            let tokens = tokenize(raw_line).map_err(|message| MapError::at(line, message))?;
+        // First pass: map-level forms, so the size is known before polygons
+        // are checked.  Province and link order is preserved for pass two.
+        for form in &items[1..] {
+            let entries = form.list().ok_or_else(|| {
+                MapError::at(
+                    form.line,
+                    format!(
+                        "map entry must be a list such as (size W H), found {}",
+                        form.describe()
+                    ),
+                )
+            })?;
+            let keyword = form_keyword(entries, form.line, "map entry")?;
 
-            if tokens.is_empty() {
-                continue;
-            }
-
-            match tokens[0].as_str() {
-                "map" => {
-                    if tokens.len() != 2 {
-                        return Err(MapError::at(line, "map needs one name"));
-                    }
+            match keyword {
+                "province" | "link" => continue,
+                "name" => {
                     if seen_name {
-                        return Err(MapError::at(line, "map may appear only once"));
+                        return Err(MapError::at(form.line, "name may appear only once"));
                     }
-                    if !drafts.is_empty() {
-                        return Err(MapError::at(line, "map must come before provinces"));
-                    }
-                    name = tokens[1].clone();
+                    name = string_value(entries, form.line, "name")?;
                     seen_name = true;
                 }
+                "language" => {
+                    if primary_language.is_some() {
+                        return Err(MapError::at(form.line, "language may appear only once"));
+                    }
+                    primary_language = Some(language_tag_value(entries, form.line, "language")?);
+                }
                 "size" => {
-                    if tokens.len() != 3 {
-                        return Err(MapError::at(line, "size needs WIDTH HEIGHT"));
-                    }
                     if size.is_some() {
-                        return Err(MapError::at(line, "size may appear only once"));
+                        return Err(MapError::at(form.line, "size may appear only once"));
                     }
-                    let width = parse_dimension(&tokens[1], line, "width")?;
-                    let height = parse_dimension(&tokens[2], line, "height")?;
-                    size = Some((width, height));
+                    size = Some(size_value(entries, form.line)?);
                 }
-                "province" => {
-                    if size.is_none() {
-                        return Err(MapError::at(line, "size must come before provinces"));
+                "names" => {
+                    if seen_map_names {
+                        return Err(MapError::at(form.line, "names may appear only once"));
                     }
-                    if tokens.len() != 4 {
-                        return Err(MapError::at(line, "province needs KEY \"NAME\" land|sea"));
-                    }
-
-                    let key = &tokens[1];
-                    if !is_valid_key(key) {
-                        return Err(MapError::at(
-                            line,
-                            format!(
-                                "invalid province key `{key}` (use 1-64 ASCII letters, digits, `_` or `-`)"
-                            ),
-                        ));
-                    }
-                    if !keys.insert(key.clone()) {
-                        return Err(MapError::at(
-                            line,
-                            format!("duplicate province key `{key}`"),
-                        ));
-                    }
-
-                    let kind = ProvinceKind::parse(&tokens[3]).ok_or_else(|| {
-                        MapError::at(
-                            line,
-                            format!("unknown province kind `{}` (use land or sea)", tokens[3]),
-                        )
-                    })?;
-
-                    if drafts.len() >= MAX_PROVINCES {
-                        return Err(MapError::at(
-                            line,
-                            format!("a map can hold at most {MAX_PROVINCES} provinces"),
-                        ));
-                    }
-
-                    drafts.push(ProvinceDraft {
-                        key: key.clone(),
-                        name: tokens[2].clone(),
-                        kind,
-                        polygons: Vec::new(),
-                    });
-                    province_lines.push(line);
-                    current = Some(drafts.len() - 1);
+                    map_names = parse_name_entries(&entries[1..], "map")?;
+                    seen_map_names = true;
                 }
-                "polygon" => {
-                    let Some((width, height)) = size else {
-                        return Err(MapError::at(line, "size must come before polygons"));
-                    };
-                    let Some(index) = current else {
-                        return Err(MapError::at(line, "polygon must follow a province"));
-                    };
-
-                    let coordinates = &tokens[1..];
-                    if coordinates.len() < 6 || !coordinates.len().is_multiple_of(2) {
-                        return Err(MapError::at(
-                            line,
-                            "polygon needs x y pairs for at least 3 points",
-                        ));
+                "year" => {
+                    if year.is_some() {
+                        return Err(MapError::at(form.line, "year may appear only once"));
                     }
-
-                    let mut points = Vec::with_capacity(coordinates.len() / 2);
-                    for [x_token, y_token] in coordinates.as_chunks::<2>().0 {
-                        let x = parse_coordinate(x_token, line, "x")?;
-                        let y = parse_coordinate(y_token, line, "y")?;
-
-                        if x < 0 || y < 0 || x > width as i32 || y > height as i32 {
-                            return Err(MapError::at(
-                                line,
-                                format!("point ({x}, {y}) is outside the {width}x{height} map"),
-                            ));
-                        }
-
-                        points.push(Point::new(x, y));
-                    }
-
-                    if polygon_area2(&points) == 0 {
-                        return Err(MapError::at(
-                            line,
-                            format!("polygon for province `{}` has zero area", drafts[index].key),
-                        ));
-                    }
-
-                    drafts[index].polygons.push(points);
+                    year = Some(year_value(entries, form.line, "year")?);
                 }
-                "link" => {
-                    if tokens.len() != 3 {
-                        return Err(MapError::at(line, "link needs KEY_A KEY_B"));
-                    }
-                    if tokens[1] == tokens[2] {
-                        return Err(MapError::at(line, "link needs two different provinces"));
-                    }
-                    for key in &tokens[1..3] {
-                        if !is_valid_key(key) {
-                            return Err(MapError::at(
-                                line,
-                                format!("invalid province key `{key}` in link"),
-                            ));
-                        }
-                    }
-                    links.push((line, tokens[1].clone(), tokens[2].clone()));
-                }
-                directive => {
+                other => {
                     return Err(MapError::at(
-                        line,
+                        form.line,
                         format!(
-                            "unknown directive `{directive}` (expected map, size, province, polygon or link)"
+                            "unknown map form `{other}` (expected name, language, size, names, year, province or link)"
                         ),
                     ));
                 }
@@ -404,21 +648,53 @@ impl Map {
         }
 
         let Some((width, height)) = size else {
-            return Err(MapError::general("map needs a size WIDTH HEIGHT line"));
+            return Err(MapError::general(
+                "map needs a size form: (size WIDTH HEIGHT)",
+            ));
         };
 
-        if let Some((index, draft)) = drafts
-            .iter()
-            .enumerate()
-            .find(|(_, draft)| draft.polygons.is_empty())
-        {
-            return Err(MapError::at(
-                province_lines[index],
-                format!("province `{}` has no polygon", draft.key),
-            ));
+        let mut drafts: Vec<ProvinceDraft> = Vec::new();
+        let mut links: Vec<(usize, String, String)> = Vec::new();
+        let mut keys: HashSet<String> = HashSet::new();
+
+        for form in &items[1..] {
+            let entries = form.list().expect("checked in the first pass");
+            let keyword = form_keyword(entries, form.line, "map entry")?;
+            match keyword {
+                "province" => {
+                    if drafts.len() >= MAX_PROVINCES {
+                        return Err(MapError::at(
+                            form.line,
+                            format!("a map can hold at most {MAX_PROVINCES} provinces"),
+                        ));
+                    }
+                    let draft = parse_province(entries, form.line, width, height, &keys)?;
+                    keys.insert(draft.key.clone());
+                    drafts.push(draft);
+                }
+                "link" => {
+                    let (left, right) = link_value(entries, form.line)?;
+                    if left == right {
+                        return Err(MapError::at(
+                            form.line,
+                            "link needs two different provinces",
+                        ));
+                    }
+                    links.push((form.line, left, right));
+                }
+                _ => {}
+            }
         }
 
-        let mut map = Self::from_provinces(&name, width, height, drafts)?;
+        let mut map = Self::from_provinces_with_metadata(
+            &name,
+            width,
+            height,
+            primary_language.as_deref(),
+            map_names,
+            year,
+            drafts,
+        )?;
         map.add_links(links)?;
         Ok(map)
     }
@@ -462,6 +738,83 @@ impl Map {
         height: u32,
         drafts: Vec<ProvinceDraft>,
     ) -> Result<Self, MapError> {
+        Self::from_provinces_with_names(name, width, height, None, Vec::new(), drafts)
+    }
+
+    /// Build a map with a primary language and localized map names.
+    ///
+    /// `primary_language` is the language of the default names (the map's and
+    /// each province's `name`) and the fallback presentation language for
+    /// viewers.  `map_names` adds localized map names; each draft may carry
+    /// its own `own_languages` and localized `names`.  Tags are validated and
+    /// canonicalised, and duplicate tags are errors.
+    pub fn from_provinces_with_names(
+        name: &str,
+        width: u32,
+        height: u32,
+        primary_language: Option<&str>,
+        map_names: Vec<LocalizedName>,
+        drafts: Vec<ProvinceDraft>,
+    ) -> Result<Self, MapError> {
+        Self::from_provinces_with_metadata(
+            name,
+            width,
+            height,
+            primary_language,
+            map_names,
+            None,
+            drafts,
+        )
+    }
+
+    /// Build a map with a primary language, localized map names, a reference
+    /// year and per-province descriptive data and history.
+    ///
+    /// `year` is the map's reference year for the default `ProvinceData`
+    /// (the present day in the demo).  Each draft may carry default data and
+    /// non-overlapping historical eras.  Tags, keys and era ranges are
+    /// validated here once more so programmatic drafts obey the same rules
+    /// as `map.scm` files.
+    pub fn from_provinces_with_metadata(
+        name: &str,
+        width: u32,
+        height: u32,
+        primary_language: Option<&str>,
+        map_names: Vec<LocalizedName>,
+        year: Option<i32>,
+        drafts: Vec<ProvinceDraft>,
+    ) -> Result<Self, MapError> {
+        let primary_language = match primary_language {
+            Some(tag) => {
+                if !is_valid_language_tag(tag) {
+                    return Err(MapError::general(format!("invalid language tag `{tag}`")));
+                }
+                Some(normalize_language_tag(tag))
+            }
+            None => None,
+        };
+
+        let mut normalized_map_names = Vec::with_capacity(map_names.len());
+        let mut map_name_languages: HashSet<String> = HashSet::new();
+        for entry in map_names {
+            if !is_valid_language_tag(&entry.language) {
+                return Err(MapError::general(format!(
+                    "invalid language tag `{}` for map name",
+                    entry.language
+                )));
+            }
+            let language = normalize_language_tag(&entry.language);
+            if !map_name_languages.insert(language.clone()) {
+                return Err(MapError::general(format!(
+                    "map has more than one name for language `{language}`"
+                )));
+            }
+            normalized_map_names.push(LocalizedName {
+                language,
+                name: entry.name,
+            });
+        }
+
         if width == 0 || height == 0 {
             return Err(MapError::general(
                 "map width and height must be greater than zero",
@@ -486,7 +839,7 @@ impl Map {
         let mut entries = Vec::with_capacity(count);
         let mut edge_owners: HashMap<(Point, Point), Vec<u16>> = HashMap::new();
 
-        for (index, draft) in drafts.into_iter().enumerate() {
+        for (index, mut draft) in drafts.into_iter().enumerate() {
             if !is_valid_key(&draft.key) {
                 return Err(MapError::general(format!(
                     "invalid province key `{}`",
@@ -505,6 +858,74 @@ impl Map {
                     draft.key
                 )));
             }
+
+            let mut own_languages = Vec::with_capacity(draft.own_languages.len());
+            let mut own_language_set: HashSet<String> = HashSet::new();
+            for tag in &draft.own_languages {
+                if !is_valid_language_tag(tag) {
+                    return Err(MapError::general(format!(
+                        "province `{}` has invalid language tag `{tag}`",
+                        draft.key
+                    )));
+                }
+                let language = normalize_language_tag(tag);
+                if !own_language_set.insert(language.clone()) {
+                    return Err(MapError::general(format!(
+                        "province `{}` declares own-language `{language}` more than once",
+                        draft.key
+                    )));
+                }
+                own_languages.push(language);
+            }
+            let mut names = Vec::with_capacity(draft.names.len());
+            let mut name_languages: HashSet<String> = HashSet::new();
+            for entry in &draft.names {
+                if !is_valid_language_tag(&entry.language) {
+                    return Err(MapError::general(format!(
+                        "province `{}` has invalid language tag `{}`",
+                        draft.key, entry.language
+                    )));
+                }
+                let language = normalize_language_tag(&entry.language);
+                if !name_languages.insert(language.clone()) {
+                    return Err(MapError::general(format!(
+                        "province `{}` has more than one name for language `{language}`",
+                        draft.key
+                    )));
+                }
+                names.push(LocalizedName {
+                    language,
+                    name: entry.name.clone(),
+                });
+            }
+            draft.own_languages = own_languages;
+            draft.names = names;
+            normalize_province_data(&mut draft.data, &format!("province `{}`", draft.key))?;
+            let mut history = std::mem::take(&mut draft.history);
+            history.sort_by_key(|era| era.from);
+            for era in &history {
+                if era.from > era.to {
+                    return Err(MapError::general(format!(
+                        "province `{}` historical era {}..{} is not ordered (from <= to)",
+                        draft.key, era.from, era.to
+                    )));
+                }
+            }
+            for pair in history.windows(2) {
+                if pair[0].to >= pair[1].from {
+                    return Err(MapError::general(format!(
+                        "province `{}` historical eras overlap: {}..{} and {}..{}",
+                        draft.key, pair[0].from, pair[0].to, pair[1].from, pair[1].to
+                    )));
+                }
+            }
+            for era in &mut history {
+                normalize_province_data(
+                    &mut era.data,
+                    &format!("province `{}` era {}..{}", draft.key, era.from, era.to),
+                )?;
+            }
+            draft.history = history;
 
             let mut bounds: Option<Bounds> = None;
             for (ring_index, polygon) in draft.polygons.iter().enumerate() {
@@ -590,15 +1011,22 @@ impl Map {
                 id,
                 key: draft.key,
                 name: draft.name,
+                own_languages: draft.own_languages,
+                names: draft.names,
                 kind: draft.kind,
                 polygons: draft.polygons,
                 neighbors: province_neighbours.into_iter().map(ProvinceId).collect(),
+                data: draft.data,
+                history: draft.history,
                 bounds,
             });
         }
 
         Ok(Self {
             name: name.to_owned(),
+            primary_language,
+            names: normalized_map_names,
+            year,
             width,
             height,
             provinces,
@@ -608,6 +1036,66 @@ impl Map {
 
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The map's primary language, from a `language` line: the language of
+    /// its default names and the fallback presentation language.
+    pub fn primary_language(&self) -> Option<&str> {
+        self.primary_language.as_deref()
+    }
+
+    /// Localized map names from the map's `(names ...)` form, in declaration
+    /// order.
+    pub fn names(&self) -> &[LocalizedName] {
+        &self.names
+    }
+
+    /// The explicit localized map name for `language`, if one was declared.
+    pub fn localized_name(&self, language: &str) -> Option<&str> {
+        find_localized(&self.names, language)
+    }
+
+    /// Resolve the map name for a viewer.
+    ///
+    /// An empty viewer gets the default `map` name.  Otherwise the viewer's
+    /// preferred languages are tried in order, then the map's primary
+    /// language, then the default name.
+    pub fn name_for(&self, viewer: &Viewer) -> &str {
+        if viewer.is_empty() {
+            return &self.name;
+        }
+        for language in viewer.languages() {
+            if let Some(name) = self.localized_name(language) {
+                return name;
+            }
+            if self
+                .primary_language
+                .as_deref()
+                .is_some_and(|primary| same_language(language, primary))
+            {
+                return &self.name;
+            }
+        }
+        if let Some(primary) = self.primary_language.as_deref()
+            && let Some(name) = self.localized_name(primary)
+        {
+            return name;
+        }
+        &self.name
+    }
+
+    /// The map name a viewer speaking one `language` sees, or `None` for an
+    /// invalid language tag.
+    pub fn name_in(&self, language: &str) -> Option<&str> {
+        if !is_valid_language_tag(language) {
+            return None;
+        }
+        Some(self.name_for(&Viewer::new([language])))
+    }
+
+    /// The map's reference year, from a `(year N)` form, when declared.
+    pub fn year(&self) -> Option<i32> {
+        self.year
     }
 
     pub fn width(&self) -> u32 {
@@ -641,38 +1129,971 @@ impl Map {
     pub fn id_of(&self, key: &str) -> Option<ProvinceId> {
         self.index_by_key.get(key).copied()
     }
+
+    /// A province's default descriptive data for the map's reference period.
+    pub fn province_data(&self, key: &str) -> Option<&ProvinceData> {
+        self.province_by_key(key).map(|province| &province.data)
+    }
+
+    /// A province's descriptive data for `year`, falling back to the default
+    /// data when no historical era covers that year.
+    pub fn province_data_at(&self, key: &str, year: i32) -> Option<&ProvinceData> {
+        self.province_by_key(key)
+            .map(|province| province.data_at(year))
+    }
+
+    /// Resolve a province's name for a viewer; see [`Province::name_for`].
+    pub fn province_name_for(&self, key: &str, viewer: &Viewer) -> Option<&str> {
+        let province = self.province_by_key(key)?;
+        Some(province.name_for(viewer, self.primary_language.as_deref()))
+    }
+
+    /// A province's name for one viewer language, or `None` for an unknown
+    /// province or an invalid language tag.
+    pub fn province_name_in(&self, key: &str, language: &str) -> Option<&str> {
+        if !is_valid_language_tag(language) {
+            return None;
+        }
+        let province = self.province_by_key(key)?;
+        if let Some(name) = province.localized_name(language) {
+            return Some(name);
+        }
+        if self
+            .primary_language
+            .as_deref()
+            .is_some_and(|primary| same_language(language, primary))
+        {
+            return Some(&province.name);
+        }
+        Some(province.fallback_name(self.primary_language.as_deref()))
+    }
+
+    /// The province's endonym: its own-language name, else its name in the
+    /// map's primary language, else the default name.
+    pub fn province_endonym(&self, key: &str) -> Option<&str> {
+        let province = self.province_by_key(key)?;
+        for own in &province.own_languages {
+            if let Some(name) = province.localized_name(own) {
+                return Some(name);
+            }
+        }
+        if let Some(primary) = self.primary_language.as_deref()
+            && let Some(name) = province.localized_name(primary)
+        {
+            return Some(name);
+        }
+        Some(&province.name)
+    }
+
+    /// A province's exonym for a viewer speaking `language`: an explicit
+    /// localized name in a language other than the province's own languages
+    /// (or the map primary language when the province declares none).
+    pub fn province_exonym(&self, key: &str, language: &str) -> Option<&str> {
+        if !is_valid_language_tag(language) {
+            return None;
+        }
+        let province = self.province_by_key(key)?;
+        if province
+            .own_languages
+            .iter()
+            .any(|own| same_language(language, own))
+        {
+            return None;
+        }
+        if province.own_languages.is_empty()
+            && let Some(primary) = self.primary_language.as_deref()
+            && same_language(language, primary)
+        {
+            return None;
+        }
+        province.localized_name(language)
+    }
+
+    /// Every language tag this province has a name for: its own languages
+    /// first when declared, then each localized name in declaration order.
+    pub fn province_languages(&self, key: &str) -> Option<Vec<&str>> {
+        let province = self.province_by_key(key)?;
+        let mut languages: Vec<&str> = Vec::new();
+        for own in &province.own_languages {
+            if !languages.contains(&own.as_str()) {
+                languages.push(own.as_str());
+            }
+        }
+        for entry in &province.names {
+            if !languages.contains(&entry.language.as_str()) {
+                languages.push(entry.language.as_str());
+            }
+        }
+        Some(languages)
+    }
 }
 
-fn parse_dimension(token: &str, line: usize, label: &str) -> Result<u32, MapError> {
-    let value = token.parse::<u32>().map_err(|_| {
+/// The keyword at the head of a form: the first element as a symbol or string.
+fn form_keyword<'a>(entries: &'a [Sexp], line: usize, label: &str) -> Result<&'a str, MapError> {
+    let Some(head) = entries.first() else {
+        return Err(MapError::at(line, format!("{label} is empty")));
+    };
+    head.text().ok_or_else(|| {
         MapError::at(
-            line,
-            format!("{label} `{token}` is not a positive whole number"),
+            head.line,
+            format!(
+                "{label} name must be a symbol or string, found {}",
+                head.describe()
+            ),
         )
-    })?;
+    })
+}
 
-    if value == 0 {
+fn string_value(entries: &[Sexp], line: usize, label: &str) -> Result<String, MapError> {
+    if entries.len() != 2 {
+        return Err(MapError::at(line, format!("{label} needs one string")));
+    }
+    entries[1].string().map(str::to_owned).ok_or_else(|| {
+        MapError::at(
+            entries[1].line,
+            format!("{label} must be a string, found {}", entries[1].describe()),
+        )
+    })
+}
+
+fn language_tag_value(entries: &[Sexp], line: usize, label: &str) -> Result<String, MapError> {
+    if entries.len() != 2 {
         return Err(MapError::at(
             line,
+            format!("{label} needs one language tag"),
+        ));
+    }
+    let Some(tag) = entries[1].text() else {
+        return Err(MapError::at(
+            entries[1].line,
+            format!(
+                "{label} needs a language tag symbol or string, found {}",
+                entries[1].describe()
+            ),
+        ));
+    };
+    if !is_valid_language_tag(tag) {
+        return Err(MapError::at(
+            entries[1].line,
+            format!("invalid language tag `{tag}` (use 1-64 ASCII letters, digits, `-` or `_`)"),
+        ));
+    }
+    Ok(normalize_language_tag(tag))
+}
+
+fn size_value(entries: &[Sexp], line: usize) -> Result<(u32, u32), MapError> {
+    if entries.len() != 3 {
+        return Err(MapError::at(line, "size needs WIDTH HEIGHT"));
+    }
+    let width = dimension_value(&entries[1], "width")?;
+    let height = dimension_value(&entries[2], "height")?;
+    Ok((width, height))
+}
+
+fn dimension_value(value: &Sexp, label: &str) -> Result<u32, MapError> {
+    let Some(integer) = value.integer() else {
+        return Err(MapError::at(
+            value.line,
+            format!("{label} must be a positive whole number"),
+        ));
+    };
+    if integer <= 0 {
+        return Err(MapError::at(
+            value.line,
             format!("{label} must be greater than zero"),
         ));
     }
-    if value > i32::MAX as u32 {
+    let Ok(number) = u32::try_from(integer) else {
         return Err(MapError::at(
-            line,
+            value.line,
+            format!("{label} must fit in a signed 32-bit integer"),
+        ));
+    };
+    if number > i32::MAX as u32 {
+        return Err(MapError::at(
+            value.line,
             format!("{label} must fit in a signed 32-bit integer"),
         ));
     }
-
-    Ok(value)
+    Ok(number)
 }
 
-fn parse_coordinate(token: &str, line: usize, axis: &str) -> Result<i32, MapError> {
-    token.parse::<i32>().map_err(|_| {
+fn parse_name_entries(entries: &[Sexp], owner: &str) -> Result<Vec<LocalizedName>, MapError> {
+    let mut names = Vec::with_capacity(entries.len());
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for entry in entries {
+        let pair = entry.list().ok_or_else(|| {
+            MapError::at(
+                entry.line,
+                format!(
+                    "a `names` entry must be a (LANGUAGE \"Name\") list, found {}",
+                    entry.describe()
+                ),
+            )
+        })?;
+        if pair.len() != 2 {
+            return Err(MapError::at(
+                entry.line,
+                "a `names` entry needs a language and a name",
+            ));
+        }
+        let Some(tag) = pair[0].text() else {
+            return Err(MapError::at(
+                pair[0].line,
+                format!(
+                    "name language must be a symbol or string, found {}",
+                    pair[0].describe()
+                ),
+            ));
+        };
+        if !is_valid_language_tag(tag) {
+            return Err(MapError::at(
+                pair[0].line,
+                format!(
+                    "invalid language tag `{tag}` (use 1-64 ASCII letters, digits, `-` or `_`)"
+                ),
+            ));
+        }
+        let language = normalize_language_tag(tag);
+        if !seen.insert(language.clone()) {
+            return Err(MapError::at(
+                entry.line,
+                format!("{owner} already has a name for language `{language}`"),
+            ));
+        }
+        let Some(name) = pair[1].string() else {
+            return Err(MapError::at(
+                pair[1].line,
+                format!("name must be a string, found {}", pair[1].describe()),
+            ));
+        };
+        names.push(LocalizedName {
+            language,
+            name: name.to_owned(),
+        });
+    }
+
+    Ok(names)
+}
+
+fn key_value(value: &Sexp, label: &str) -> Result<String, MapError> {
+    let Some(key) = value.text() else {
+        return Err(MapError::at(
+            value.line,
+            format!(
+                "{label} needs a province key symbol or string, found {}",
+                value.describe()
+            ),
+        ));
+    };
+    if !is_valid_key(key) {
+        return Err(MapError::at(
+            value.line,
+            format!("invalid province key `{key}` (use 1-64 ASCII letters, digits, `_` or `-`)"),
+        ));
+    }
+    Ok(key.to_owned())
+}
+
+fn link_value(entries: &[Sexp], line: usize) -> Result<(String, String), MapError> {
+    if entries.len() != 3 {
+        return Err(MapError::at(line, "link needs KEY_A KEY_B"));
+    }
+    let left = key_value(&entries[1], "link")?;
+    let right = key_value(&entries[2], "link")?;
+    Ok((left, right))
+}
+
+fn coordinate_value(value: &Sexp, axis: &str) -> Result<i32, MapError> {
+    let Some(integer) = value.integer() else {
+        return Err(MapError::at(
+            value.line,
+            format!(
+                "{axis} coordinate must be a whole number, found {}",
+                value.describe()
+            ),
+        ));
+    };
+    i32::try_from(integer).map_err(|_| {
         MapError::at(
-            line,
-            format!("{axis} coordinate `{token}` is not a whole number"),
+            value.line,
+            format!("{axis} coordinate `{integer}` does not fit in 32 bits"),
         )
+    })
+}
+
+fn parse_polygon(
+    coordinates: &[Sexp],
+    line: usize,
+    key: &str,
+    width: u32,
+    height: u32,
+) -> Result<Vec<Point>, MapError> {
+    if coordinates.len() < 6 || !coordinates.len().is_multiple_of(2) {
+        return Err(MapError::at(
+            line,
+            "polygon needs x y pairs for at least 3 points",
+        ));
+    }
+
+    let mut points = Vec::with_capacity(coordinates.len() / 2);
+    for pair in coordinates.as_chunks::<2>().0 {
+        let [x_sexp, y_sexp] = pair;
+        let x = coordinate_value(x_sexp, "x")?;
+        let y = coordinate_value(y_sexp, "y")?;
+        if x < 0 || y < 0 || x > width as i32 || y > height as i32 {
+            return Err(MapError::at(
+                line,
+                format!("point ({x}, {y}) is outside the {width}x{height} map"),
+            ));
+        }
+        points.push(Point::new(x, y));
+    }
+
+    if polygon_area2(&points) == 0 {
+        return Err(MapError::at(
+            line,
+            format!("polygon for province `{key}` has zero area"),
+        ));
+    }
+
+    Ok(points)
+}
+
+fn year_value(entries: &[Sexp], line: usize, label: &str) -> Result<i32, MapError> {
+    if entries.len() != 2 {
+        return Err(MapError::at(line, format!("{label} needs one year")));
+    }
+    year_atom(&entries[1], label)
+}
+
+fn year_atom(value: &Sexp, label: &str) -> Result<i32, MapError> {
+    let Some(integer) = value.integer() else {
+        return Err(MapError::at(
+            value.line,
+            format!(
+                "{label} year must be a whole number, found {}",
+                value.describe()
+            ),
+        ));
+    };
+    i32::try_from(integer).map_err(|_| {
+        MapError::at(
+            value.line,
+            format!("{label} year `{integer}` does not fit in 32 bits"),
+        )
+    })
+}
+
+fn inhabitants_value(entries: &[Sexp], line: usize, scope: &str) -> Result<u64, MapError> {
+    if entries.len() != 2 {
+        return Err(MapError::at(
+            line,
+            format!("{scope} inhabitants needs one whole number"),
+        ));
+    }
+    let Some(integer) = entries[1].integer() else {
+        return Err(MapError::at(
+            entries[1].line,
+            format!(
+                "{scope} inhabitants must be a whole number, found {}",
+                entries[1].describe()
+            ),
+        ));
+    };
+    if integer < 0 {
+        return Err(MapError::at(
+            entries[1].line,
+            format!("{scope} inhabitants must be zero or greater"),
+        ));
+    }
+    Ok(integer as u64)
+}
+
+fn data_key_value(
+    entries: &[Sexp],
+    line: usize,
+    label: &str,
+    scope: &str,
+) -> Result<String, MapError> {
+    if entries.len() != 2 {
+        return Err(MapError::at(line, format!("{scope} {label} needs one key")));
+    }
+    let Some(text) = entries[1].text() else {
+        return Err(MapError::at(
+            entries[1].line,
+            format!(
+                "{scope} {label} must be a symbol or string, found {}",
+                entries[1].describe()
+            ),
+        ));
+    };
+    if !is_valid_key(text) {
+        return Err(MapError::at(
+            entries[1].line,
+            format!("invalid {label} key `{text}` (use 1-64 ASCII letters, digits, `_` or `-`)"),
+        ));
+    }
+    Ok(text.to_owned())
+}
+
+fn parse_property(
+    entries: &[Sexp],
+    line: usize,
+    data: &mut ProvinceData,
+    scope: &str,
+) -> Result<(), MapError> {
+    if entries.len() != 3 {
+        return Err(MapError::at(
+            line,
+            format!("{scope} property needs KEY VALUE"),
+        ));
+    }
+    let Some(key) = entries[1].text() else {
+        return Err(MapError::at(
+            entries[1].line,
+            format!(
+                "property key must be a symbol or string, found {}",
+                entries[1].describe()
+            ),
+        ));
+    };
+    if !is_valid_key(key) {
+        return Err(MapError::at(
+            entries[1].line,
+            format!("invalid property key `{key}` (use 1-64 ASCII letters, digits, `_` or `-`)"),
+        ));
+    }
+    let Some(value) = entries[2].text() else {
+        return Err(MapError::at(
+            entries[2].line,
+            format!(
+                "property value must be a symbol or string, found {}",
+                entries[2].describe()
+            ),
+        ));
+    };
+    if data.properties.iter().any(|(existing, _)| existing == key) {
+        return Err(MapError::at(
+            line,
+            format!("{scope} already has a property `{key}`"),
+        ));
+    }
+    data.properties.push((key.to_owned(), value.to_owned()));
+    Ok(())
+}
+
+fn parse_division(entries: &[Sexp], line: usize, scope: &str) -> Result<Division, MapError> {
+    let mut kind: Option<String> = None;
+    let mut name: Option<String> = None;
+    let mut local_kind: Option<String> = None;
+    let mut inhabitants: Option<u64> = None;
+    let mut role: Option<String> = None;
+    let mut names: Vec<LocalizedName> = Vec::new();
+    let mut seen_names = false;
+
+    for property in &entries[1..] {
+        let prop = property.list().ok_or_else(|| {
+            MapError::at(
+                property.line,
+                format!(
+                    "division property must be a list such as (kind municipality), found {}",
+                    property.describe()
+                ),
+            )
+        })?;
+        let keyword = form_keyword(prop, property.line, "division property")?;
+        match keyword {
+            "kind" => {
+                if kind.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "kind may appear only once per division",
+                    ));
+                }
+                kind = Some(data_key_value(prop, property.line, "division kind", scope)?);
+            }
+            "name" => {
+                if name.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "name may appear only once per division",
+                    ));
+                }
+                name = Some(string_value(prop, property.line, "division name")?);
+            }
+            "local-kind" => {
+                if local_kind.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "local-kind may appear only once per division",
+                    ));
+                }
+                if prop.len() != 2 {
+                    return Err(MapError::at(property.line, "local-kind needs one term"));
+                }
+                let Some(text) = prop[1].text() else {
+                    return Err(MapError::at(
+                        prop[1].line,
+                        format!(
+                            "local-kind must be a symbol or string, found {}",
+                            prop[1].describe()
+                        ),
+                    ));
+                };
+                if text.trim().is_empty() {
+                    return Err(MapError::at(property.line, "local-kind cannot be empty"));
+                }
+                local_kind = Some(text.to_owned());
+            }
+            "inhabitants" => {
+                if inhabitants.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "inhabitants may appear only once per division",
+                    ));
+                }
+                inhabitants = Some(inhabitants_value(
+                    prop,
+                    property.line,
+                    &format!("{scope} division"),
+                )?);
+            }
+            "role" => {
+                if role.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "role may appear only once per division",
+                    ));
+                }
+                role = Some(data_key_value(prop, property.line, "division role", scope)?);
+            }
+            "names" => {
+                if seen_names {
+                    return Err(MapError::at(
+                        property.line,
+                        "names may appear only once per division",
+                    ));
+                }
+                names = parse_name_entries(&prop[1..], &format!("{scope} division"))?;
+                seen_names = true;
+            }
+            other => {
+                return Err(MapError::at(
+                    property.line,
+                    format!(
+                        "unknown division property `{other}` (expected kind, name, local-kind, inhabitants, role or names)"
+                    ),
+                ));
+            }
+        }
+    }
+
+    let Some(kind) = kind else {
+        return Err(MapError::at(
+            line,
+            format!("{scope} division needs a kind form: (kind municipality)"),
+        ));
+    };
+    let Some(name) = name else {
+        return Err(MapError::at(
+            line,
+            format!("{scope} division needs a name form: (name \"...\")"),
+        ));
+    };
+
+    Ok(Division {
+        kind,
+        name,
+        local_kind,
+        inhabitants,
+        role,
+        names,
+    })
+}
+
+fn apply_data_form(
+    data: &mut ProvinceData,
+    property: &Sexp,
+    prop: &[Sexp],
+    keyword: &str,
+    scope: &str,
+) -> Result<bool, MapError> {
+    match keyword {
+        "country" => {
+            if data.country.is_some() {
+                return Err(MapError::at(
+                    property.line,
+                    format!("{scope} already has a country form"),
+                ));
+            }
+            data.country = Some(data_key_value(prop, property.line, "country", scope)?);
+            Ok(true)
+        }
+        "culture" => {
+            if data.culture.is_some() {
+                return Err(MapError::at(
+                    property.line,
+                    format!("{scope} already has a culture form"),
+                ));
+            }
+            data.culture = Some(data_key_value(prop, property.line, "culture", scope)?);
+            Ok(true)
+        }
+        "religion" => {
+            if data.religion.is_some() {
+                return Err(MapError::at(
+                    property.line,
+                    format!("{scope} already has a religion form"),
+                ));
+            }
+            data.religion = Some(data_key_value(prop, property.line, "religion", scope)?);
+            Ok(true)
+        }
+        "inhabitants" => {
+            if data.inhabitants.is_some() {
+                return Err(MapError::at(
+                    property.line,
+                    format!("{scope} already has an inhabitants form"),
+                ));
+            }
+            data.inhabitants = Some(inhabitants_value(prop, property.line, scope)?);
+            Ok(true)
+        }
+        "division" => {
+            data.divisions
+                .push(parse_division(prop, property.line, scope)?);
+            Ok(true)
+        }
+        "property" => {
+            parse_property(prop, property.line, data, scope)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
+fn parse_history(entries: &[Sexp], scope: &str) -> Result<Vec<HistoricalEra>, MapError> {
+    let mut eras: Vec<(usize, HistoricalEra)> = Vec::new();
+
+    for form in &entries[1..] {
+        let era_entries = form.list().ok_or_else(|| {
+            MapError::at(
+                form.line,
+                format!("history needs era forms, found {}", form.describe()),
+            )
+        })?;
+        let keyword = form_keyword(era_entries, form.line, "history entry")?;
+        if keyword != "era" {
+            return Err(MapError::at(
+                form.line,
+                format!("unknown history entry `{keyword}` (expected era)"),
+            ));
+        }
+        if era_entries.len() < 2 {
+            return Err(MapError::at(form.line, "era needs a (years FROM TO) form"));
+        }
+        let years_form = &era_entries[1];
+        let years_entries = years_form.list().ok_or_else(|| {
+            MapError::at(
+                years_form.line,
+                format!(
+                    "era needs a (years FROM TO) form, found {}",
+                    years_form.describe()
+                ),
+            )
+        })?;
+        let years_keyword = form_keyword(years_entries, years_form.line, "era years")?;
+        if years_keyword != "years" {
+            return Err(MapError::at(
+                years_form.line,
+                "era needs a (years FROM TO) form",
+            ));
+        }
+        if years_entries.len() != 3 {
+            return Err(MapError::at(years_form.line, "years needs FROM TO"));
+        }
+        let from = year_atom(&years_entries[1], "from")?;
+        let to = year_atom(&years_entries[2], "to")?;
+        if from > to {
+            return Err(MapError::at(
+                years_form.line,
+                format!("era years {from} {to} are not ordered (from <= to)"),
+            ));
+        }
+
+        let era_scope = format!("{scope} era {from}..{to}");
+        let mut data = ProvinceData::default();
+        for child in &era_entries[2..] {
+            let prop = child.list().ok_or_else(|| {
+                MapError::at(
+                    child.line,
+                    format!("era data form must be a list, found {}", child.describe()),
+                )
+            })?;
+            let kw = form_keyword(prop, child.line, "era data form")?;
+            if !apply_data_form(&mut data, child, prop, kw, &era_scope)? {
+                return Err(MapError::at(
+                    child.line,
+                    format!(
+                        "unknown era data form `{kw}` (expected country, culture, religion, inhabitants, division or property)"
+                    ),
+                ));
+            }
+        }
+        eras.push((form.line, HistoricalEra { from, to, data }));
+    }
+
+    eras.sort_by_key(|(_, era)| era.from);
+    for pair in eras.windows(2) {
+        if pair[0].1.to >= pair[1].1.from {
+            return Err(MapError::at(
+                pair[1].0,
+                format!(
+                    "historical eras overlap: {}..{} and {}..{}",
+                    pair[0].1.from, pair[0].1.to, pair[1].1.from, pair[1].1.to
+                ),
+            ));
+        }
+    }
+
+    Ok(eras.into_iter().map(|(_, era)| era).collect())
+}
+
+fn normalize_province_data(data: &mut ProvinceData, label: &str) -> Result<(), MapError> {
+    for (field, value) in [
+        ("country", data.country.as_deref()),
+        ("culture", data.culture.as_deref()),
+        ("religion", data.religion.as_deref()),
+    ] {
+        if let Some(value) = value
+            && !is_valid_key(value)
+        {
+            return Err(MapError::general(format!(
+                "{label} has invalid {field} key `{value}`"
+            )));
+        }
+    }
+
+    let mut property_keys = HashSet::new();
+    for (key, _) in &data.properties {
+        if !is_valid_key(key) {
+            return Err(MapError::general(format!(
+                "{label} has invalid property key `{key}`"
+            )));
+        }
+        if !property_keys.insert(key.clone()) {
+            return Err(MapError::general(format!(
+                "{label} has more than one property `{key}`"
+            )));
+        }
+    }
+
+    for division in &mut data.divisions {
+        if !is_valid_key(&division.kind) {
+            return Err(MapError::general(format!(
+                "{label} has invalid division kind `{}`",
+                division.kind
+            )));
+        }
+        if division.name.trim().is_empty() {
+            return Err(MapError::general(format!(
+                "{label} has a division without a name"
+            )));
+        }
+        if let Some(local_kind) = &division.local_kind
+            && local_kind.trim().is_empty()
+        {
+            return Err(MapError::general(format!(
+                "{label} has an empty division local-kind"
+            )));
+        }
+        if let Some(role) = &division.role
+            && !is_valid_key(role)
+        {
+            return Err(MapError::general(format!(
+                "{label} has invalid division role `{role}`"
+            )));
+        }
+        let mut normalized = Vec::with_capacity(division.names.len());
+        let mut seen = HashSet::new();
+        for entry in &division.names {
+            if !is_valid_language_tag(&entry.language) {
+                return Err(MapError::general(format!(
+                    "{label} division `{}` has invalid language tag `{}`",
+                    division.name, entry.language
+                )));
+            }
+            let language = normalize_language_tag(&entry.language);
+            if !seen.insert(language.clone()) {
+                return Err(MapError::general(format!(
+                    "{label} division `{}` has more than one name for language `{language}`",
+                    division.name
+                )));
+            }
+            normalized.push(LocalizedName {
+                language,
+                name: entry.name.clone(),
+            });
+        }
+        division.names = normalized;
+    }
+
+    Ok(())
+}
+
+fn parse_province(
+    entries: &[Sexp],
+    line: usize,
+    width: u32,
+    height: u32,
+    keys: &HashSet<String>,
+) -> Result<ProvinceDraft, MapError> {
+    if entries.len() < 2 {
+        return Err(MapError::at(line, "province needs a key"));
+    }
+    let key = key_value(&entries[1], "province")?;
+    if keys.contains(&key) {
+        return Err(MapError::at(
+            line,
+            format!("duplicate province key `{key}`"),
+        ));
+    }
+
+    let mut name: Option<String> = None;
+    let mut kind: Option<ProvinceKind> = None;
+    let mut own_languages: Vec<String> = Vec::new();
+    let mut names: Vec<LocalizedName> = Vec::new();
+    let mut seen_names = false;
+    let mut polygons: Vec<Vec<Point>> = Vec::new();
+    let mut data = ProvinceData::default();
+    let mut history: Vec<HistoricalEra> = Vec::new();
+    let mut seen_history = false;
+    let province_scope = format!("province `{key}`");
+
+    for property in &entries[2..] {
+        let prop = property.list().ok_or_else(|| {
+            MapError::at(
+                property.line,
+                format!(
+                    "province property must be a list such as (kind land), found {}",
+                    property.describe()
+                ),
+            )
+        })?;
+        let keyword = form_keyword(prop, property.line, "province property")?;
+
+        if apply_data_form(&mut data, property, prop, keyword, &province_scope)? {
+            continue;
+        }
+
+        match keyword {
+            "name" => {
+                if name.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "name may appear only once per province",
+                    ));
+                }
+                name = Some(string_value(prop, property.line, "province name")?);
+            }
+            "kind" => {
+                if kind.is_some() {
+                    return Err(MapError::at(
+                        property.line,
+                        "kind may appear only once per province",
+                    ));
+                }
+                if prop.len() != 2 {
+                    return Err(MapError::at(property.line, "kind needs land or sea"));
+                }
+                let Some(text) = prop[1].text() else {
+                    return Err(MapError::at(
+                        prop[1].line,
+                        format!("kind needs land or sea, found {}", prop[1].describe()),
+                    ));
+                };
+                kind = Some(ProvinceKind::parse(text).ok_or_else(|| {
+                    MapError::at(
+                        prop[1].line,
+                        format!("unknown province kind `{text}` (use land or sea)"),
+                    )
+                })?);
+            }
+            "own-language" => {
+                let language = language_tag_value(prop, property.line, "own-language")?;
+                if own_languages.contains(&language) {
+                    return Err(MapError::at(
+                        property.line,
+                        format!("province `{key}` already declares own-language `{language}`"),
+                    ));
+                }
+                own_languages.push(language);
+            }
+            "names" => {
+                if seen_names {
+                    return Err(MapError::at(
+                        property.line,
+                        "names may appear only once per province",
+                    ));
+                }
+                names = parse_name_entries(&prop[1..], &format!("province `{key}`"))?;
+                seen_names = true;
+            }
+            "polygon" => {
+                let polygon = parse_polygon(&prop[1..], property.line, &key, width, height)?;
+                polygons.push(polygon);
+            }
+            "history" => {
+                if seen_history {
+                    return Err(MapError::at(
+                        property.line,
+                        "history may appear only once per province",
+                    ));
+                }
+                history = parse_history(prop, &province_scope)?;
+                seen_history = true;
+            }
+            other => {
+                return Err(MapError::at(
+                    property.line,
+                    format!(
+                        "unknown province property `{other}` (expected name, kind, own-language, names, polygon, country, culture, religion, inhabitants, division, property or history)"
+                    ),
+                ));
+            }
+        }
+    }
+
+    let Some(name) = name else {
+        return Err(MapError::at(
+            line,
+            format!("province `{key}` needs a name form: (name \"...\")"),
+        ));
+    };
+    let Some(kind) = kind else {
+        return Err(MapError::at(
+            line,
+            format!("province `{key}` needs a kind form: (kind land) or (kind sea)"),
+        ));
+    };
+    if polygons.is_empty() {
+        return Err(MapError::at(
+            line,
+            format!("province `{key}` has no polygon"),
+        ));
+    }
+
+    Ok(ProvinceDraft {
+        key,
+        name,
+        kind,
+        polygons,
+        own_languages,
+        names,
+        data,
+        history,
     })
 }
 
@@ -686,77 +2107,6 @@ fn polygon_area2(points: &[Point]) -> i128 {
         area += a.x as i128 * b.y as i128 - b.x as i128 * a.y as i128;
     }
     area
-}
-
-/// Split a line into words, with `"quoted strings"`, backslash escapes and
-/// `#` comments.  A quoted token can contain spaces.
-fn tokenize(line: &str) -> Result<Vec<String>, String> {
-    let mut tokens = Vec::new();
-    let mut chars = line.chars().peekable();
-
-    while let Some(&character) = chars.peek() {
-        if character.is_whitespace() {
-            chars.next();
-            continue;
-        }
-        if character == '#' {
-            break;
-        }
-
-        if character == '"' {
-            chars.next();
-            let mut token = String::new();
-            let mut closed = false;
-
-            while let Some(next) = chars.next() {
-                match next {
-                    '"' => {
-                        closed = true;
-                        break;
-                    }
-                    '\\' => match chars.next() {
-                        Some('"') => token.push('"'),
-                        Some('\\') => token.push('\\'),
-                        Some('n') => token.push('\n'),
-                        Some('t') => token.push('\t'),
-                        Some(other) => {
-                            token.push('\\');
-                            token.push(other);
-                        }
-                        None => return Err("unterminated escape in string".to_owned()),
-                    },
-                    other => token.push(other),
-                }
-            }
-
-            if !closed {
-                return Err("unterminated quoted string".to_owned());
-            }
-            if let Some(&next) = chars.peek()
-                && !next.is_whitespace()
-                && next != '#'
-            {
-                return Err("expected whitespace after a quoted string".to_owned());
-            }
-
-            tokens.push(token);
-        } else {
-            let mut token = String::new();
-            while let Some(&next) = chars.peek() {
-                if next.is_whitespace() || next == '#' {
-                    break;
-                }
-                if next == '"' {
-                    return Err("unexpected quote inside a bare word".to_owned());
-                }
-                token.push(next);
-                chars.next();
-            }
-            tokens.push(token);
-        }
-    }
-
-    Ok(tokens)
 }
 
 #[cfg(test)]
@@ -780,17 +2130,18 @@ mod tests {
     #[test]
     fn parses_a_two_by_two_map_and_derives_edge_neighbours() {
         let source = r#"
-            # a tiny map
-            map "Tiny"
-            size 200 100
-            province a "Alpha" land
-            polygon 0 0 100 0 100 50 0 50
-            province b "Beta" land
-            polygon 100 0 200 0 200 50 100 50
-            province c "Gamma" land
-            polygon 0 50 100 50 100 100 0 100
-            province d "Delta" land
-            polygon 100 50 200 50 200 100 100 100
+            ; a tiny map
+            '(map
+               (name "Tiny")
+               (size 200 100)
+               (province a (name "Alpha") (kind land)
+                 (polygon 0 0 100 0 100 50 0 50))
+               (province b (name "Beta") (kind land)
+                 (polygon 100 0 200 0 200 50 100 50))
+               (province c (name "Gamma") (kind land)
+                 (polygon 0 50 100 50 100 100 0 100))
+               (province d (name "Delta") (kind land)
+                 (polygon 100 50 200 50 200 100 100 100)))
         "#;
 
         let map = Map::parse(source).unwrap();
@@ -810,17 +2161,35 @@ mod tests {
     }
 
     #[test]
-    fn parses_quoted_names_comments_and_multiple_rings() {
+    fn map_level_forms_may_follow_provinces() {
+        let source = r#"'(map
+            (province a (name "Alpha") (kind land)
+              (polygon 0 0 100 0 100 100 0 100))
+            (size 100 100)
+            (name "Late Size")
+            (language nl))"#;
+        let map = Map::parse(source).unwrap();
+        assert_eq!(map.name(), "Late Size");
+        assert_eq!(map.primary_language(), Some("nl"));
+        assert_eq!(map.len(), 1);
+    }
+
+    #[test]
+    fn parses_escaped_names_comments_and_multiple_rings() {
         let source = r#"
-            map "The \"Amber\" Coast" # trailing comment
-            size 100 100
-            province isle "Isle" land
-            polygon 10 10 30 10 30 30 10 30
-            polygon 50 50 70 50 70 70 50 70
-            province sea "Sea" sea
-            polygon 0 0 100 0 100 100 0 100
-            # The island rings share no edge with the sea; link it by hand.
-            link isle sea
+            '(map
+               #| a block comment with ; punctuation |#
+               (name "The \"Amber\" Coast") ; trailing comment
+               (size 100 100)
+               (province isle
+                 (name "Isle") (kind land)
+                 (polygon 10 10 30 10 30 30 10 30)
+                 (polygon 50 50 70 50 70 70 50 70))
+               (province sea
+                 (name "Sea") (kind sea)
+                 (polygon 0 0 100 0 100 100 0 100))
+               ; The island rings share no edge with the sea; link it by hand.
+               (link isle sea))
         "#;
 
         let map = Map::parse(source).unwrap();
@@ -834,14 +2203,13 @@ mod tests {
 
     #[test]
     fn links_add_two_way_connections_and_reject_bad_targets() {
-        let source = r#"
-            size 100 100
-            link a b
-            province a "A" land
-            polygon 0 0 100 0 100 100 0 100
-            province b "B" land
-            polygon 10 10 20 10 20 20 10 20
-        "#;
+        let source = r#"'(map
+            (size 100 100)
+            (link a b)
+            (province a (name "A") (kind land)
+              (polygon 0 0 100 0 100 100 0 100))
+            (province b (name "B") (kind land)
+              (polygon 10 10 20 10 20 20 10 20)))"#;
 
         let map = Map::parse(source).unwrap();
         let a = map.id_of("a").unwrap();
@@ -849,55 +2217,234 @@ mod tests {
         assert_eq!(map.province(a).unwrap().neighbors, vec![b]);
         assert_eq!(map.province(b).unwrap().neighbors, vec![a]);
 
-        for (source, expected) in [
+        let cases: &[(&str, Option<usize>, &str)] = &[
             (
-                "size 100 100\nlink a b\nprovince a \"A\" land\npolygon 0 0 10 0 10 10 0 10\n",
+                r#"'(map
+  (size 100 100)
+  (link a b)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
                 "unknown province `b`",
             ),
-            ("size 100 100\nlink a a\n", "two different provinces"),
-            ("size 100 100\nlink a b c\n", "link needs KEY_A KEY_B"),
-        ] {
+            (
+                r#"'(map
+  (size 100 100)
+  (link a a)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "two different provinces",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (link a b c)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "link needs KEY_A KEY_B",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (link a "bad key")
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "invalid province key",
+            ),
+        ];
+
+        for (source, line, expected) in cases {
             let error = Map::parse(source).unwrap_err();
-            assert!(error.line.is_some(), "{error}");
-            assert!(error.to_string().contains(expected), "{error}");
+            assert_eq!(error.line, *line, "for {source:?}: {error}");
+            assert!(
+                error.to_string().contains(expected),
+                "for {source:?}: {error}"
+            );
         }
     }
 
     #[test]
-    fn rejects_bad_input_with_a_line_number() {
-        let cases = [
+    fn rejects_bad_polygons_and_provinces_with_line_numbers() {
+        let cases: &[(&str, Option<usize>, &str)] = &[
             (
-                "size 100 100\nprovince a \"A\" land\npolygon 0 0 50 0\n",
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (polygon 0 0 50 0)))"#,
+                Some(6),
                 "at least 3 points",
             ),
             (
-                "size 100 100\nprovince a \"A\" land\npolygon 0 0 101 0 0 50\n",
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (polygon 0 0 101 0 0 50)))"#,
+                Some(6),
                 "outside",
             ),
             (
-                "size 100 100\nprovince a \"A\" land\npolygon 0 0 50 0 0 50\nprovince a \"Again\" land\npolygon 50 0 100 0 50 50\n",
-                "duplicate",
-            ),
-            ("province a \"A\" land\n", "size must come before provinces"),
-            (
-                "size 100 100\npolygon 0 0 1 0 0 1\n",
-                "must follow a province",
-            ),
-            (
-                "size 100 100\nprovince a \"A\" land\npolygon 0 0 5 5 10 10\n",
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (polygon 0 0 5 5 10 10)))"#,
+                Some(6),
                 "zero area",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (polygon 0 0 10 x 20 20)))"#,
+                Some(6),
+                "whole number",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)))"#,
+                Some(3),
+                "no polygon",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province "bad key"
+    (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "invalid province key",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a (name "A") (kind water)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "unknown province kind",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10))
+  (province a (name "Again") (kind land) (polygon 50 0 100 0 50 50)))"#,
+                Some(4),
+                "duplicate province key",
             ),
         ];
 
-        for (source, expected) in cases {
+        for (source, line, expected) in cases {
             let error = Map::parse(source).unwrap_err();
-            assert!(error.line.is_some(), "{error}");
-            assert!(error.to_string().contains(expected), "{error}");
+            assert_eq!(error.line, *line, "for {source:?}: {error}");
+            assert!(
+                error.to_string().contains(expected),
+                "for {source:?}: {error}"
+            );
         }
 
-        let error = Map::parse("size 100 100\nprovince a \"A\" land\n").unwrap_err();
-        assert_eq!(error.line, Some(2));
-        assert!(error.to_string().contains("no polygon"), "{error}");
+        let error = Map::parse(
+            r#"'(map
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+        )
+        .unwrap_err();
+        assert_eq!(error.line, None);
+        assert!(error.to_string().contains("map needs a size form"));
+    }
+
+    #[test]
+    fn rejects_bad_map_and_province_forms_with_line_numbers() {
+        let cases: &[(&str, Option<usize>, &str)] = &[
+            ("", Some(1), "map file has no data"),
+            ("42", Some(1), "must contain a (map ...) form"),
+            (
+                "(size 100 100)",
+                Some(1),
+                "must start with a `(map ...)` form",
+            ),
+            ("'(map)", None, "map needs a size form"),
+            (
+                r#"'(map
+  (size 100 100)
+  (colour red))"#,
+                Some(3),
+                "unknown map form `colour`",
+            ),
+            (
+                r#"'(map
+  (name "One")
+  (name "Two")
+  (size 100 100))"#,
+                Some(3),
+                "name may appear only once",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (size 200 200)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "size may appear only once",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land) (water yes)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(4),
+                "unknown province property `water`",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (kind land)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "needs a name form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "needs a kind form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name 42)
+    (kind land)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(4),
+                "must be a string",
+            ),
+            (
+                r#"'(map
+  (size 0 100))"#,
+                Some(2),
+                "must be greater than zero",
+            ),
+        ];
+
+        for (source, line, expected) in cases {
+            let error = Map::parse(source).unwrap_err();
+            assert_eq!(error.line, *line, "for {source:?}: {error}");
+            assert!(
+                error.to_string().contains(expected),
+                "for {source:?}: {error}"
+            );
+        }
     }
 
     #[test]
@@ -907,6 +2454,680 @@ mod tests {
         assert!(!is_valid_key("two words"));
         assert!(!is_valid_key("café"));
         assert!(!is_valid_key(&"a".repeat(65)));
+    }
+
+    #[test]
+    fn parses_localized_map_and_province_names() {
+        let source = r#"
+            '(map
+               (name "The Netherlands")
+               (language nl)
+               (size 100 100)
+               (names
+                 (en "The Netherlands")
+                 (nl "Nederland")
+                 (fy "Nederlân"))
+               (province friesland
+                 (name "Friesland")
+                 (kind land)
+                 (own-language fy)
+                 (names
+                   (fy "Fryslân")
+                   (nl "Friesland")
+                   (en "Friesland"))
+                 (polygon 0 0 50 0 50 100 0 100))
+               (province noord_holland
+                 (name "Noord-Holland")
+                 (kind land)
+                 (names
+                   (en "North Holland")
+                   (fy "Noard-Holland"))
+                 (polygon 50 0 100 0 100 100 50 100)))
+        "#;
+
+        let map = Map::parse(source).unwrap();
+        assert_eq!(map.primary_language(), Some("nl"));
+        assert_eq!(map.name(), "The Netherlands");
+        assert_eq!(map.name_for(&Viewer::default()), "The Netherlands");
+        assert_eq!(map.name_for(&Viewer::new(["nl"])), "Nederland");
+        assert_eq!(map.name_for(&Viewer::new(["NL_nl"])), "Nederland");
+        assert_eq!(map.name_for(&Viewer::new(["fy", "en"])), "Nederlân");
+        assert_eq!(map.name_for(&Viewer::new(["de"])), "Nederland");
+        assert_eq!(map.name_in("en-GB"), Some("The Netherlands"));
+        assert_eq!(map.name_in("bad tag"), None);
+        assert_eq!(map.names().len(), 3);
+        assert_eq!(map.names()[0].language, "en");
+
+        let friesland = map.province_by_key("friesland").unwrap();
+        assert_eq!(friesland.name, "Friesland");
+        assert_eq!(friesland.own_languages, vec!["fy"]);
+        assert_eq!(friesland.localized_name("FY"), Some("Fryslân"));
+        assert_eq!(friesland.localized_name("nl-nl"), Some("Friesland"));
+        assert_eq!(friesland.endonym(), "Fryslân");
+        assert_eq!(friesland.exonym("nl"), Some("Friesland"));
+        assert_eq!(friesland.exonym("nl-NL"), Some("Friesland"));
+        assert_eq!(friesland.exonym("fy"), None);
+        assert_eq!(friesland.exonym("fy-FY"), None);
+        assert_eq!(
+            map.province_name_for("friesland", &Viewer::new(["de"])),
+            Some("Fryslân")
+        );
+        assert_eq!(
+            map.province_name_for("friesland", &Viewer::default()),
+            Some("Friesland")
+        );
+
+        let holland = map.province_by_key("noord_holland").unwrap();
+        assert!(holland.own_languages.is_empty());
+        assert_eq!(map.province_endonym("noord_holland"), Some("Noord-Holland"));
+        assert_eq!(
+            map.province_exonym("noord_holland", "en"),
+            Some("North Holland")
+        );
+        assert_eq!(map.province_exonym("noord_holland", "nl"), None);
+        assert_eq!(
+            map.province_name_in("noord_holland", "en"),
+            Some("North Holland")
+        );
+        assert_eq!(map.province_name_in("friesland", "fy"), Some("Fryslân"));
+        assert_eq!(map.province_name_in("friesland", "bad tag"), None);
+        assert_eq!(map.province_name_in("missing", "en"), None);
+        assert_eq!(
+            map.province_languages("friesland"),
+            Some(vec!["fy", "nl", "en"])
+        );
+        assert_eq!(
+            map.province_languages("noord_holland"),
+            Some(vec!["en", "fy"])
+        );
+        assert!(map.province_languages("friesland").unwrap().contains(&"nl"));
+    }
+
+    #[test]
+    fn supports_bilingual_own_languages() {
+        let source = r#"'(map
+            (size 100 100)
+            (province brussels
+              (name "Brussels")
+              (kind land)
+              (own-language nl)
+              (own-language fr)
+              (names
+                (nl "Brussels Hoofdstedelijk Gewest")
+                (fr "Région de Bruxelles-Capitale")
+                (en "Brussels-Capital Region"))
+              (polygon 0 0 50 0 50 50 0 50)))"#;
+
+        let map = Map::parse(source).unwrap();
+        let brussels = map.province_by_key("brussels").unwrap();
+        assert_eq!(brussels.own_languages, vec!["nl", "fr"]);
+        assert_eq!(
+            map.province_endonym("brussels"),
+            Some("Brussels Hoofdstedelijk Gewest")
+        );
+        assert_eq!(brussels.exonym("nl"), None);
+        assert_eq!(brussels.exonym("fr"), None);
+        assert_eq!(brussels.exonym("en"), Some("Brussels-Capital Region"));
+        assert_eq!(
+            map.province_languages("brussels"),
+            Some(vec!["nl", "fr", "en"])
+        );
+    }
+
+    #[test]
+    fn a_viewer_using_the_map_primary_language_gets_default_names() {
+        let source = r#"'(map
+            (name "The Low Countries")
+            (language en)
+            (size 100 100)
+            (names (nl "De Lage Landen"))
+            (province noord_holland
+              (name "North Holland")
+              (kind land)
+              (own-language nl)
+              (names (nl "Noord-Holland"))
+              (polygon 0 0 100 0 100 100 0 100)))"#;
+
+        let map = Map::parse(source).unwrap();
+        assert_eq!(map.name_for(&Viewer::new(["en"])), "The Low Countries");
+        assert_eq!(map.name_for(&Viewer::new(["en-US"])), "The Low Countries");
+        assert_eq!(map.name_for(&Viewer::new(["nl"])), "De Lage Landen");
+        assert_eq!(
+            map.province_name_for("noord_holland", &Viewer::new(["en"])),
+            Some("North Holland")
+        );
+        assert_eq!(
+            map.province_name_for("noord_holland", &Viewer::new(["nl"])),
+            Some("Noord-Holland")
+        );
+        assert_eq!(
+            map.province_name_in("noord_holland", "en-GB"),
+            Some("North Holland")
+        );
+    }
+
+    #[test]
+    fn parses_province_data_divisions_and_history() {
+        let source = r#"'(map
+            (name "Data")
+            (year 2024)
+            (size 100 100)
+            (province groningen
+              (name "Groningen")
+              (kind land)
+              (own-language nl)
+              (country netherlands)
+              (culture dutch)
+              (religion secular)
+              (inhabitants 596000)
+              (property terrain coastal)
+              (division
+                (kind municipality)
+                (local-kind gemeente)
+                (name "Groningen")
+                (inhabitants 241000)
+                (role provincial-capital))
+              (division
+                (kind city)
+                (name "Delfzijl")
+                (inhabitants 25000)
+                (names (en "Delfzijl") (nl "Delfzijl")))
+              (history
+                (era (years -57 475)
+                  (country rome)
+                  (culture latin)
+                  (religion roman-pagan)
+                  (inhabitants 12000)
+                  (division (kind civitas) (name "Civitas Tungrorum")))
+                (era (years 476 1499)
+                  (country frisia)
+                  (culture frisian)
+                  (religion catholic)
+                  (inhabitants 20000)))
+              (polygon 0 0 100 0 100 100 0 100)))"#;
+
+        let map = Map::parse(source).unwrap();
+        assert_eq!(map.year(), Some(2024));
+
+        let data = map.province_data("groningen").unwrap();
+        assert_eq!(data.country.as_deref(), Some("netherlands"));
+        assert_eq!(data.culture.as_deref(), Some("dutch"));
+        assert_eq!(data.religion.as_deref(), Some("secular"));
+        assert_eq!(data.inhabitants, Some(596_000));
+        assert_eq!(data.property("terrain"), Some("coastal"));
+        assert_eq!(data.property("missing"), None);
+        assert_eq!(data.divisions.len(), 2);
+        assert_eq!(data.divisions[0].kind, "municipality");
+        assert_eq!(data.divisions[0].local_kind.as_deref(), Some("gemeente"));
+        assert_eq!(data.divisions[0].name, "Groningen");
+        assert_eq!(data.divisions[0].inhabitants, Some(241_000));
+        assert_eq!(
+            data.divisions[0].role.as_deref(),
+            Some("provincial-capital")
+        );
+        assert_eq!(data.divisions[1].localized_name("EN"), Some("Delfzijl"));
+        assert_eq!(data.divisions[1].localized_name("de"), None);
+
+        let roman = map.province_data_at("groningen", 100).unwrap();
+        assert_eq!(roman.country.as_deref(), Some("rome"));
+        assert_eq!(roman.culture.as_deref(), Some("latin"));
+        assert_eq!(roman.religion.as_deref(), Some("roman-pagan"));
+        assert_eq!(roman.inhabitants, Some(12_000));
+        assert_eq!(roman.divisions[0].kind, "civitas");
+
+        let medieval = map.province_data_at("groningen", 1000).unwrap();
+        assert_eq!(medieval.country.as_deref(), Some("frisia"));
+        assert_eq!(medieval.culture.as_deref(), Some("frisian"));
+        assert_eq!(medieval.religion.as_deref(), Some("catholic"));
+
+        // Era years are inclusive; outside every era the default data applies.
+        assert_eq!(
+            map.province_data_at("groningen", -57)
+                .unwrap()
+                .culture
+                .as_deref(),
+            Some("latin")
+        );
+        assert_eq!(
+            map.province_data_at("groningen", 475)
+                .unwrap()
+                .country
+                .as_deref(),
+            Some("rome")
+        );
+        assert_eq!(
+            map.province_data_at("groningen", 476)
+                .unwrap()
+                .country
+                .as_deref(),
+            Some("frisia")
+        );
+        assert_eq!(
+            map.province_data_at("groningen", 1499)
+                .unwrap()
+                .religion
+                .as_deref(),
+            Some("catholic")
+        );
+        assert_eq!(
+            map.province_data_at("groningen", 1500)
+                .unwrap()
+                .country
+                .as_deref(),
+            Some("netherlands")
+        );
+        assert_eq!(map.province_data("missing"), None);
+        assert_eq!(map.province_data_at("missing", 100), None);
+
+        let province = map.province_by_key("groningen").unwrap();
+        assert_eq!(province.era_at(100).map(|era| era.from), Some(-57));
+        assert_eq!(province.era_at(1500), None);
+    }
+
+    #[test]
+    fn rejects_bad_province_data_with_line_numbers() {
+        let cases: &[(&str, Option<usize>, &str)] = &[
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (country netherlands)
+    (country belgium)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "already has a country form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (culture dutch)
+    (culture belgian)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "already has a culture form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (religion catholic)
+    (religion secular)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "already has a religion form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (inhabitants -5)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "must be zero or greater",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (inhabitants lots)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "must be a whole number",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (country "bad key")
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "invalid country key",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (property terrain coastal)
+    (property terrain hills)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "already has a property `terrain`",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (planet earth)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "unknown province property `planet`",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (division (name "X"))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "division needs a kind form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (division (kind city))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "division needs a name form",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (division (kind city) (name "X") (mayor "Y"))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "unknown division property `mayor`",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (division (kind city) (name "X") (local-kind ""))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "local-kind cannot be empty",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (division (kind city) (name "X") (role "bad role"))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(6),
+                "invalid division role key",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (history
+      (era (years 100 200) (country rome))
+      (era (years 200 300) (country belgium)))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(8),
+                "historical eras overlap",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (history
+      (era (years 200 100) (country rome)))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "not ordered",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (history
+      (era (years soon 300) (country rome)))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "year must be a whole number",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (history
+      (era (years 1 2) (planet earth)))
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "unknown era data form `planet`",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A")
+    (kind land)
+    (history)
+    (history)
+    (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(7),
+                "history may appear only once per province",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (year 1)
+  (year 2)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(4),
+                "year may appear only once",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (year soon)
+  (province a (name "A") (kind land) (polygon 0 0 10 0 10 10 0 10)))"#,
+                Some(3),
+                "year must be a whole number",
+            ),
+        ];
+
+        for (source, line, expected) in cases {
+            let error = Map::parse(source).unwrap_err();
+            assert_eq!(error.line, *line, "for {source:?}: {error}");
+            assert!(
+                error.to_string().contains(expected),
+                "for {source:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_bad_language_forms_with_line_numbers() {
+        let cases: &[(&str, Option<usize>, &str)] = &[
+            (
+                r#"'(map
+   (language "bad tag")
+   (size 100 100))"#,
+                Some(2),
+                "invalid language tag",
+            ),
+            (
+                r#"'(map
+   (language en)
+   (language nl)
+   (size 100 100))"#,
+                Some(3),
+                "language may appear only once",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (names (en "En")
+          (EN "Again")))"#,
+                Some(4),
+                "already has a name for language `en`",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (province a
+     (name "A")
+     (kind land)
+     (names (en "One")
+            (en "Two"))
+     (polygon 0 0 100 0 0 100)))"#,
+                Some(7),
+                "already has a name for language `en`",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (province a
+     (name "A")
+     (kind land)
+     (own-language en)
+     (own-language "EN")
+     (polygon 0 0 100 0 0 100)))"#,
+                Some(7),
+                "already declares own-language `en`",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (province a
+     (name "A")
+     (kind land)
+     (own-language "bad tag")
+     (polygon 0 0 100 0 0 100)))"#,
+                Some(6),
+                "invalid language tag",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (province a
+     (name "A")
+     (kind land)
+     (names (en "One" "extra"))
+     (polygon 0 0 100 0 0 100)))"#,
+                Some(6),
+                "needs a language and a name",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (province a
+     (name "A")
+     (kind land)
+     (names ("bad tag" "X"))
+     (polygon 0 0 100 0 0 100)))"#,
+                Some(6),
+                "invalid language tag",
+            ),
+            (
+                r#"'(map
+   (size 100 100)
+   (province a
+     (name "A")
+     (kind land)
+     (names (en "One"))
+     (names (nl "Twee"))
+     (polygon 0 0 100 0 0 100)))"#,
+                Some(7),
+                "names may appear only once per province",
+            ),
+        ];
+
+        for (source, line, expected) in cases {
+            let error = Map::parse(source).unwrap_err();
+            assert_eq!(error.line, *line, "for {source:?}: {error}");
+            assert!(
+                error.to_string().contains(expected),
+                "for {source:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn builds_localized_maps_from_drafts() {
+        let draft = square("a", 0, 0, 100, 100)
+            .with_own_language("FY")
+            .with_own_language("nl")
+            .with_name("fy", "Fryslân")
+            .with_name("EN", "Friesland");
+        let map = Map::from_provinces_with_names(
+            "Tiny",
+            100,
+            100,
+            Some("NL"),
+            vec![LocalizedName {
+                language: "EN".to_owned(),
+                name: "Tiny Land".to_owned(),
+            }],
+            vec![draft],
+        )
+        .unwrap();
+
+        assert_eq!(map.primary_language(), Some("nl"));
+        let province = map.province_by_key("a").unwrap();
+        assert_eq!(province.own_languages, vec!["fy", "nl"]);
+        assert_eq!(province.localized_name("en"), Some("Friesland"));
+        assert_eq!(map.province_endonym("a"), Some("Fryslân"));
+        assert_eq!(province.exonym("en"), Some("Friesland"));
+        assert_eq!(map.province_name_in("a", "en-GB"), Some("Friesland"));
+        let viewer = Viewer::new(["EN-us"]);
+        assert_eq!(map.province_name_for("a", &viewer), Some("Friesland"));
+        assert_eq!(map.name_for(&viewer), "Tiny Land");
+
+        let duplicate = square("a", 0, 0, 100, 100)
+            .with_name("en", "One")
+            .with_name("EN", "Two");
+        let error = Map::from_provinces("Tiny", 100, 100, vec![duplicate]).unwrap_err();
+        assert!(error.to_string().contains("more than one name"), "{error}");
+
+        let duplicate_own = square("a", 0, 0, 100, 100)
+            .with_own_language("en")
+            .with_own_language("EN");
+        let error = Map::from_provinces("Tiny", 100, 100, vec![duplicate_own]).unwrap_err();
+        assert!(error.to_string().contains("more than once"), "{error}");
+
+        let bad = square("a", 0, 0, 100, 100).with_own_language("bad tag");
+        let error = Map::from_provinces("Tiny", 100, 100, vec![bad]).unwrap_err();
+        assert!(
+            error.to_string().contains("invalid language tag"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn viewer_canonicalises_and_deduplicates_languages() {
+        let viewer = Viewer::new(["NL_nl", "en", "nl-NL", "bad tag", "EN"]);
+        assert_eq!(viewer.languages(), &["nl-nl", "en"]);
+        assert!(Viewer::new(std::iter::empty::<&str>()).is_empty());
+        assert!(Viewer::default().is_empty());
     }
 
     #[test]

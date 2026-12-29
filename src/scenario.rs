@@ -5,7 +5,7 @@
 
 //! One complete run: directory, map, Scheme rules, ticks and optional image.
 //!
-//! A scenario is a directory with `map.kortr` and `rules.scm`.  [`Scenario`]
+//! A scenario is a directory with `map.scm` and `rules.scm`.  [`Scenario`]
 //! loads the map, starts Guile, runs the rules, optionally renders a BMP and
 //! returns everything a command-line front end needs to report.
 
@@ -14,9 +14,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::campaign::Campaign;
-use crate::map::{Map, MapError};
+use crate::map::{Map, MapError, Viewer};
 use crate::render::plan::{PlanError, RenderPlan, RendererRequest};
 use crate::render::{Frame, FrameError, RendererHost, write_bmp};
+use crate::save::{SaveError, load_save_file, save_to_file};
 use crate::script::{ScriptEngine, ScriptError};
 
 /// An opened scenario directory.
@@ -29,7 +30,9 @@ pub struct Scenario {
 /// Options for one scenario run.
 #[derive(Debug, Clone)]
 pub struct RunOptions {
-    /// Number of ticks to run after `setup`.  Tick numbers start at 1.
+    /// Number of ticks to run.  Without [`RunOptions::load`] the ticks are
+    /// numbered 1..=N after `setup`; with a save they continue from the saved
+    /// tick.
     pub ticks: u32,
     /// Renderer request.  With the built-in host, `Auto` resolves to Software
     /// and `Native` returns an error.  A caller-supplied host may offer more
@@ -37,6 +40,19 @@ pub struct RunOptions {
     pub renderer: RendererRequest,
     /// When set, render a BMP after all ticks.
     pub output: Option<OutputOptions>,
+    /// When set, resume the campaign from this save file instead of calling
+    /// the scenario's `setup`.  The rules file is still loaded so its `tick`
+    /// hook exists.
+    pub load: Option<PathBuf>,
+    /// When set, write the campaign state to this save file after the ticks.
+    pub save: Option<PathBuf>,
+    /// Preferred viewer languages for localized map and province names, most
+    /// preferred first.  An empty list shows the map's default names.
+    pub languages: Vec<String>,
+    /// When set, the named realm's language is preferred before `languages`,
+    /// so names follow the perspective of the realm the viewer is playing.
+    /// A missing realm is an error.
+    pub viewer_realm: Option<String>,
 }
 
 impl Default for RunOptions {
@@ -45,6 +61,10 @@ impl Default for RunOptions {
             ticks: 2,
             renderer: RendererRequest::Auto,
             output: None,
+            load: None,
+            save: None,
+            languages: Vec::new(),
+            viewer_realm: None,
         }
     }
 }
@@ -60,14 +80,28 @@ pub struct OutputOptions {
 /// What a run produced.
 #[derive(Debug)]
 pub struct RunReport {
+    /// The map name for the resolved viewer; the default `map` name when no
+    /// languages were requested.
     pub scenario: String,
     pub provinces: usize,
     pub realms: usize,
     pub owned: usize,
+    /// Ticks run in this invocation.
     pub ticks: u32,
+    /// The campaign clock after the run.  Equals `ticks` without a save, or
+    /// the saved tick plus `ticks` when resuming.
+    pub campaign_tick: u32,
+    /// The viewer used to resolve localized names, including any realm
+    /// language taken from [`RunOptions::viewer_realm`].
+    pub viewer: Viewer,
+    /// Deterministic hash of the final campaign state; see
+    /// [`Campaign::state_hash`].
+    pub state_hash: u64,
     pub render_plan: RenderPlan,
     pub frame: Option<Frame>,
     pub written: Option<PathBuf>,
+    /// Save file written after the ticks, when [`RunOptions::save`] was set.
+    pub saved: Option<PathBuf>,
     pub render_time: Option<Duration>,
 }
 
@@ -76,8 +110,11 @@ pub struct RunReport {
 pub enum RunError {
     Map(MapError),
     Script(ScriptError),
+    Save(SaveError),
     RenderPlan(PlanError),
     Frame(FrameError),
+    ViewerRealm(String),
+    TickOverflow { start: u32, count: u32 },
 }
 
 impl fmt::Display for RunError {
@@ -85,8 +122,20 @@ impl fmt::Display for RunError {
         match self {
             Self::Map(error) => write!(formatter, "{error}"),
             Self::Script(error) => write!(formatter, "{error}"),
+            Self::Save(error) => write!(formatter, "{error}"),
             Self::RenderPlan(error) => write!(formatter, "{error}"),
             Self::Frame(error) => write!(formatter, "{error}"),
+            Self::ViewerRealm(realm) => {
+                write!(
+                    formatter,
+                    "viewer realm `{realm}` does not exist in this campaign"
+                )
+            }
+            Self::TickOverflow { start, count } => write!(
+                formatter,
+                "cannot run {count} ticks from tick {start}: the tick number would exceed {}",
+                u32::MAX
+            ),
         }
     }
 }
@@ -96,8 +145,10 @@ impl std::error::Error for RunError {
         match self {
             Self::Map(error) => Some(error),
             Self::Script(error) => Some(error),
+            Self::Save(error) => Some(error),
             Self::RenderPlan(error) => Some(error),
             Self::Frame(error) => Some(error),
+            Self::ViewerRealm(_) | Self::TickOverflow { .. } => None,
         }
     }
 }
@@ -106,7 +157,7 @@ impl Scenario {
     /// Open a scenario directory.  The map is read now; `rules.scm` is read
     /// when [`Scenario::run`] starts the rules engine.
     pub fn open(directory: &Path) -> Result<Self, RunError> {
-        let map = Map::from_file(&directory.join("map.kortr")).map_err(RunError::Map)?;
+        let map = Map::from_file(&directory.join("map.scm")).map_err(RunError::Map)?;
 
         Ok(Self {
             map,
@@ -122,10 +173,10 @@ impl Scenario {
         &self.rules
     }
 
-    /// Run the rules, tick the campaign, choose a renderer and optionally
-    /// render a BMP, using the built-in host (software only in this
-    /// milestone).  Guile is started once per process, so a process should run
-    /// one scenario.
+    /// Run the rules, tick the campaign, optionally save, choose a renderer
+    /// and optionally render a BMP, using the built-in host (software only in
+    /// this milestone).  Guile is started once per process, so a process
+    /// should run one scenario.
     pub fn run(&self, options: &RunOptions) -> Result<RunReport, RunError> {
         self.run_with_host(options, &RendererHost::built_in())
     }
@@ -137,6 +188,11 @@ impl Scenario {
     /// starts, so an unavailable explicit renderer fails without running any
     /// rules.  The selected backend renders the output frame; BMP writing is
     /// the same shared output step for every tier.
+    ///
+    /// With [`RunOptions::load`] the rules module is evaluated without calling
+    /// `setup`, then the save file replaces the campaign state.  Ticks are
+    /// numbered from the saved clock, and a save requested with
+    /// [`RunOptions::save`] is written after the last tick.
     pub fn run_with_host(
         &self,
         options: &RunOptions,
@@ -149,14 +205,37 @@ impl Scenario {
 
         let mut campaign = Campaign::new(self.map.clone());
         let engine = ScriptEngine::new().map_err(RunError::Script)?;
-        engine
-            .load_scenario(&mut campaign, &self.rules)
-            .map_err(RunError::Script)?;
+        if let Some(path) = &options.load {
+            engine
+                .load_rules(&mut campaign, &self.rules)
+                .map_err(RunError::Script)?;
+            load_save_file(&mut campaign, path).map_err(RunError::Save)?;
+        } else {
+            engine
+                .load_scenario(&mut campaign, &self.rules)
+                .map_err(RunError::Script)?;
+        }
 
-        for tick in 1..=options.ticks {
+        let start_tick = campaign.tick();
+        for offset in 1..=options.ticks {
+            let tick = start_tick
+                .checked_add(offset)
+                .ok_or(RunError::TickOverflow {
+                    start: start_tick,
+                    count: options.ticks,
+                })?;
+            campaign.set_tick(tick);
             engine
                 .run_tick(&mut campaign, tick)
                 .map_err(RunError::Script)?;
+        }
+
+        let viewer = resolve_viewer(&campaign, options)?;
+
+        let mut saved = None;
+        if let Some(path) = &options.save {
+            save_to_file(&campaign, path).map_err(RunError::Save)?;
+            saved = Some(path.clone());
         }
 
         let mut frame = None;
@@ -177,7 +256,9 @@ impl Scenario {
         let provinces = campaign.map().len();
         let realms = campaign.realm_count();
         let owned = campaign.owned_count();
-        let scenario = campaign.map().name().to_owned();
+        let scenario = campaign.map().name_for(&viewer).to_owned();
+        let campaign_tick = campaign.tick();
+        let state_hash = campaign.state_hash();
 
         Ok(RunReport {
             scenario,
@@ -185,10 +266,75 @@ impl Scenario {
             realms,
             owned,
             ticks: options.ticks,
+            campaign_tick,
+            viewer,
+            state_hash,
             render_plan,
             frame,
             written,
+            saved,
             render_time,
         })
+    }
+}
+
+/// Combine optional realm perspective with the viewer's explicit language
+/// preferences.  The realm's language comes first; an unknown realm is an
+/// error rather than silently ignored.
+fn resolve_viewer(campaign: &Campaign, options: &RunOptions) -> Result<Viewer, RunError> {
+    let mut languages: Vec<String> = Vec::new();
+    if let Some(realm_key) = &options.viewer_realm {
+        let realm = campaign
+            .realm_by_key(realm_key)
+            .ok_or_else(|| RunError::ViewerRealm(realm_key.clone()))?;
+        if let Some(language) = realm.language.as_deref() {
+            languages.push(language.to_owned());
+        }
+    }
+    languages.extend(options.languages.iter().cloned());
+    Ok(Viewer::new(languages))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::{Point, ProvinceDraft, ProvinceKind};
+
+    fn tiny_campaign() -> Campaign {
+        let draft = ProvinceDraft::new(
+            "a",
+            "A",
+            ProvinceKind::Land,
+            vec![vec![
+                Point::new(0, 0),
+                Point::new(10, 0),
+                Point::new(10, 10),
+                Point::new(0, 10),
+            ]],
+        );
+        Campaign::new(Map::from_provinces("Tiny", 10, 10, vec![draft]).unwrap())
+    }
+
+    #[test]
+    fn resolves_viewer_languages_with_realm_perspective() {
+        let mut campaign = tiny_campaign();
+        campaign.set_realm_language("north", "NL_nl").unwrap();
+
+        let mut options = RunOptions {
+            languages: vec!["EN".to_owned(), "nl-nl".to_owned()],
+            viewer_realm: Some("north".to_owned()),
+            ..RunOptions::default()
+        };
+        let viewer = resolve_viewer(&campaign, &options).unwrap();
+        assert_eq!(viewer.languages(), &["nl-nl", "en"]);
+
+        campaign.ensure_realm("silent").unwrap();
+        options.viewer_realm = Some("silent".to_owned());
+        let viewer = resolve_viewer(&campaign, &options).unwrap();
+        assert_eq!(viewer.languages(), &["en", "nl-nl"]);
+
+        options.viewer_realm = Some("missing".to_owned());
+        let error = resolve_viewer(&campaign, &options).unwrap_err();
+        assert!(error.to_string().contains("viewer realm `missing`"));
     }
 }

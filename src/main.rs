@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use kortr::render::RendererRequest;
 use kortr::render::{MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
-use kortr::{OutputOptions, RunOptions, Scenario};
+use kortr::{OutputOptions, RunOptions, Scenario, is_valid_key, is_valid_language_tag};
 
 const USAGE: &str = "\
 kortr - a map-first grand strategy engine with a Rust core and Guile Scheme rules
@@ -17,15 +17,27 @@ USAGE:
     kortr <SCENARIO_DIR> [OPTIONS]
 
 ARGS:
-    <SCENARIO_DIR>       Directory with map.kortr and rules.scm
+    <SCENARIO_DIR>       Directory with map.scm and rules.scm
 
 OPTIONS:
     --ticks <N>          Run N Scheme ticks after setup (default: 2)
+    --load <FILE>        Resume a saved campaign instead of running setup
+    --save <FILE>        Write the campaign state to a save file after the ticks
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --size <WxH>         Image size for --out (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
+    --language <TAG>     Prefer a viewer language; repeat for a fallback order
+    --as-realm <REALM>   Prefer the language of the realm being played
     -h, --help           Show this help
     -V, --version        Show the version
+
+With --load the rules file is evaluated without running setup, the save file
+supplies the owners, realms and clock, and --ticks N runs N more ticks from
+the saved tick.
+
+Localized names are resolved for the viewer: --as-realm puts that realm's
+language (set by rules.scm) first, then --language tags in order, then the
+map's primary language and default name.
 
 In this milestone only the software renderer exists.  auto falls back to it;
 native returns an error because no native GPU backend is built yet.
@@ -33,14 +45,18 @@ native returns an error because no native GPU backend is built yet.
 EXAMPLES:
     kortr examples/demo
     kortr examples/demo --ticks 2 --out /tmp/kortr-demo.bmp --size 1280x720
+    kortr examples/demo --ticks 2 --save /tmp/kortr.save
+    kortr examples/demo --load /tmp/kortr.save --ticks 1
 ";
 
+#[derive(Debug)]
 enum Action {
     Help,
     Version,
     Run(Cli),
 }
 
+#[derive(Debug)]
 struct Cli {
     scenario: PathBuf,
     options: RunOptions,
@@ -83,6 +99,7 @@ fn execute(cli: Cli) -> Result<(), String> {
         report.realms, report.owned
     );
     println!("ticks: {}", report.ticks);
+    println!("state: {:016x}", report.state_hash);
     println!("renderer: {}", report.render_plan.tier.name());
 
     if let (Some(path), Some(time), Some(frame)) =
@@ -97,6 +114,10 @@ fn execute(cli: Cli) -> Result<(), String> {
         );
     }
 
+    if let Some(path) = &report.saved {
+        println!("saved: {}", path.display());
+    }
+
     Ok(())
 }
 
@@ -105,6 +126,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut ticks = 2u32;
     let mut renderer = RendererRequest::Auto;
     let mut output_path: Option<PathBuf> = None;
+    let mut load_path: Option<PathBuf> = None;
+    let mut save_path: Option<PathBuf> = None;
+    let mut languages: Vec<String> = Vec::new();
+    let mut viewer_realm: Option<String> = None;
     let mut size = (1280u32, 720u32);
     let mut args = args.peekable();
 
@@ -125,6 +150,20 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
                 }
                 output_path = Some(PathBuf::from(value));
             }
+            "--load" => {
+                let value = next_value(&mut args, "--load")?;
+                if value.is_empty() {
+                    return Err("--load needs a file path".to_owned());
+                }
+                load_path = Some(PathBuf::from(value));
+            }
+            "--save" => {
+                let value = next_value(&mut args, "--save")?;
+                if value.is_empty() {
+                    return Err("--save needs a file path".to_owned());
+                }
+                save_path = Some(PathBuf::from(value));
+            }
             "--size" => {
                 let value = next_value(&mut args, "--size")?;
                 size = parse_size(&value)?;
@@ -132,6 +171,24 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
             "--renderer" => {
                 let value = next_value(&mut args, "--renderer")?;
                 renderer = value.parse::<RendererRequest>()?;
+            }
+            "--language" => {
+                let value = next_value(&mut args, "--language")?;
+                if !is_valid_language_tag(&value) {
+                    return Err(format!(
+                        "--language needs a 1-64 character ASCII tag (letters, digits, `-` or `_`), got `{value}`"
+                    ));
+                }
+                languages.push(value);
+            }
+            "--as-realm" => {
+                let value = next_value(&mut args, "--as-realm")?;
+                if !is_valid_key(&value) {
+                    return Err(format!(
+                        "--as-realm needs a 1-64 character ASCII realm key, got `{value}`"
+                    ));
+                }
+                viewer_realm = Some(value);
             }
             other if other.starts_with('-') => {
                 return Err(format!("unknown option `{other}`"));
@@ -158,6 +215,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
             ticks,
             renderer,
             output,
+            load: load_path,
+            save: save_path,
+            languages,
+            viewer_realm,
         },
     }))
 }
@@ -194,4 +255,76 @@ fn parse_size(text: &str) -> Result<(u32, u32), String> {
     }
 
     Ok((width, height))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(values: &[&str]) -> impl Iterator<Item = String> {
+        values.iter().map(|value| (*value).to_owned())
+    }
+
+    #[test]
+    fn parses_save_load_and_viewer_options() {
+        let action = parse_args(args(&[
+            "demo",
+            "--ticks",
+            "1",
+            "--load",
+            "/tmp/in.save",
+            "--save",
+            "/tmp/out.save",
+            "--language",
+            "nl-NL",
+            "--language",
+            "fy",
+            "--as-realm",
+            "frisia",
+        ]))
+        .unwrap();
+
+        let Action::Run(cli) = action else {
+            panic!("expected a run action");
+        };
+        assert_eq!(cli.scenario, PathBuf::from("demo"));
+        assert_eq!(cli.options.ticks, 1);
+        assert_eq!(cli.options.load, Some(PathBuf::from("/tmp/in.save")));
+        assert_eq!(cli.options.save, Some(PathBuf::from("/tmp/out.save")));
+        assert_eq!(
+            cli.options.languages,
+            vec!["nl-NL".to_owned(), "fy".to_owned()]
+        );
+        assert_eq!(cli.options.viewer_realm.as_deref(), Some("frisia"));
+    }
+
+    #[test]
+    fn rejects_bad_language_and_realm_options() {
+        let error = parse_args(args(&["demo", "--language", "bad tag"])).unwrap_err();
+        assert!(error.contains("--language"), "{error}");
+
+        let error = parse_args(args(&["demo", "--language"])).unwrap_err();
+        assert!(error.contains("--language needs a value"), "{error}");
+
+        let error = parse_args(args(&["demo", "--as-realm", "bad realm"])).unwrap_err();
+        assert!(error.contains("--as-realm"), "{error}");
+
+        let error = parse_args(args(&["demo", "--load", ""])).unwrap_err();
+        assert!(error.contains("--load needs a file path"), "{error}");
+
+        let error = parse_args(args(&["demo", "--save", ""])).unwrap_err();
+        assert!(error.contains("--save needs a file path"), "{error}");
+    }
+
+    #[test]
+    fn help_and_version_need_no_scenario() {
+        assert!(matches!(
+            parse_args(args(&["--help"])).unwrap(),
+            Action::Help
+        ));
+        assert!(matches!(
+            parse_args(args(&["--version"])).unwrap(),
+            Action::Version
+        ));
+    }
 }

@@ -16,8 +16,9 @@ use kortr::map::Map;
 use kortr::render::RendererHost;
 use kortr::render::plan::{RenderTier, RendererRequest};
 use kortr::render::software::render_software;
+use kortr::save::{load_save, save_text};
 use kortr::script::ScriptEngine;
-use kortr::{ProvinceId, Rgb};
+use kortr::{ProvinceId, Rgb, Viewer};
 
 fn main() -> ExitCode {
     match run() {
@@ -55,11 +56,184 @@ fn province(map: &Map, key: &str) -> Result<ProvinceId, String> {
 
 fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
-    let map = Map::from_file(&directory.join("map.kortr")).map_err(|error| error.to_string())?;
-    check_eq(map.name(), "The Netherlands", "map name")?;
-    check_eq(map.len(), 15, "province count")?;
+    let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
+    check_eq(map.name(), "The Low Countries", "map name")?;
+    check_eq(map.len(), 26, "province count")?;
     check_eq(map.width(), 1440, "map width")?;
-    check_eq(map.height(), 810, "map height")?;
+    check_eq(map.height(), 1140, "map height")?;
+    check_eq(map.primary_language(), Some("en"), "map primary language")?;
+    check_eq(
+        map.name_for(&Viewer::default()),
+        "The Low Countries",
+        "default map name",
+    )?;
+    check_eq(
+        map.name_for(&Viewer::new(["nl"])),
+        "De Lage Landen",
+        "Dutch map name",
+    )?;
+    check_eq(
+        map.name_for(&Viewer::new(["fy"])),
+        "De Lege Lannen",
+        "Frisian map name",
+    )?;
+    check_eq(
+        map.province_endonym("friesland"),
+        Some("Fryslân"),
+        "Friesland endonym",
+    )?;
+    check_eq(
+        map.province_endonym("brussels"),
+        Some("Brussels Hoofdstedelijk Gewest"),
+        "Brussels first endonym",
+    )?;
+    check_eq(
+        map.province_exonym("brussels", "fr"),
+        None,
+        "French is also a Brussels own language",
+    )?;
+    check_eq(
+        map.province_exonym("brussels", "de"),
+        Some("Region Brüssel-Hauptstadt"),
+        "German exonym for Brussels",
+    )?;
+    check_eq(
+        map.province_name_in("noord_holland", "en"),
+        Some("North Holland"),
+        "default English name for Noord-Holland",
+    )?;
+    check_eq(
+        map.province_exonym("noord_holland", "de"),
+        Some("Nordholland"),
+        "German exonym for Noord-Holland",
+    )?;
+    check_eq(
+        map.province_name_in("limburg", "fr"),
+        Some("Limburg"),
+        "untranslated language falls back to the endonym",
+    )?;
+
+    check_eq(map.year(), Some(2024), "map reference year")?;
+    let modern_groningen = map
+        .province_data("groningen")
+        .ok_or_else(|| "groningen has no province data".to_owned())?;
+    check_eq(
+        modern_groningen.country.as_deref(),
+        Some("netherlands"),
+        "modern groningen country",
+    )?;
+    check_eq(
+        modern_groningen.culture.as_deref(),
+        Some("dutch"),
+        "modern groningen culture",
+    )?;
+    check_eq(
+        modern_groningen.religion.as_deref(),
+        Some("secular"),
+        "modern groningen religion",
+    )?;
+    check_eq(
+        modern_groningen.inhabitants,
+        Some(596_000),
+        "modern groningen inhabitants",
+    )?;
+    check_eq(
+        modern_groningen.property("nuts2021"),
+        Some("NL11"),
+        "groningen nuts property",
+    )?;
+    check_eq(
+        modern_groningen.divisions.len(),
+        4,
+        "modern groningen divisions",
+    )?;
+    check_eq(
+        modern_groningen.divisions[0].local_kind.as_deref(),
+        Some("gemeente"),
+        "Dutch municipality local kind",
+    )?;
+    check_eq(
+        modern_groningen.divisions[0].role.as_deref(),
+        Some("provincial-capital"),
+        "Groningen city role",
+    )?;
+    check_eq(
+        modern_groningen.divisions[0].localized_name("fy"),
+        Some("Grins"),
+        "Groningen localized division name",
+    )?;
+
+    let roman_liege = map
+        .province_data_at("liege", 100)
+        .ok_or_else(|| "liege has no data at year 100".to_owned())?;
+    check_eq(
+        roman_liege.country.as_deref(),
+        Some("rome"),
+        "Roman-era Liege country",
+    )?;
+    check_eq(
+        roman_liege.culture.as_deref(),
+        Some("latin"),
+        "Roman-era Liege culture",
+    )?;
+    check_eq(
+        roman_liege.religion.as_deref(),
+        Some("roman-pagan"),
+        "Roman-era Liege religion",
+    )?;
+    check_eq(
+        roman_liege.divisions[0].kind.as_str(),
+        "civitas",
+        "Roman-era Liege division kind",
+    )?;
+
+    let medieval_groningen = map
+        .province_data_at("groningen", 1200)
+        .ok_or_else(|| "groningen has no data at year 1200".to_owned())?;
+    check_eq(
+        medieval_groningen.country.as_deref(),
+        Some("frisia"),
+        "medieval groningen country",
+    )?;
+    check_eq(
+        medieval_groningen.culture.as_deref(),
+        Some("frisian"),
+        "medieval groningen culture",
+    )?;
+    check_eq(
+        medieval_groningen.religion.as_deref(),
+        Some("catholic"),
+        "medieval groningen religion",
+    )?;
+
+    let modern_brussels = map
+        .province_data("brussels")
+        .ok_or_else(|| "brussels has no province data".to_owned())?;
+    check_eq(
+        modern_brussels.country.as_deref(),
+        Some("belgium"),
+        "modern brussels country",
+    )?;
+    check_eq(
+        modern_brussels.culture.as_deref(),
+        Some("belgian"),
+        "modern brussels culture",
+    )?;
+    check_eq(
+        modern_brussels.inhabitants,
+        Some(1_270_000),
+        "modern brussels inhabitants",
+    )?;
+    check_eq(
+        modern_brussels.divisions[0].local_kind.as_deref(),
+        Some("gemeente/commune"),
+        "Brussels bilingual local kind",
+    )?;
+    check_eq(
+        modern_brussels.divisions[0].role.as_deref(),
+        Some("national-capital"),
+        "Brussels city role",
+    )?;
 
     let neighbours = |key: &str| -> Result<Vec<String>, String> {
         let id = province(&map, key)?;
@@ -73,14 +247,16 @@ fn run() -> Result<(), String> {
             .collect())
     };
 
-    // Lock the whole neighbour graph: 23 shared-edge land borders, 9 coast
-    // links and 2 shared-edge seams between the three sea zones.
+    // Lock the whole neighbour graph: shared-edge land borders (including
+    // the Netherlands-Belgium border), sea links and the Brussels enclave
+    // link, plus the shared-edge seams between the three sea zones.
     let topology: &[(&str, &[&str])] = &[
         (
             "north_sea",
             &[
                 "noord_holland",
                 "wadden_sea",
+                "west_vlaanderen",
                 "zeeland",
                 "zeeland_delta",
                 "zuid_holland",
@@ -162,8 +338,11 @@ fn run() -> Result<(), String> {
         (
             "zeeland",
             &[
+                "antwerpen",
                 "noord_brabant",
                 "north_sea",
+                "oost_vlaanderen",
+                "west_vlaanderen",
                 "zeeland_delta",
                 "zuid_holland",
             ],
@@ -171,14 +350,96 @@ fn run() -> Result<(), String> {
         (
             "noord_brabant",
             &[
+                "antwerpen",
                 "gelderland",
                 "limburg",
+                "limburg_be",
                 "zeeland",
                 "zeeland_delta",
                 "zuid_holland",
             ],
         ),
-        ("limburg", &["gelderland", "noord_brabant"]),
+        (
+            "limburg",
+            &["gelderland", "liege", "limburg_be", "noord_brabant"],
+        ),
+        (
+            "antwerpen",
+            &[
+                "limburg_be",
+                "noord_brabant",
+                "oost_vlaanderen",
+                "vlaams_brabant",
+                "zeeland",
+            ],
+        ),
+        (
+            "limburg_be",
+            &[
+                "antwerpen",
+                "liege",
+                "limburg",
+                "noord_brabant",
+                "vlaams_brabant",
+            ],
+        ),
+        (
+            "oost_vlaanderen",
+            &[
+                "antwerpen",
+                "hainaut",
+                "vlaams_brabant",
+                "west_vlaanderen",
+                "zeeland",
+            ],
+        ),
+        (
+            "vlaams_brabant",
+            &[
+                "antwerpen",
+                "brabant_wallon",
+                "brussels",
+                "hainaut",
+                "liege",
+                "limburg_be",
+                "oost_vlaanderen",
+            ],
+        ),
+        (
+            "west_vlaanderen",
+            &["hainaut", "north_sea", "oost_vlaanderen", "zeeland"],
+        ),
+        (
+            "brabant_wallon",
+            &["hainaut", "liege", "namur", "vlaams_brabant"],
+        ),
+        (
+            "hainaut",
+            &[
+                "brabant_wallon",
+                "namur",
+                "oost_vlaanderen",
+                "vlaams_brabant",
+                "west_vlaanderen",
+            ],
+        ),
+        (
+            "liege",
+            &[
+                "brabant_wallon",
+                "limburg",
+                "limburg_be",
+                "luxembourg_be",
+                "namur",
+                "vlaams_brabant",
+            ],
+        ),
+        ("luxembourg_be", &["liege", "namur"]),
+        (
+            "namur",
+            &["brabant_wallon", "hainaut", "liege", "luxembourg_be"],
+        ),
+        ("brussels", &["vlaams_brabant"]),
     ];
     for &(key, expected) in topology {
         let mut actual = neighbours(key)?;
@@ -189,7 +450,8 @@ fn run() -> Result<(), String> {
 
     // Extra rings belong to their province and need no separate link: Texel
     // is part of Noord-Holland, the Wadden islands belong to Friesland and
-    // Groningen, and Zeeland's detached land is split across three rings.
+    // Groningen, Zeeland's detached land is split across three rings, and
+    // several Belgian provinces have exclaves or multiple rings.
     let ring_count = |key: &str| map.province_by_key(key).map(|p| p.polygons.len());
     for (key, expected) in [
         ("groningen", 3),
@@ -204,6 +466,17 @@ fn run() -> Result<(), String> {
         ("zeeland", 3),
         ("noord_brabant", 1),
         ("limburg", 1),
+        ("antwerpen", 2),
+        ("limburg_be", 2),
+        ("oost_vlaanderen", 1),
+        ("vlaams_brabant", 1),
+        ("west_vlaanderen", 1),
+        ("brabant_wallon", 1),
+        ("hainaut", 2),
+        ("liege", 1),
+        ("luxembourg_be", 1),
+        ("namur", 1),
+        ("brussels", 1),
         ("north_sea", 1),
         ("wadden_sea", 1),
         ("zeeland_delta", 1),
@@ -229,6 +502,11 @@ fn run() -> Result<(), String> {
     let noord_brabant_id = province(campaign.map(), "noord_brabant")?;
     let limburg_id = province(campaign.map(), "limburg")?;
     let north_sea_id = province(campaign.map(), "north_sea")?;
+    let antwerpen_id = province(campaign.map(), "antwerpen")?;
+    let limburg_be_id = province(campaign.map(), "limburg_be")?;
+    let oost_vlaanderen_id = province(campaign.map(), "oost_vlaanderen")?;
+    let vlaams_brabant_id = province(campaign.map(), "vlaams_brabant")?;
+    let brussels_id = province(campaign.map(), "brussels")?;
 
     let engine = ScriptEngine::new().map_err(|error| error.to_string())?;
 
@@ -279,8 +557,86 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 15 (province-count))
+  (unless (= 26 (province-count))
     (error "wrong province count"))
+  (unless (string=? "en" (map-language))
+    (error "wrong map language"))
+  (unless (string=? "De Lage Landen" (map-name-in "nl"))
+    (error "wrong Dutch map name"))
+  (unless (string=? "The Low Countries" (map-name-in "en"))
+    (error "wrong default map name"))
+  (unless (eq? #f (map-name-in "bad tag"))
+    (error "bad map language should be #f"))
+  (unless (string=? "Fryslân" (province-endonym "friesland"))
+    (error "wrong Frisian endonym"))
+  (unless (string=? "Fryslân" (province-name-in "friesland" "FY"))
+    (error "wrong province name in Frisian"))
+  (unless (string=? "Friesland" (province-exonym "friesland" "nl"))
+    (error "wrong exonym for Friesland"))
+  (unless (eq? #f (province-exonym "friesland" "fy"))
+    (error "Frisian should not be an exonym of Friesland"))
+  (unless (string=? "North Holland" (province-name-in "noord_holland" "en"))
+    (error "wrong English name for Noord-Holland"))
+  (unless (string=? "Noord-Holland" (province-name-in "noord_holland" "nl"))
+    (error "wrong Dutch name for Noord-Holland"))
+  (unless (string=? "Région de Bruxelles-Capitale"
+                    (province-name-in "brussels" "fr"))
+    (error "wrong French name for Brussels"))
+  (unless (string=? "Brussels Hoofdstedelijk Gewest"
+                    (province-endonym "brussels"))
+    (error "wrong first endonym for Brussels"))
+  (unless (eq? #f (province-exonym "brussels" "fr"))
+    (error "French should not be an exonym of Brussels"))
+  (unless (string=? "Region Brüssel-Hauptstadt"
+                    (province-exonym "brussels" "de"))
+    (error "wrong German exonym for Brussels"))
+  (unless (equal? '("fy" "nl" "de") (province-languages "friesland"))
+    (error "wrong language list for Friesland"))
+  (unless (eq? #f (province-languages "missing"))
+    (error "missing province languages should be #f"))
+  (unless (eq? #f (set-realm-language! "frisia" "bad tag"))
+    (error "accepted a bad realm language"))
+  (unless (= 2024 (map-year))
+    (error "wrong map year"))
+  (let ((data (province-data "limburg")))
+    (unless (eq? 'netherlands (cdr (assq 'country data)))
+      (error "wrong modern country for limburg"))
+    (unless (eq? 'dutch (cdr (assq 'culture data)))
+      (error "wrong modern culture for limburg"))
+    (unless (= 1128000 (cdr (assq 'inhabitants data)))
+      (error "wrong modern inhabitants for limburg"))
+    (unless (string=? "NL42"
+                      (cdr (assq 'nuts2021
+                                 (cdr (assq 'properties data)))))
+      (error "wrong nuts property for limburg"))
+    (let* ((divisions (cdr (assq 'divisions data)))
+           (capital (car divisions)))
+      (unless (eq? 'municipality (cdr (assq 'kind capital)))
+        (error "wrong division kind for limburg"))
+      (unless (eq? 'gemeente (cdr (assq 'local-kind capital)))
+        (error "wrong division local kind for limburg"))
+      (unless (string=? "Maastricht" (cdr (assq 'name capital)))
+        (error "wrong division name for limburg"))
+      (unless (= 121000 (cdr (assq 'inhabitants capital)))
+        (error "wrong division inhabitants for limburg"))
+      (unless (eq? 'provincial-capital (cdr (assq 'role capital)))
+        (error "wrong division role for limburg"))))
+  (let ((roman (province-data-at "limburg" 100)))
+    (unless (eq? 'rome (cdr (assq 'country roman)))
+      (error "wrong Roman country for limburg"))
+    (unless (eq? 'latin (cdr (assq 'culture roman)))
+      (error "wrong Roman culture for limburg"))
+    (unless (eq? 'roman-pagan (cdr (assq 'religion roman)))
+      (error "wrong Roman religion for limburg")))
+  (let ((medieval (province-data-at "groningen" 1200)))
+    (unless (eq? 'frisia (cdr (assq 'country medieval)))
+      (error "wrong medieval country for groningen")))
+  (unless (eq? #f (province-data "missing"))
+    (error "missing province data should be #f"))
+  (unless (eq? #f (province-data-at "limburg" "not-a-year"))
+    (error "bad year should answer #f"))
+  (unless (eq? #f (province-data-at "missing" 100))
+    (error "missing province data-at should be #f"))
   #t)
 "##,
     )
@@ -336,6 +692,16 @@ fn run() -> Result<(), String> {
             .and_then(|realm| realm.color),
         Some(Rgb::new(0x3f, 0x7f, 0xd1)),
         "frisia colour",
+    )?;
+    check_eq(
+        campaign.realm_language("frisia"),
+        Some("fy"),
+        "frisia language",
+    )?;
+    check_eq(
+        campaign.realm_language("holland"),
+        Some("nl"),
+        "holland language",
     )?;
     check_eq(campaign.owned_count(), 7, "owned after setup")?;
 
@@ -414,33 +780,187 @@ fn run() -> Result<(), String> {
         "north_sea stays unowned",
     )?;
     check_eq(campaign.realm_count(), 3, "realm count")?;
+    check_eq(
+        campaign.owner_key(antwerpen_id),
+        None,
+        "antwerpen stays unowned after Dutch ticks",
+    )?;
+    check_eq(
+        campaign.owner_key(brussels_id),
+        None,
+        "brussels stays unowned after Dutch ticks",
+    )?;
 
-    // Render at 480x270: the 1440x810 map scales by 1/3 and fills the frame.
+    // Tick 3 crosses into Belgium: Holland reaches Antwerpen through Zeeland
+    // and Brabant reaches Belgian Limburg through Noord-Brabant and Limburg.
+    let mut expanded = campaign.clone();
+    engine
+        .run_tick(&mut expanded, 3)
+        .map_err(|error| format!("tick 3 failed: {error}"))?;
+    check_eq(
+        expanded.owner_key(antwerpen_id),
+        Some("holland"),
+        "holland claims Antwerpen on tick 3",
+    )?;
+    check_eq(
+        expanded.owner_key(limburg_be_id),
+        Some("brabant"),
+        "brabant claims Belgian Limburg on tick 3",
+    )?;
+    check_eq(expanded.owned_count(), 14, "owned provinces after tick 3")?;
+    check_eq(
+        expanded.owner_key(brussels_id),
+        None,
+        "brussels still unowned after tick 3",
+    )?;
+
+    // Tick 4 continues through Flanders: Holland claims Oost-Vlaanderen and
+    // Brabant claims Vlaams-Brabant.
+    engine
+        .run_tick(&mut expanded, 4)
+        .map_err(|error| format!("tick 4 failed: {error}"))?;
+    check_eq(
+        expanded.owner_key(oost_vlaanderen_id),
+        Some("holland"),
+        "holland claims Oost-Vlaanderen on tick 4",
+    )?;
+    check_eq(
+        expanded.owner_key(vlaams_brabant_id),
+        Some("brabant"),
+        "brabant claims Vlaams-Brabant on tick 4",
+    )?;
+    check_eq(expanded.owned_count(), 16, "owned provinces after tick 4")?;
+
+    // The campaign clock, deterministic state hash and save round-trip.
+    let hash_before_tick = campaign.state_hash();
+    campaign.set_tick(2);
+    check_eq(campaign.tick(), 2, "campaign tick")?;
+    check(
+        campaign.state_hash() != hash_before_tick,
+        "state hash must cover the campaign clock",
+    )?;
+
+    let save = save_text(&campaign);
+    check(
+        save.starts_with(
+            "kortr-save 1\nmap \"The Low Countries\"\nsize 1440 1140\nprovinces 26\ntick 2\n",
+        ),
+        "unexpected save header",
+    )?;
+    check(
+        save.contains("realm-language frisia fy\n"),
+        "save should record realm languages",
+    )?;
+    let mut resumed = Campaign::new(campaign.map().clone());
+    load_save(&mut resumed, &save).map_err(|error| format!("save did not load: {error}"))?;
+    check_eq(
+        resumed.state_hash(),
+        campaign.state_hash(),
+        "save round-trip state hash",
+    )?;
+    check_eq(resumed.tick(), 2, "resumed tick")?;
+    check_eq(resumed.realm_count(), 3, "resumed realm count")?;
+    check_eq(resumed.owned_count(), 12, "resumed owned count")?;
+    check_eq(
+        resumed.owner_key(zeeland_id),
+        Some("holland"),
+        "resumed zeeland owner",
+    )?;
+    check_eq(
+        resumed.realm_by_key("frisia").and_then(|realm| realm.color),
+        Some(Rgb::new(0x3f, 0x7f, 0xd1)),
+        "resumed realm colour",
+    )?;
+    check_eq(
+        resumed.realm_language("frisia"),
+        Some("fy"),
+        "resumed realm language",
+    )?;
+
+    // Resuming evaluates the rules module without calling setup: this setup
+    // would raise if it ran, while tick 3 reassigns Limburg.
+    let resume_rules =
+        std::env::temp_dir().join(format!("kortr-resume-rules-{}.scm", std::process::id()));
+    std::fs::write(
+        &resume_rules,
+        r#"
+(define-module (kortr scenario)
+  #:use-module (kortr engine)
+  #:export (setup tick))
+(define (setup)
+  (error "setup must not run when resuming a save"))
+(define (tick n)
+  (if (= n 3)
+      (set-province-owner! "limburg" "frisia")
+      (error "expected tick 3")))
+"#,
+    )
+    .map_err(|error| format!("could not write resume rules test file: {error}"))?;
+    engine
+        .load_rules(&mut resumed, &resume_rules)
+        .map_err(|error| format!("load_rules failed: {error}"))?;
+    let _ = std::fs::remove_file(&resume_rules);
+    check_eq(
+        resumed.owned_count(),
+        12,
+        "owned after load_rules without setup",
+    )?;
+    check_eq(
+        resumed.owner_key(limburg_id),
+        Some("brabant"),
+        "limburg owner before the resumed tick",
+    )?;
+    engine
+        .run_tick(&mut resumed, 3)
+        .map_err(|error| format!("resumed tick failed: {error}"))?;
+    check_eq(
+        resumed.owner_key(limburg_id),
+        Some("frisia"),
+        "limburg owner after the resumed tick",
+    )?;
+
+    // Render at 480x270: the 1440x1140 map is letterboxed left and right at
+    // scale 270/1140.
     let frame = render_software(&campaign, 480, 270).map_err(|error| error.to_string())?;
     check_eq(
-        frame.province_at(311, 26),
+        frame.province_at(291, 18),
         Some(groningen_id),
         "picking groningen",
     )?;
     check_eq(
-        frame.pixel(311, 26),
+        frame.pixel(291, 18),
         Some(Rgb::new(0x3f, 0x7f, 0xd1)),
         "groningen colour",
     )?;
     check_eq(
-        frame.province_at(216, 49),
+        frame.province_at(223, 36),
         Some(noord_holland_id),
         "picking Texel as part of Noord-Holland",
     )?;
     check_eq(
-        frame.pixel(216, 49),
+        frame.pixel(223, 36),
         Some(Rgb::new(0xcb, 0x59, 0x46)),
         "Texel colour",
     )?;
     check_eq(
         frame.province_at(0, 0),
+        None,
+        "left letterbox is background",
+    )?;
+    check_eq(
+        frame.province_at(70, 1),
         Some(north_sea_id),
         "picking the north sea corner",
+    )?;
+    check_eq(
+        frame.province_at(205, 154),
+        Some(antwerpen_id),
+        "picking Antwerpen south of the Netherlands",
+    )?;
+    check_eq(
+        frame.province_at(206, 172),
+        Some(brussels_id),
+        "picking Brussels inside Flemish Brabant",
     )?;
 
     // The built-in renderer host resolves Auto to the one backend built today

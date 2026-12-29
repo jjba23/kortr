@@ -10,6 +10,119 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.3.0 — 2026-12-29
+
+Persistent campaigns, a campaign clock and deterministic state hash, localised
+names, date-aware province data, a Scheme/Lisp map format, and a demo map
+covering the Netherlands and the whole country of Belgium.
+
+** Added
+
+- *Scheme/Lisp map format*: =map.scm= replaces the line-oriented =.kortr=
+  format and is now the only map format.  It is a pure Scheme datum (a quoted
+  =(map ...)= form) read by the deterministic Rust S-expression reader in
+  =src/sexp.rs=, with lists, symbols, strings, integers, ='= quotes, =;= line
+  comments, nested =#| ... |#= block comments and =#;= datum comments.  Every
+  datum keeps its 1-based line number for errors.  Rust still validates keys,
+  bounds, zero-area polygons, shared-edge topology and links; map files are
+  data and are not evaluated as code.
+- *Localised names*: maps declare a primary =language= for default names and
+  map-level =(names ...)= translations; provinces have repeatable
+  =own-language= forms (a bilingual province such as Brussels is supported)
+  and a =(names ...)= form for endonyms and exonyms.  =Viewer= resolves names
+  deterministically (preferred languages, default name for the primary
+  language, endonym, map primary language, default name).  New callbacks:
+  =province-name-in=, =province-endonym=, =province-exonym=,
+  =province-languages=, =map-language=, =map-name-in= and
+  =set-realm-language!=.  CLI flags =--language= and =--as-realm= select the
+  viewer or the player's realm perspective.
+- *Province data and historical eras*: a province now carries default data for
+  the map's reference year — =country=, =culture=, =religion=, =inhabitants=,
+  free-form =property= pairs and repeatable =division= forms for cities,
+  Dutch/Flemish =gemeente=, Walloon =commune=, bilingual Brussels
+  =gemeente/commune=, counties, duchies, civitas and other units (each with a
+  canonical kind, country-specific =local-kind=, name, optional inhabitants,
+  role and localized names).  A =(history ...)= form adds non-overlapping
+  inclusive =era= ranges, so a province can be Roman with =latin= culture in
+  year 100, Frisian or Flemish in the medieval period, and Belgian today.
+  Rust exposes =ProvinceData=, =Division=, =HistoricalEra=, =Map::year=,
+  =Map::province_data= and =Map::province_data_at=; Scheme gains =map-year=,
+  =province-data= and =province-data-at= association-list callbacks (eighteen
+  callbacks in total).
+- *Save games*: =src/save.rs= implements the readable, versioned =kortr-save 1=
+  text format with =save_text=, =save_to_file=, =load_save= and
+  =load_save_file=.  It stores the tick, realms, colours, realm languages and
+  owners by stable keys and checks the map name, size and province count.
+  Loading is atomic and errors carry line numbers.  =--save= writes a save and
+  =--load= resumes it through =ScriptEngine::load_rules= without calling
+  =setup=, continuing tick numbering from the saved clock.
+- *Campaign clock and deterministic state hash*: =Campaign= gains =tick=,
+  =set_tick=, =clear=, =ensure_realm= and =state_hash= (FNV-1a over map
+  identity, clock, sorted realm keys with colours and languages, and owners
+  with explicit little-endian bytes).  The CLI prints =state: ...=, and
+  =RunReport= carries =campaign_tick=, =viewer=, =state_hash= and =saved=.
+- *Low Countries demo*: =examples/demo/map.scm= now covers the Netherlands and
+  the entire country of Belgium — 26 provinces (23 land, 3 sea), with 12 Dutch
+  and 11 Belgian NUTS 2021 level-2 regions.  Belgium was projected with the
+  same equirectangular transform as the Netherlands so the Dutch-Belgian border
+  shares complete polygon edges.  Brussels is a hole in Flemish Brabant in the
+  source data: the hole is filled and Brussels is drawn last with an explicit
+  link.  The demo has English default names, Dutch, French, German and Frisian
+  translations, Friesland's endonym =Fryslân= and bilingual Brussels.  The
+  existing rules play Frisia, Holland and Brabant; tick 3 crosses into Belgium
+  with Antwerpen and Belgian Limburg, and tick 4 adds Oost-Vlaanderen and
+  Vlaams-Brabant.  Every land province carries default 2024 country, culture,
+  religion, approximate inhabitants, major municipalities/cities and a
+  =nuts2021= property, plus Roman, medieval and early-modern eras.
+  =docs/demo.png= is now the tick-4 frame and =docs/demo.gif= was redrawn
+  with setup and ticks 1–4.
+
+** Changed
+
+- A scenario directory now contains =map.scm= and =rules.scm=; the old
+  =map.kortr= parser, directives and tokenizer were removed, and the save
+  format has its own tokenizer in =src/save.rs=.
+- =Scenario::open= reads =map.scm=, and =src/map.rs= parses the Scheme schema
+  with line-numbered errors for every known form.
+- Localisation resolution now returns the default name for a viewer using the
+  map's primary language, and =province-languages= lists every own language
+  before the other translations.
+- The demo rules comment now says later ticks cross into Belgium; the demo GIF
+  covers setup through tick 4 and the still frame is tick 4.
+- CLI adds =--load=, =--save=, =--language= and =--as-realm=; the summary adds
+  =state:= and =saved:= lines; the crate version is 0.3.0.
+- README, user guide, architecture, contributing, FAQ, index, rendering notes
+  and the demo images describe the Scheme map format, localised names,
+  province data and eras, saves and the expanded demo.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
+  =cargo test --locked= pass: 50 unit tests (47 library plus 3 CLI) and three
+  Guile integration processes (=script=, =scenario=, =resume=).
+- The demo parses and renders: 26 provinces, 12 owned after tick 2, 14 after
+  tick 3 and 16 after tick 4; saved/resumed tick 3 and fresh tick 3 produce
+  the same state hash; the release 1280×720 tick-2 render took 13.1 ms and
+  the tick-4 render matches =docs/demo.png=.
+- Save round-trips, atomic load on bad saves, line-numbered S-expression and
+  schema errors, Belgian shared edges (7 Dutch-Belgian border pairs), Brussels
+  picking, localised name resolution, province data/divisions and year-aware
+  historical eras are all covered by tests.
+
+** Known limitations
+
+- No polygon holes yet (the demo fills the Baarle enclave and draws Brussels
+  over Flemish Brabant with an explicit link); no automatic polygon repair.
+- No window, input, UI, GPU renderer, map importer, event queue, command log
+  or map modes beyond the political view.
+- =map.scm= is data-only: Scheme macros or helper functions are not evaluated
+  at map load time.
+- Demo population, culture and religion values are approximate and
+  illustrative; the data model is ready for richer/demographic data later.
+- Tested on Linux only.
+
 * 0.2.0 — 2026-12-29
 
 The demo scenario becomes a detailed map of the Netherlands: all twelve Dutch

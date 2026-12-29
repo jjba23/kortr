@@ -7,7 +7,7 @@
 
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
-This file is the working design for Kortr 0.1 and the milestones after it.
+This file is the working design for Kortr 0.3 and the milestones after it.
 Where it describes GPU behaviour it says so plainly: the software renderer and
 the tier policy exist today; the two GPU tiers are the next milestone.
 
@@ -23,9 +23,9 @@ Kortr bring their own map, Scheme rules, scenarios and (later) interface.
 * 2. Layering and ownership
 
 #+begin_example
-map.kortr ---- parse + edges ----> Rust Map
-                                     |
-rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours)
+map.scm ---- reader + edges ----> Rust Map
+   (Scheme/Lisp data)                |
+rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours, clock)
                                      |
                                      +--> palette + province ID buffer
                                      |
@@ -36,21 +36,24 @@ rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours)
 
 | Layer | Owns | Must not do |
 |-------+------+-------------|
-| Rust map core | geometry, keys, shared-edge and explicit-link neighbours, bounds | game policy |
-| Rust campaign | dense owner array, realm table, invariants | per-pixel or per-frame geometry work |
-| Guile rules | setup, tick policy, colours, realm names, future events | hold Rust pointers, run inside pixel loops |
+| Rust map core | Scheme/Lisp reader, schema, geometry, keys, shared-edge and explicit-link neighbours, bounds, localized names, date-aware province data | game policy |
+| Rust campaign | dense owner array, realm table, invariants, clock, save/load | per-pixel or per-frame geometry work |
+| Guile rules | setup, tick policy, colours, realm languages, future events | hold Rust pointers, run inside pixel loops |
 | Renderer | tier choice, quality profile, IDs, palette, borders, output | change campaign state |
 
 *Why this split?*  Rust gives fast, predictable storage and safe boundary
 checks.  Scheme gives rules that a designer can read and change without
 touching the engine.  A rule names provinces by stable keys; the engine can
 change storage layout, add fields or move to GPU tiles without breaking the
-rules.
+rules.  Maps use Scheme/Lisp syntax too, but as a pure data datum read by a
+deterministic Rust S-expression reader, not as executed code: the map stays
+data, while Rust keeps every invariant.
 
 ** Determinism
 
-The current campaign holds only integers in dense arrays, so it is already
-deterministic.  Future simulation code must keep that property:
+The campaign holds integers and stable keys in dense arrays and ordered lists,
+so it is already deterministic.  Future simulation code must keep that
+property:
 
 - Gameplay numbers are integers, fixed-point values or explicitly ordered
   operations, never platform-dependent floating point.
@@ -59,27 +62,57 @@ deterministic.  Future simulation code must keep that property:
 - Rendering may use floats; simulation state may not depend on rendered pixels.
 - The Scheme rules are part of the simulation, so rule callbacks must be called
   in a fixed order with explicit tick numbers.
+- Map data is read, not executed: no random, time or hash-order dependence can
+  enter a map at load time, and the state hash covers map identity, the clock,
+  realms (sorted by key), owners and realm languages with explicit
+  little-endian bytes.
 
 * 3. Map data
 
-A province has an ASCII key, a display name, a kind (=land= or =sea=), one or
-more outer rings, a bounding box and a sorted neighbour list.  Province IDs are
-dense 16-bit numbers in input order.  =65,535= provinces fit; =65535= is
-reserved for "no province" in ID buffers.
+`map.scm` is a pure Scheme/Lisp datum: a quoted `(map ...)` form read by the
+deterministic Rust reader in =src/sexp.rs= and validated by the schema parser
+in =src/map.rs=.  The reader supports lists, symbols, strings, integers, ='=
+quotes, =;= comments, nested =#|= comments and =#;= datum comments, and keeps
+a 1-based line number on every datum so map errors point at the offending
+form.  It never evaluates code and does not need Guile.
+
+A province has an ASCII key, a default display name, a kind (=land= or =sea=),
+one or more own languages, localized names, one or more outer rings, a bounding
+box and a sorted neighbour list.  Province IDs are dense 16-bit numbers in form
+order.  =65,535= provinces fit; =65535= is reserved for "no province" in ID
+buffers.  A province may be bilingual: several =own-language= forms mark its
+endonym languages, and multiple =names= languages supply endonyms or exonyms.
+Maps carry a primary =language= for their default names; a =Viewer= preference
+list resolves names deterministically (preferred languages, the default name
+for the primary language, the endonym, the map's primary language, then the
+default name).
+
+A province also has descriptive data for the map's reference =year=: country,
+culture, religion, inhabitants, free-form scalar properties and repeatable
+=division= units (cities, =gemeente=, =commune=, counties, duchies, civitas,
+each with a canonical kind, country-specific local kind, optional inhabitants,
+role and localized names).  A province may carry =history= eras with inclusive
+=from=/=to= years and complete data snapshots; eras are validated to be
+ordered and non-overlapping, and =data_at(year)= picks the covering era or
+falls back to the default.  This prepares year-dependent ownership, culture,
+religion, population and administration without adding per-feature schema
+churn.  Rust resolves data in =Map::province_data_at=; Scheme reads the same
+association list through =province-data= / =province-data-at=.
 
 Adjacency comes from shared polygon edges.  Each undirected edge is a key; every
 province that uses it is recorded; provinces sharing an edge become neighbours.
 This removes a hand-written adjacency table for ordinary land borders.  For a
-crossing that shares no edge, a =link KEY_A KEY_B= directive adds a two-way
-neighbour link: straits, and islands whose inner rings sit inside a sea zone
-without touching its boundary.  Links are resolved after all provinces are
-built; unknown keys and self-links are errors.  The parser rejects zero-area
-rings and provinces without a polygon at the offending line.
+crossing that shares no edge, a =(link A B)= form adds a two-way neighbour
+link: straits, sea zones under the land and enclaves whose hole was filled (as
+Brussels is drawn over Flemish Brabant).  Links are resolved after all
+provinces are built; unknown keys and self-links are errors.  The parser rejects
+zero-area rings, points outside =size= and provinces without a polygon at the
+offending form.
 
 Current format limits, on purpose:
 
-- No holes inside a polygon (islands are several outer rings instead; link an
-  island to its surrounding sea explicitly).
+- No holes inside a polygon (islands are several outer rings instead; fill an
+  enclave and draw it as a later province with an explicit link).
 - No automatic repair of overlapping or self-intersecting polygons.
 - Coordinates are integers.  Imported maps can snap to an integer grid, which
   also makes shared edges exact.
@@ -320,6 +353,10 @@ BMP encoding and write).  Load and setup without rendering took 28-34 ms.
   this reset a =tick= exported by an earlier file would still be callable after
   loading a setup-only file.  Hook lookup uses =scm_c_public_variable=, which
   answers =#f= for an absent export instead of raising through the catch.
+- Resuming a save calls =ScriptEngine::load_rules=, which evaluates =rules.scm=
+  and checks the module without calling =setup=; the save file then replaces
+  the campaign state and the clock continues.  =map.scm= is not evaluated by
+  Guile at all: it is read as data by Rust.
 
 This keeps the C ABI surface small and reviewable.  Guile's own FFI crates are
 either old, tied to a different Guile ABI or use longjmp across Rust frames in
@@ -355,15 +392,21 @@ and then a setup-only file to prove the module reset, and loads a file without
 
 ** M3: Simulation
 
-- Fixed-step clock, event queue, command log, save/load.
+- Fixed-step clock, save/load and the deterministic state hash exist; next are
+  the event queue, command log/replay and integer or fixed-point rule state.
 - Hooks for Scheme events, not just per-tick callbacks.
 - Map modes: terrain, culture, realm, diplomacy; each is a palette function.
 - Accept: same commands and seed produce the same state hash on every machine.
 
 ** M4: Content pipeline
 
+- The Scheme/Lisp =map.scm= format and its line-numbered reader are in place,
+  with localized names, endonyms/exonyms, multiple own languages and
+  date-aware province data (country, culture, religion, inhabitants, divisions
+  and free-form properties).
 - Import province ID bitmaps (Paradox-style colour maps plus a definition file)
-  and GeoJSON; build topology; support holes.
+  and GeoJSON; build topology; support holes; compile importer/checker output
+  to =map.scm=.
 - A map checker that reports gaps, overlaps, unreachable provinces, missing
   neighbours and keys that break the script rules.
 

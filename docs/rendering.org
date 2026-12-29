@@ -13,7 +13,7 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.2.0
+* Status in 0.3.0
 
 - The *software* tier is implemented and registered.
 - The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /
@@ -253,7 +253,7 @@ still need their own measurements.
 
 The startup ladder above is implemented by =RenderPlan::select= in
 =src/render/plan.rs= and tested for every request and adapter class.  The
-runtime behaviour below is a design requirement for the GPU milestone; in 0.1
+runtime behaviour below is a design requirement for the GPU milestone; today
 the software renderer never needs it:
 
 1. Post-processing off.

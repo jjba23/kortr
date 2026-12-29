@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::map::{Map, ProvinceId, is_valid_key};
+use crate::map::{Map, ProvinceId, is_valid_key, is_valid_language_tag, normalize_language_tag};
 
 /// A realm is a political owner (a country, tribe, city league, and so on).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -67,6 +67,9 @@ pub struct Realm {
     /// The colour set by a script, if any.  Renderers fall back to a stable
     /// colour derived from the key, so a realm is visible before it is styled.
     pub color: Option<Rgb>,
+    /// Canonical language tag set by a script, if any.  A viewer playing this
+    /// realm prefers this language when resolving localized names.
+    pub language: Option<String>,
 }
 
 /// A campaign that does not fit its map or the key rules.
@@ -74,6 +77,7 @@ pub struct Realm {
 pub enum CampaignError {
     InvalidProvince(ProvinceId),
     InvalidRealmKey(String),
+    InvalidLanguageTag(String),
     TooManyRealms,
 }
 
@@ -85,12 +89,23 @@ impl fmt::Display for CampaignError {
                 formatter,
                 "invalid realm key `{key}` (use 1-64 ASCII letters, digits, `_` or `-`)"
             ),
+            Self::InvalidLanguageTag(tag) => write!(
+                formatter,
+                "invalid language tag `{tag}` (use 1-64 ASCII letters, digits, `-` or `_`)"
+            ),
             Self::TooManyRealms => formatter.write_str("campaign has too many realms"),
         }
     }
 }
 
 impl std::error::Error for CampaignError {}
+
+/// FNV-1a 64-bit parameters for [`Campaign::state_hash`].  The hash is built
+/// only from explicit byte sequences, so it does not depend on the platform,
+/// on Rust's randomly seeded hasher or on map lookup order.
+const STATE_HASH_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+const STATE_HASH_PRIME: u64 = 0x0000_0100_0000_01b3;
+const STATE_HASH_TAG: &[u8] = b"kortr-state-1";
 
 /// Mutable campaign state for one map.
 #[derive(Debug, Clone)]
@@ -99,10 +114,11 @@ pub struct Campaign {
     owners: Vec<Option<RealmId>>,
     realms: Vec<Realm>,
     realm_by_key: HashMap<String, RealmId>,
+    tick: u32,
 }
 
 impl Campaign {
-    /// Start a campaign with every province unowned and no realms.
+    /// Start a campaign with every province unowned, no realms and tick 0.
     pub fn new(map: Map) -> Self {
         let owners = vec![None; map.len()];
         Self {
@@ -110,6 +126,7 @@ impl Campaign {
             owners,
             realms: Vec::new(),
             realm_by_key: HashMap::new(),
+            tick: 0,
         }
     }
 
@@ -147,6 +164,79 @@ impl Campaign {
         self.owners.iter().filter(|owner| owner.is_some()).count()
     }
 
+    /// The current simulation tick.  Setup runs at tick 0; each tick call
+    /// advances it before the rules see it.
+    pub fn tick(&self) -> u32 {
+        self.tick
+    }
+
+    /// Set the simulation tick.  The scenario runner does this before each
+    /// tick call; save files also restore it.
+    pub fn set_tick(&mut self, tick: u32) {
+        self.tick = tick;
+    }
+
+    /// Remove every owner, realm and colour and reset the tick to 0, keeping
+    /// the map.  Loading a save file into an existing campaign starts here.
+    pub fn clear(&mut self) {
+        self.owners.fill(None);
+        self.realms.clear();
+        self.realm_by_key.clear();
+        self.tick = 0;
+    }
+
+    /// A deterministic 64-bit hash of the changeable campaign state.
+    ///
+    /// The hash covers the map identity, the tick, every realm with its
+    /// colour, and every province's owner.  Realms are hashed in sorted key
+    /// order and provinces in map order, so the same logical state hashes the
+    /// same no matter which realm was interned first.  Same commands therefore
+    /// produce the same hash on every machine.
+    pub fn state_hash(&self) -> u64 {
+        let mut hash = STATE_HASH_OFFSET;
+        hash_bytes(&mut hash, STATE_HASH_TAG);
+
+        hash_text(&mut hash, self.map.name());
+        hash_u32(&mut hash, self.map.width());
+        hash_u32(&mut hash, self.map.height());
+        hash_u32(&mut hash, self.tick);
+        hash_u32(&mut hash, self.map.len() as u32);
+
+        let mut realms: Vec<&Realm> = self.realms.iter().collect();
+        realms.sort_by(|left, right| left.key.cmp(&right.key));
+        hash_u32(&mut hash, realms.len() as u32);
+        for realm in realms {
+            hash_text(&mut hash, &realm.key);
+            match realm.color {
+                Some(color) => hash_bytes(&mut hash, &[1, color.r, color.g, color.b]),
+                None => hash_bytes(&mut hash, &[0]),
+            }
+            match realm.language.as_deref() {
+                Some(language) => {
+                    hash_bytes(&mut hash, &[1]);
+                    hash_text(&mut hash, language);
+                }
+                None => hash_bytes(&mut hash, &[0]),
+            }
+        }
+
+        for province in self.map.provinces() {
+            hash_text(&mut hash, &province.key);
+            match self
+                .owner(province.id)
+                .and_then(|realm_id| self.realm(realm_id))
+            {
+                Some(realm) => {
+                    hash_bytes(&mut hash, &[1]);
+                    hash_text(&mut hash, &realm.key);
+                }
+                None => hash_bytes(&mut hash, &[0]),
+            }
+        }
+
+        hash
+    }
+
     /// Give a province to a realm.  The realm is created on first use, so a
     /// script can name a new realm simply by assigning a province to it.
     pub fn set_owner(
@@ -157,7 +247,7 @@ impl Campaign {
         if province.index() >= self.owners.len() {
             return Err(CampaignError::InvalidProvince(province));
         }
-        let realm = self.intern_realm(realm_key)?;
+        let realm = self.ensure_realm(realm_key)?;
         self.owners[province.index()] = Some(realm);
         Ok(())
     }
@@ -165,12 +255,36 @@ impl Campaign {
     /// Set the colour a realm uses in political maps.  This creates the realm
     /// if it does not exist yet.
     pub fn set_realm_color(&mut self, realm_key: &str, color: Rgb) -> Result<(), CampaignError> {
-        let realm = self.intern_realm(realm_key)?;
+        let realm = self.ensure_realm(realm_key)?;
         self.realms[realm.index()].color = Some(color);
         Ok(())
     }
 
-    fn intern_realm(&mut self, realm_key: &str) -> Result<RealmId, CampaignError> {
+    /// Set the language a realm's player prefers when reading localized
+    /// names.  This creates the realm if needed.  The tag is validated and
+    /// stored in canonical form.
+    pub fn set_realm_language(
+        &mut self,
+        realm_key: &str,
+        language: &str,
+    ) -> Result<(), CampaignError> {
+        if !is_valid_language_tag(language) {
+            return Err(CampaignError::InvalidLanguageTag(language.to_owned()));
+        }
+        let realm = self.ensure_realm(realm_key)?;
+        self.realms[realm.index()].language = Some(normalize_language_tag(language));
+        Ok(())
+    }
+
+    /// The language tag a realm's player prefers, if one was set.
+    pub fn realm_language(&self, realm_key: &str) -> Option<&str> {
+        self.realm_by_key(realm_key)
+            .and_then(|realm| realm.language.as_deref())
+    }
+
+    /// Return the realm's ID, creating an uncoloured realm if it is new.
+    /// Calling this again with the same key returns the same ID.
+    pub fn ensure_realm(&mut self, realm_key: &str) -> Result<RealmId, CampaignError> {
         if !is_valid_key(realm_key) {
             return Err(CampaignError::InvalidRealmKey(realm_key.to_owned()));
         }
@@ -188,11 +302,30 @@ impl Campaign {
             id,
             key: realm_key.to_owned(),
             color: None,
+            language: None,
         });
         self.realm_by_key.insert(realm_key.to_owned(), id);
 
         Ok(id)
     }
+}
+
+fn hash_bytes(hash: &mut u64, bytes: &[u8]) {
+    for &byte in bytes {
+        *hash ^= u64::from(byte);
+        *hash = hash.wrapping_mul(STATE_HASH_PRIME);
+    }
+}
+
+fn hash_u32(hash: &mut u64, value: u32) {
+    hash_bytes(hash, &value.to_le_bytes());
+}
+
+/// Length-prefix text so that two adjacent fields can never concatenate into
+/// the same byte stream.
+fn hash_text(hash: &mut u64, text: &str) {
+    hash_bytes(hash, &(text.len() as u64).to_le_bytes());
+    hash_bytes(hash, text.as_bytes());
 }
 
 #[cfg(test)]
@@ -257,5 +390,102 @@ mod tests {
         assert!(campaign.set_owner(a, "not a key").is_err());
         assert!(campaign.set_realm_color("", Rgb::new(0, 0, 0)).is_err());
         assert_eq!(campaign.realm_count(), 1);
+    }
+
+    #[test]
+    fn stores_realm_languages_for_viewer_perspective() {
+        let mut campaign = Campaign::new(tiny_map());
+        assert_eq!(campaign.realm_language("aurora"), None);
+
+        campaign.set_realm_language("aurora", "NL_nl").unwrap();
+        assert_eq!(campaign.realm_language("aurora"), Some("nl-nl"));
+        assert_eq!(
+            campaign.realm_by_key("aurora").unwrap().language.as_deref(),
+            Some("nl-nl")
+        );
+
+        assert!(campaign.set_realm_language("aurora", "bad tag").is_err());
+        assert_eq!(campaign.realm_language("aurora"), Some("nl-nl"));
+        assert_eq!(campaign.realm_count(), 1);
+
+        let baseline = campaign.state_hash();
+        campaign.set_realm_language("aurora", "fy").unwrap();
+        assert_ne!(campaign.state_hash(), baseline);
+    }
+
+    #[test]
+    fn tracks_the_tick_and_clears_to_an_empty_campaign() {
+        let map = tiny_map();
+        let a = map.id_of("a").unwrap();
+        let mut campaign = Campaign::new(map);
+        let initial = campaign.state_hash();
+
+        assert_eq!(campaign.tick(), 0);
+        campaign.set_owner(a, "aurora").unwrap();
+        campaign.set_tick(4);
+        assert_eq!(campaign.tick(), 4);
+        assert_ne!(campaign.state_hash(), initial);
+
+        campaign.clear();
+        assert_eq!(campaign.tick(), 0);
+        assert_eq!(campaign.realm_count(), 0);
+        assert_eq!(campaign.owned_count(), 0);
+        assert!(campaign.realm_by_key("aurora").is_none());
+        assert_eq!(campaign.state_hash(), initial);
+    }
+
+    #[test]
+    fn ensures_realm_ids_are_stable() {
+        let mut campaign = Campaign::new(tiny_map());
+        let first = campaign.ensure_realm("aurora").unwrap();
+        let second = campaign.ensure_realm("aurora").unwrap();
+        assert_eq!(first, second);
+        assert_eq!(campaign.realm_count(), 1);
+        assert!(campaign.realm(first).unwrap().color.is_none());
+        assert!(campaign.ensure_realm("not a key").is_err());
+    }
+
+    #[test]
+    fn state_hash_is_semantic_and_sensitive() {
+        let map = tiny_map();
+        let a = map.id_of("a").unwrap();
+        let b = map.id_of("b").unwrap();
+
+        let mut left = Campaign::new(map.clone());
+        left.ensure_realm("alpha").unwrap();
+        left.ensure_realm("beta").unwrap();
+        left.set_owner(a, "alpha").unwrap();
+        left.set_owner(b, "beta").unwrap();
+        left.set_realm_color("alpha", Rgb::new(1, 2, 3)).unwrap();
+
+        // The same logical state, built with the realms interned in the
+        // opposite order and the provinces assigned in reverse order.
+        let mut right = Campaign::new(map.clone());
+        right.ensure_realm("beta").unwrap();
+        right.ensure_realm("alpha").unwrap();
+        right.set_owner(b, "beta").unwrap();
+        right.set_owner(a, "alpha").unwrap();
+        right.set_realm_color("alpha", Rgb::new(1, 2, 3)).unwrap();
+        assert_eq!(left.state_hash(), right.state_hash());
+
+        let baseline = left.state_hash();
+
+        left.set_tick(1);
+        assert_ne!(left.state_hash(), baseline);
+        left.set_tick(0);
+        assert_eq!(left.state_hash(), baseline);
+
+        left.set_owner(a, "beta").unwrap();
+        assert_ne!(left.state_hash(), baseline);
+        left.set_owner(a, "alpha").unwrap();
+
+        left.set_realm_color("alpha", Rgb::new(1, 2, 4)).unwrap();
+        assert_ne!(left.state_hash(), baseline);
+        left.set_realm_color("alpha", Rgb::new(1, 2, 3)).unwrap();
+
+        left.ensure_realm("gamma").unwrap();
+        assert_ne!(left.state_hash(), baseline);
+        right.ensure_realm("gamma").unwrap();
+        assert_eq!(left.state_hash(), right.state_hash());
     }
 }

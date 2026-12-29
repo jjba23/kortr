@@ -23,24 +23,26 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 960 :alt Animated demo of Kortr rendering the map of the Netherlands with twelve provinces, the Wadden islands and the Zeeland delta while Guile Scheme rules run setup and two ticks, spreading three realm colours across the land provinces
+#+attr_html: :width 960 :alt Animated demo of Kortr rendering the map of the Low Countries — the Netherlands and Belgium, 23 land provinces and three sea zones — while Guile Scheme rules run setup and four ticks, spreading three realm colours from the Dutch provinces into Belgium
 [[file:docs/demo.gif]]
 
-*The Netherlands demo.*  Setup, tick 1 and tick 2, drawn by the software
-renderer with no GPU.  All twelve Dutch provinces have detailed real-world
-outlines, with Texel, the Wadden islands and the separate Zeeland land rings,
-and three sea zones surround the coast.  The map frames are actual BMP files
-written by =kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions
-were added when the GIF was assembled.  A still frame lives at
-=docs/demo.png=.
+*The Low Countries demo.*  Setup and ticks 1–4, drawn by the software renderer
+with no GPU.  The map covers the Netherlands and the whole country of Belgium:
+23 land provinces, the Wadden islands and Zeeland rings, Brussels as an
+enclave, and three sea zones around the coast.  The rules play Frisia, Holland
+and Brabant over the Dutch provinces; ticks 1–2 fill the Netherlands, tick 3
+claims Antwerpen and Belgian Limburg, and tick 4 takes East Flanders and
+Flemish Brabant.  The map frames are actual BMP files written by
+=kortr examples/demo --out ...= at ticks 0 through 4; the captions were added
+when the GIF was assembled.  The tick-4 still frame lives at =docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
 | *What it is*           | A map-first grand strategy engine with a Rust core and Scheme rules |
-| *Runs today*           | Map parser, campaign state, Scheme hooks, software renderer, BMP export |
+| *Runs today*           | Scheme/Lisp map.scm reader, localized names, campaign state, saves, Scheme hooks, software renderer, BMP export |
 | *Scale*                | Up to 65,535 provinces (16-bit IDs); tested with 5,000 provinces |
 | *Needs*                | Rust 1.92+ and GNU Guile 3.0 development files; no GPU required  |
-| *Not yet built*        | Window, input, UI, GPU backends, save games, map importer        |
+| *Not yet built*        | Window, input, UI, GPU backends, map importer, event queue       |
 | *License*              | MIT                                                              |
 
 * What is Kortr, in five seconds?
@@ -55,6 +57,9 @@ The split is simple:
 
 - *Rust* owns the map, topology, campaign storage, invariants and pixels.
 - *GNU Guile Scheme* owns the setup, the tick policy and the realm colours.
+- Maps are written in Scheme/Lisp too: =map.scm= is a pure Scheme datum read
+  by a deterministic Rust S-expression reader, so map data gets Lisp syntax
+  and nesting without executing code at load time.
 - *Stable province keys* cross the boundary.  Scheme never sees raw pointers or
   array indices, so you can reorder provinces in the map file without breaking
   your rules.
@@ -65,21 +70,57 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.2.0 is the foundation, not a finished engine.  It proves the whole
-data flow from a map file, through Scheme rules, to a rendered image.
+Version 0.3.0 builds on the 0.2.0 foundation: it adds a Scheme/Lisp map format,
+localised names, date-aware province data with cities, municipalities and
+historical eras, persistent campaigns with saves, a campaign clock, a
+deterministic state hash, and a demo map covering the Netherlands and Belgium.
+It is still a vertical slice, not a finished engine.
 
 ** Works now
 
-- *Map core*: parses the line-oriented =.kortr= format; supports land and sea
-  provinces and islands (several rings per province); derives adjacency from
-  shared polygon edges and adds explicit =link A B= pairs for straits or
-  islands drawn inside a sea zone; holds up to 65,535 provinces (16-bit IDs).
-- *Campaign state*: dense province and realm IDs, ownership, realm colours and
-  lookup by stable keys.
+- *Scheme map format*: =map.scm= is a pure Scheme/Lisp datum read by a
+  deterministic Rust S-expression reader (lists, symbols, strings, integers,
+  =;= comments, nested =#|= comments, =#;= datum comments and ='= quotes),
+  with 1-based line numbers on errors.  The =(map ...)= form carries =name=,
+  =language=, =size=, =year=, =names=, =province= and =link= forms;
+  provinces carry =name=, =kind= (=land= or =sea=), =own-language= forms,
+  =names=, data forms and one or more =polygon= forms for islands.  Rust
+  validates keys, bounds, area and builds shared-edge topology plus explicit
+  links; up to 65,535 provinces (16-bit IDs).
+- *Province data and history*: each province has default data for the map's
+  reference year — =country=, =culture=, =religion=, =inhabitants=, repeatable
+  =division= forms (cities, =gemeente=, =commune=, counties, duchies, civitas,
+  each with a canonical kind, country-specific =local-kind=, optional
+  inhabitants, role and localized names) and free-form =property= pairs.
+  A =history= form adds non-overlapping inclusive =era= ranges so the same
+  province can be Roman and Latin around year 100, Frisian in the medieval
+  period and Dutch or Belgian today.  Rust resolves =data_at(year)= and Scheme
+  reads the data as association lists via =map-year=, =province-data= and
+  =province-data-at=.
+- *Localized names*: a map declares a primary =language= for its default
+  names, =(names ...)= adds map translations, and provinces declare one or
+  more =own-language= forms (a bilingual province is supported) and their
+  =(names ...)= translations or exonyms.  A =Viewer= with ordered language
+  preferences resolves names deterministically: preferred languages first,
+  the default name when the viewer uses the map's primary language, then the
+  endonym, the map's primary language and the default name.  A realm can
+  declare its language in Scheme, and =--as-realm= uses it as the player's
+  perspective; =--language= adds viewer preferences.
+- *Campaign state and clock*: dense province and realm IDs, ownership, realm
+  colours and languages, lookup by stable keys, and a tick counter that setup
+  leaves at 0 and each tick advances.
+- *Save games*: a versioned =kortr-save 1= text format stores the tick, realms,
+  colours, realm languages and owners by stable province and realm keys.  It
+  records the map identity and loads atomically: a bad or mismatched save
+  leaves the campaign untouched.  Errors carry line numbers.
+- *Deterministic state hash*: =Campaign::state_hash= hashes the map identity,
+  clock, realms (sorted by key) and owners with explicit little-endian bytes,
+  so the same commands produce the same hash on every machine.  The CLI prints
+  it as =state: ...=.
 - *Scheme rules*: starts GNU Guile 3.0 in-process, defines the =(kortr engine)=
   module, runs =setup= and =tick= from =rules.scm=, resets the scenario module
   on every load so old hooks cannot leak, and catches every Scheme exception as
-  a Rust error.
+  a Rust error.  Resuming a save evaluates the rules without running =setup=.
 - *Software renderer*: draws a political map from a per-pixel province ID
   buffer plus a palette, darkens province/realm/coast borders, supports picking
   from the same buffer, and writes a 24-bit BMP.  No GPU is needed.
@@ -89,19 +130,20 @@ data flow from a map file, through Scheme rules, to a rendered image.
   factory.  =Scenario::run_with_host= renders through any supplied host;
   =Scenario::run= uses the built-in host.  Only the software backend is
   registered today; the GPU tiers are contracts with a clear plan.
-- *Checks*: unit tests for the map, campaign, renderer and policy, a 5,000
-  province render test, and two end-to-end tests through Guile: one for rules
-  and callbacks, one for a scenario run with a stub Compatibility host.
-- *A small command line*: one command opens a scenario, runs ticks, prints a
-  summary and optionally writes a BMP.
+- *Checks*: unit tests for the map, names, province data and history, campaign,
+  saves, renderer and policy, a 5,000 province render test, and three
+  end-to-end processes through Guile: rules and callbacks, a scenario run with
+  a stub Compatibility host, and resuming a saved campaign.
+- *A small command line*: one command opens a scenario, runs ticks, can resume
+  and write saves, resolves localized names for a viewer, prints a summary and
+  state hash, and optionally writes a BMP.
 
 ** Not built yet
 
 - A window, input, camera controls and a UI.
 - The OpenGL compatibility and native (Vulkan/Metal/D3D12) renderers.
-- Save games, a simulation clock beyond tick numbers, events and map modes
-  beyond the political view.
-- A map importer (bitmap or GeoJSON) and an editor.
+- An event queue, command log/replay, and map modes beyond the political view.
+- A map importer (bitmap or GeoJSON), polygon holes and an editor.
 
 * Documentation
 
@@ -162,7 +204,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.2.0
+kortr --version        # kortr 0.3.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -171,9 +213,9 @@ with =cargo run --release -- ...=.
 
 * Quick start: your first map in under a minute
 
-The worked example is [[file:examples/demo/map.kortr][The Netherlands]], a 15-province map
-(twelve land, three sea) with detailed outlines of all twelve Dutch provinces,
-three realms and two ticks of expansion:
+The worked example is [[file:examples/demo/map.scm][The Low Countries]], a
+26-province map (23 land, three sea): the twelve Dutch provinces and the eleven
+Belgian NUTS 2021 regions, with three realms and two ticks of Dutch expansion:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -183,21 +225,26 @@ You will see a summary like this (timing from a release build on an AMD
 Ryzen 5 7640U):
 
 #+begin_example
-scenario: The Netherlands
-provinces: 15
+scenario: The Low Countries
+provinces: 26
 realms: 3 (12 owned provinces)
 ticks: 2
+state: d243683f32f8a364
 renderer: software
-wrote: /tmp/kortr-demo.bmp (1280x720, 15.1 ms)
+wrote: /tmp/kortr-demo.bmp (1280x720, 13.1 ms)
 #+end_example
 
-=examples/demo/map.kortr= is the world; [[file:examples/demo/rules.scm][rules.scm]]
-is the policy.  The outlines are adapted from the Eurostat GISCO NUTS 2021
-level-2 regions; Texel, the Wadden islands and the separate Zeeland land rings
-are extra polygon rings of their provinces, and land borders share complete
-edges so the engine derives the province graph from the shapes.  The output is
-a 24-bit BMP that any image viewer opens.  To convert it to PNG (ImageMagick 7;
-use =convert= on ImageMagick 6):
+=examples/demo/map.scm= is the world; [[file:examples/demo/rules.scm][rules.scm]]
+is the policy.  The map is a pure Scheme/Lisp datum: a quoted =(map ...)= form
+read by Kortr's deterministic S-expression reader, with line-numbered errors.
+The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions for
+the Netherlands and Belgium, projected with the same equirectangular transform
+so the Dutch-Belgian border shares complete edges; Texel, the Wadden islands,
+the separate Zeeland land rings and Belgian exclaves are extra rings of their
+provinces.  Brussels is a hole inside Flemish Brabant in the source data: the
+hole is filled and Brussels is declared last with an explicit link.  The output
+is a 24-bit BMP that any image viewer opens.  To convert it to PNG (ImageMagick
+7; use =convert= on ImageMagick 6):
 
 #+begin_src sh
 magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png
@@ -215,8 +262,44 @@ At setup, Frisia holds Groningen, Friesland and Drenthe; Holland holds
 Noord-Holland, Zuid-Holland and Utrecht; and Brabant holds Noord-Brabant.  On
 tick 1 each realm claims its first frontier province: Overijssel, Flevoland and
 Gelderland.  On tick 2 Holland takes Zeeland and Brabant takes Limburg, so all
-twelve land provinces are claimed while the sea stays unowned.  Run the checks
-with:
+twelve Dutch land provinces are claimed while the sea and Belgium stay unowned.
+Tick 3 crosses the border: Holland claims Antwerpen and Brabant claims Belgian
+Limburg (14 owned).  Tick 4 adds Oost-Vlaanderen to Holland and Vlaams-Brabant
+to Brabant (16 owned); later ticks keep filling Belgium.
+
+The demo provinces also carry dated data.  Each has default 2024 country,
+culture, religion, inhabitants and major municipalities/cities (=gemeente= in
+the Netherlands and Flanders, =commune= in Wallonia, bilingual
+=gemeente/commune= in Brussels), plus historical eras.  For example, Liege is
+Roman with =latin= culture and =roman-pagan= religion in year 100, and
+Groningen is Frisian and Catholic in year 1200:
+
+#+begin_src scheme
+(province-data-at "liege" 100)       ; country rome, culture latin, religion roman-pagan
+(province-data-at "groningen" 1200)  ; country frisia, culture frisian, religion catholic
+(province-data "brussels")           ; country belgium, culture belgian, 1,270,000 inhabitants
+#+end_src
+
+The demo map is localised: default names are English (=language en=), with
+Dutch, French, German and Frisian translations, bilingual Brussels (Dutch and
+French as own languages), and Friesland's Frisian endonym =Fryslân=.  The rules
+give each realm a language, so the summary follows the viewer:
+
+#+begin_src sh
+cargo run --release -- examples/demo --ticks 0 --language nl      # scenario: De Lage Landen
+cargo run --release -- examples/demo --ticks 0 --as-realm frisia  # scenario: De Lege Lannen
+#+end_src
+
+Save a campaign at tick 2 and resume it one tick later.  Setup is skipped on
+resume, the saved clock continues at tick 3, and the state hash matches a fresh
+three-tick run:
+
+#+begin_src sh
+cargo run --release -- examples/demo --ticks 2 --save /tmp/low-countries.save
+cargo run --release -- examples/demo --load /tmp/low-countries.save --ticks 1
+#+end_src
+
+Run the checks with:
 
 #+begin_src sh
 cargo test
@@ -228,33 +311,43 @@ cargo test
 kortr <SCENARIO_DIR> [OPTIONS]
 
 ARGS:
-    <SCENARIO_DIR>       Directory with map.kortr and rules.scm
+    <SCENARIO_DIR>       Directory with map.scm and rules.scm
 
 OPTIONS:
-    --ticks <N>          Run N Scheme ticks after setup (default: 2)
+    --ticks <N>          Run N Scheme ticks (default: 2)
+    --load <FILE>        Resume a saved campaign instead of running setup
+    --save <FILE>        Write the campaign state to a save file after the ticks
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --size <WxH>         Image size for --out (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
+    --language <TAG>     Prefer a viewer language; repeat for a fallback order
+    --as-realm <REALM>   Prefer the language of the realm being played
     -h, --help           Show this help
     -V, --version        Show the version
 #+end_example
 
 | Option | What it does |
 |--------+--------------|
-| =--ticks N= | Calls the scenario's =tick= hook with 1, then 2, up to N.  =0= runs setup only. |
+| =--ticks N= | Calls the scenario's =tick= hook N times: 1..=N after setup, or N more ticks from the saved clock with =--load=.  =0= runs setup only (or no ticks when resuming). |
+| =--load FILE= | Resume a =kortr-save 1= file instead of calling =setup=.  The rules file is still evaluated so its =tick= hook exists.  A bad or mismatched save is an error and leaves the campaign untouched. |
+| =--save FILE= | Write the campaign state to a save file after the ticks. |
 | =--out FILE= | Renders after the last tick and writes a 24-bit BMP.  Without it, no image is made. |
 | =--size WxH= | Output size for =--out=.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
 | =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
+| =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
+| =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.2.0=. |
+| =-V=, =--version= | Print =kortr 0.3.0=. |
 
-Exit status is 0 on success and 2 for a usage, map, rule, renderer or output
-error.  Errors go to standard error and name the cause:
+Exit status is 0 on success and 2 for a usage, map, rule, save, viewer realm,
+renderer or output error.  Errors go to standard error and name the cause:
 
 #+begin_example
 kortr: scenario does not define the (kortr scenario) module
 kortr: native renderer was requested, but no native backend is available in this build
 kortr: --size 8192x8192 is too large (maximum 16777216 pixels)
+kortr: viewer realm `missing` does not exist in this campaign
+kortr: line 2: save is for map `Other`, but this map is `The Low Countries`
 kortr: could not write /tmp: Is a directory (os error 21)
 #+end_example
 
@@ -266,51 +359,117 @@ A scenario is a directory with two files:
 
 #+begin_example
 examples/demo/
-  map.kortr    the world: provinces, polygons and links
-  rules.scm    the rules: colours, starting owners and tick policy
+  map.scm    the world: provinces, polygons, names and links (Scheme/Lisp data)
+  rules.scm  the rules: colours, languages, starting owners and tick policy
 #+end_example
 
-=map.kortr= describes geography; =rules.scm= decides policy.  The engine never
-hard-codes "Frisia" or "Holland": those names come from the Scheme file.
+=map.scm= describes geography as a pure Scheme datum; =rules.scm= decides
+policy.  The engine never hard-codes "Frisia" or "Holland": those names come
+from the Scheme file.  Map files are read, not executed: a deterministic Rust
+S-expression reader gives line-numbered errors and keeps Rust in charge of
+every map invariant.
 
 ** Map format at a glance
 
-A small map shows the shape of the file (the full demo in
-=examples/demo/map.kortr= has 15 provinces and detailed outlines):
+A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
+26 provinces: 12 Dutch, 11 Belgian and 3 sea zones, with detailed outlines):
 
-#+begin_src text
-map "A Dutch Coast"
-size 960 600
-
-province wadden_sea "The Wadden Sea" sea
-polygon 0 0  960 0  960 40  300 40  120 80  0 80
-
-province groningen "Groningen" land
-polygon 120 80  300 70  320 200  140 220
-polygon 170 46  205 46  200 58  172 58
-
-link groningen wadden_sea
+#+begin_src scheme
+'(map
+  (name "A Dutch Coast")
+  (language en)
+  (size 960 600)
+  (year 2024)
+  (names
+    (nl "Een Nederlandse Kust")
+    (fy "In Nederlânske Kust"))
+  (province wadden_sea
+    (name "The Wadden Sea")
+    (kind sea)
+    (names (nl "De Waddenzee"))
+    (polygon 0 0  960 0  960 40  300 40  120 80  0 80))
+  (province groningen
+    (name "Groningen")
+    (kind land)
+    (own-language nl)
+    (names (nl "Groningen") (fy "Grins"))
+    (country netherlands)
+    (culture dutch)
+    (religion secular)
+    (inhabitants 596000)
+    (property nuts2021 NL11)
+    (division (kind municipality) (local-kind gemeente)
+              (name "Groningen") (inhabitants 241000)
+              (role provincial-capital) (names (fy "Grins")))
+    (history
+      (era (years -57 475)
+        (country frisia) (culture frisian) (religion germanic-pagan)
+        (inhabitants 3000)
+        (division (kind tribe) (local-kind tribe) (name "Frisii")))
+      (era (years 476 1499)
+        (country frisia) (culture frisian) (religion catholic)
+        (inhabitants 12000)
+        (division (kind lordship) (name "Groningen"))))
+    (polygon 120 80  300 70  320 200  140 220)
+    (polygon 170 46  205 46  200 58  172 58))
+  (province friesland
+    (name "Friesland")
+    (kind land)
+    (own-language fy)
+    (names (fy "Fryslân") (nl "Friesland"))
+    (polygon 300 70  360 80  350 180  320 200))
+  (link groningen wadden_sea))
 #+end_src
 
+- =map.scm= is a pure Scheme/Lisp datum: lists, symbols, strings, integers,
+  `'` quotes, =;= line comments, nested =#| ... |#= block comments and =#;=
+  datum comments are understood.  The reader is deterministic and gives every
+  error a 1-based line number.  Map files are not evaluated as code.
+- The top-level ='(map ...)= form holds =name=, =language=, =size=, =year=,
+  =names=, =province= and =link= child forms.  Province order is the province
+  ID and paint order; map-level forms may appear in any order around the
+  provinces.
+- Each =province= form has a key and property forms: =name= (default display
+  name), =kind= (=land= or =sea=), one or more =own-language= forms, an
+  optional =names= form, province data forms, an optional =history= form and
+  one or more =polygon= forms.  Extra =polygon= forms are islands of the same
+  province.  Declare sea zones before land so land and island rings paint over
+  the sea.
 - Coordinates are integer map units, origin at the top left, =y= growing down.
-- A province may have several =polygon= lines (islands).  Extra rings belong to
-  the same province and need no =link=; the island is painted when the province
-  is painted.  Declare the sea zone before the land so an island ring paints
-  over the sea.
-- Two provinces become neighbours when they share a complete polygon edge (in
-  either direction).  Sharing only a corner is not enough.
-- =link KEY_A KEY_B= adds a two-way neighbour link.  Use it for straits, for a
-  separate island province, or for sea zones that lie under the land (as the
-  three sea zones in the demo do).  Links may appear before or after the
-  provinces they name; unknown keys and self-links are errors.
-- Keys use ASCII letters, digits, =_= and =-=, up to 64 characters.  Names are
-  quoted Unicode strings; =#= starts a comment; a quoted name may use =\"= and
-  =\\=.
-- Every error found on a known line reports its 1-based line number, including
-  unknown keys in a link, zero-area polygons and provinces without a polygon.
-- Limits: 65,535 provinces; no holes inside a polygon (the demo fills the tiny
-  Baarle-Nassau/Baarle-Hertog enclave); no automatic repair of overlaps or
-  self-intersections.
+  Two provinces become neighbours when they share a complete polygon edge (in
+  either direction); touching at a corner is not enough.  =(link A B)= adds a
+  two-way neighbour link for straits, islands inside a sea zone or sea zones
+  under the land; unknown keys and self-links are errors.
+- Province data is date-aware.  Default forms on a province describe the map's
+  reference =year= (=country=, =culture=, =religion=, =inhabitants=, repeatable
+  =division= forms and free-form =property= pairs).  A =(history ...)= form
+  adds non-overlapping =era= forms with inclusive =(years FROM TO)= ranges;
+  years are signed so =(-57 475)= covers the Roman period.  =data_at(year)=
+  returns the era covering that year or the default data.  Divisions carry a
+  canonical =kind=, a country-specific =local-kind= (=gemeente=, =commune=,
+  =county=, =duchy=, =civitas=, …), a name, optional inhabitants, optional role
+  and optional localized names.
+- Names are localised.  =language TAG= is the map's primary language and the
+  language of the default names; =(names (LANG "Name") ...)= adds map
+  translations; province =own-language= forms declare endonym languages (more
+  than one for a bilingual province such as Brussels); province =(names ...)=
+  entries are endonyms in an own language and exonyms in another.  A viewer
+  resolves names by preferred languages, then the default name for the primary
+  language, then the endonym, then the map's primary language, then the default
+  name.  Language tags are 1–64 ASCII letters, digits, =-= or =_=, matched
+  case-insensitively with =_= written as =-= and a region tag falling back to
+  its base language.
+- Keys use ASCII letters, digits, =_= and =-=, up to 64 characters.  Keys may
+  be symbols or strings (use a string if a key would not read as a Scheme
+  symbol).  Display names are quoted Unicode strings; a string may use =\"=,
+  =\\=, =\n=, =\t= and =\r=.
+- Every error on a known form reports its 1-based line number, including bad
+  keys, bad language tags, duplicate translations, overlapping eras, invalid
+  data forms, zero-area polygons, points outside =size=, unknown links and
+  provinces without a polygon.
+- Limits: 65,535 provinces; no holes inside a polygon (the demo fills the
+  Baarle enclave and draws Brussels over Flemish Brabant with an explicit
+  link); no automatic repair of overlaps or self-intersections.
 
 The full grammar and all limits are in the [[file:docs/guide.org][User guide]].
 
@@ -322,12 +481,22 @@ The =(kortr engine)= module exports:
 |-----------+--------|
 | =(province-count)= | Number of provinces |
 | =(province-keys)= | List of every province key, in map order |
-| =(province-name key)= | Display name, or =#f= |
+| =(province-name key)= | Default display name, or =#f= |
+| =(province-name-in key language)= | Name for a viewer language with fallback, or =#f= |
+| =(province-endonym key)= | Endonym (own-language name), or =#f= |
+| =(province-exonym key language)= | Exonym for a foreign language, or =#f= |
+| =(province-languages key)= | Language tags with a name, or =#f= |
 | =(province-kind key)= | ="land"=, ="sea"=, or =#f= |
 | =(province-owner key)= | Realm key, or =#f= when unowned or unknown |
 | =(province-neighbors key)= | List of neighbour keys, or =#f= for an unknown key |
+| =(map-language)= | Primary map language tag, or =#f= |
+| =(map-name-in language)= | Map name for a viewer language, or =#f= |
+| =(map-year)= | Map reference year, or =#f= |
+| =(province-data key)= | Association list of default province data, or =#f= |
+| =(province-data-at key year)= | Association list for a historical year, or =#f= |
 | =(set-province-owner! key realm)= | =#t= on success, =#f= on a bad key |
 | =(set-realm-color! realm "#rrggbb")= | =#t= on success, =#f= on a bad key or colour |
+| =(set-realm-language! realm tag)= | =#t= on success, =#f= on a bad key or language tag |
 
 A rules file defines the =(kortr scenario)= module and exports =setup= and,
 optionally, =tick=:
@@ -350,16 +519,23 @@ optionally, =tick=:
     (set-province-owner! "overijssel" "frisia")))
 #+end_src
 
-- =setup= runs once after the file is evaluated.  =tick= receives the 1-based
-  tick number and is optional; a scenario without it simply does nothing on a
-  tick.
+- =setup= runs once after the file is evaluated.  =tick= receives the tick
+  number and is optional; a scenario without it simply does nothing on a tick.
+  The campaign clock starts at 0, and the runner sets the clock before each
+  =tick= call.
+- When a save is loaded, the rules file is evaluated without calling =setup=,
+  the save supplies owners, realms, colours, languages and the clock, and
+  ticks continue from the saved number.
 - Loading a rules file resets =(kortr scenario)= first, so a hook the new file
   does not export (for example =tick= in a setup-only file) is absent.
 - A file that does not define =(kortr scenario)= gets a clear error.
 - Invalid callback arguments return =#f= and leave state unchanged; they do
   not raise.  A Scheme exception in your code becomes a Rust error with your
   message.  Scheme never holds a Rust pointer after a call returns.
-- Working with maps, callbacks and errors is covered step by step in the
+- Names are resolved in Rust, not in Scheme loops.  Scheme asks for the name a
+  viewer sees with =province-name-in=, or for the endonym or exonym directly;
+  =set-realm-language!= gives a realm's player a preferred language.
+- Working with maps, callbacks, saves and errors is covered step by step in the
   [[file:docs/guide.org][User guide]]; the boundary design is in
   [[file:docs/architecture.org][Architecture]].
 
@@ -381,7 +557,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.2.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.3.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -428,9 +604,12 @@ Kortr has no global settings file: a scenario directory *is* the configuration.
 
 | What you want to change | Where it lives |
 |-------------------------+----------------|
-| The world, province names, shapes, islands and straits | =map.kortr= |
-| Realm names, colours, starting owners and tick policy | =rules.scm= via =(kortr engine)= |
-| How many ticks run and whether an image is written | =--ticks=, =--out=, =--size= |
+| The world, shapes, islands, straits and default names | =map.scm= |
+| Primary language, map translations, endonyms and exonyms | =language=, =names=, =own-language= and province =name= in =map.scm= |
+| Province country, culture, religion, inhabitants, divisions and eras | =year=, =country=, =culture=, =religion=, =inhabitants=, =division=, =property= and =history= in =map.scm= |
+| Realm names, colours, languages, starting owners and tick policy | =rules.scm= via =(kortr engine)= |
+| The viewer's language preference or realm perspective | =--language=, =--as-realm= (or =Viewer= in Rust) |
+| How many ticks run, saving, resuming and the image | =--ticks=, =--load=, =--save=, =--out=, =--size= |
 | Which renderer tier is requested | =--renderer= (or =RendererRequest= in Rust) |
 | Renderer backends and adapter class | =RendererHost= in Rust; =Scenario::run_with_host= |
 | Where the build finds Guile | =PKG_CONFIG_PATH= or =GUILE_CONFIG= |
@@ -438,13 +617,17 @@ Kortr has no global settings file: a scenario directory *is* the configuration.
 
 Realm colours use =#rrggbb= strings.  A realm that owns provinces but has no
 colour gets a stable fallback colour derived from its key, so the map still
-reads before you choose a palette.  Output is always uncompressed 24-bit BMP.
+reads before you choose a palette.  Saves are readable UTF-8 text in the
+=kortr-save 1= format; there is no binary blob.  Output is always uncompressed
+24-bit BMP.
 
 * Project layout
 
 #+begin_example
-src/map.rs              map format, geometry, topology
-src/campaign.rs         realms, owners, colours
+src/sexp.rs             deterministic Scheme/Lisp data reader for map.scm
+src/map.rs              Scheme map schema, geometry, topology, localized names, province data and eras
+src/campaign.rs         realms, owners, colours, languages, clock, state hash
+src/save.rs             kortr-save 1 text saves, validation, atomic load
 src/script/             Guile runtime, hook lookup, exception handling
 src/script/callbacks.rs (kortr engine) callbacks on the C ABI boundary
 src/script/sys.rs       reviewed libguile declarations
@@ -454,9 +637,10 @@ src/render/plan.rs      tiers, fallback ladder, quality profiles
 src/render/software.rs  scanline renderer, palette, picking
 src/scenario.rs         run one scenario directory (run_with_host)
 src/main.rs             command line
-examples/demo/          the Netherlands map and its rules
-tests/script.rs         end-to-end rules and callback check with libguile
+examples/demo/          the Low Countries map.scm and its rules
+tests/script.rs         end-to-end rules, names and callback check with libguile
 tests/scenario.rs       scenario run through a stub Compatibility host
+tests/resume.rs         end-to-end save, resume, clock and viewer check
 docs/                   guide, rendering, architecture, contributing, FAQ, index
 badges/                 local SVG badges used in this README
 logo.svg                Kortr logo
@@ -472,11 +656,15 @@ NEWS.org                release notes
 2. *Runtime quality control*: watch frame time; drop post effects, then MSAA,
    then relief, then render scale; fall back a tier after device loss.
 3. *Map pipeline*: import province bitmaps or GeoJSON, build ID tiles offline,
-   cache them, and support holes in polygons.
-4. *Simulation*: fixed-step clock, event queue, save/load, deterministic
-   commands and replay; integer or fixed-point rule state.
-5. *More map modes and UI*: terrain, culture, diplomacy; labels; tooltips;
-   Scheme hot reload.
+   cache them, support holes in polygons, and bring localised names into the
+   importer and the checker.
+4. *Simulation*: the campaign clock, save/load, deterministic state hash and
+   date-aware province data (country, culture, religion, inhabitants, cities
+   and divisions) exist; next are the event queue, command log/replay and
+   integer or fixed-point rule state.
+5. *More map modes and UI*: terrain, culture, diplomacy map modes built on the
+   province data; labels and tooltips that read names through the viewer's
+   language; Scheme hot reload.
 
 The milestone acceptance criteria are in
 [[file:docs/architecture.org][Architecture]].
@@ -490,7 +678,7 @@ move the project forward.
 
 - *Found a bug or have an idea?*  Open an
   [[https://github.com/jjba23/kortr/issues][issue]].  Include the command you
-  ran, what you expected and what happened.  A small =map.kortr= or
+  ran, what you expected and what happened.  A small =map.scm= or
   =rules.scm= that shows the problem is gold.
 - *Want to send a change?*  Fork the repository, create a branch from =trunk=,
   make the smallest complete change, and open a pull request.

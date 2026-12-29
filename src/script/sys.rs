@@ -66,9 +66,14 @@ mod raw {
         pub fn scm_call_0(procedure: Scm) -> Scm;
         pub fn scm_call_1(procedure: Scm, argument: Scm) -> Scm;
         pub fn scm_from_utf8_stringn(text: *const c_char, length: size_t) -> Scm;
+        pub fn scm_from_utf8_symboln(text: *const c_char, length: size_t) -> Scm;
         pub fn scm_to_utf8_stringn(text: Scm, length: *mut size_t) -> *mut c_char;
         pub fn scm_from_uint32(value: u32) -> Scm;
+        pub fn scm_from_uint64(value: u64) -> Scm;
+        pub fn scm_from_int32(value: i32) -> Scm;
+        pub fn scm_to_int32(value: Scm) -> i32;
         pub fn scm_is_string(value: Scm) -> c_int;
+        pub fn scm_is_integer(value: Scm) -> c_int;
         pub fn scm_cons(head: Scm, tail: Scm) -> Scm;
         pub fn scm_gc_protect_object(value: Scm) -> Scm;
         pub fn scm_gc_unprotect_object(value: Scm) -> Scm;
@@ -159,6 +164,39 @@ pub fn from_utf8(text: &str) -> Scm {
 pub fn from_uint32(value: u32) -> Scm {
     // SAFETY: takes a plain integer and returns a Guile fixnum.
     unsafe { raw::scm_from_uint32(value) }
+}
+
+/// Build a Guile exact integer from an unsigned 64-bit value (populations).
+pub fn from_u64(value: u64) -> Scm {
+    // SAFETY: takes a plain integer; Guile allocates a bignum if needed.
+    unsafe { raw::scm_from_uint64(value) }
+}
+
+/// Build a Guile exact integer from a signed 32-bit value (years).
+pub fn from_i32(value: i32) -> Scm {
+    // SAFETY: takes a plain integer and returns a Guile fixnum.
+    unsafe { raw::scm_from_int32(value) }
+}
+
+/// Build a Guile symbol from UTF-8 bytes.  Guile copies/interns the text, so
+/// the Rust string does not need to outlive the returned value.
+pub fn from_symbol(text: &str) -> Scm {
+    // SAFETY: the pointer and length describe valid UTF-8; Guile copies and
+    // interns it and does not require a NUL terminator.
+    unsafe { raw::scm_from_utf8_symboln(text.as_ptr().cast::<c_char>(), text.len()) }
+}
+
+/// Convert an exact integer argument to an `i32`.  Returns `None` for a
+/// non-integer; conversion of an integer uses Guile's checked `scm_to_int32`.
+pub fn to_i32(value: Scm) -> Option<i32> {
+    // SAFETY: the predicate only inspects the tagged value.
+    if unsafe { raw::scm_is_integer(value) } == 0 {
+        return None;
+    }
+    // SAFETY: the value is an integer.  `scm_to_int32` raises on out-of-range
+    // bignums; callers pass years, which are small in practice.
+    let converted = unsafe { raw::scm_to_int32(value) };
+    Some(converted)
 }
 
 pub fn cons(head: Scm, tail: Scm) -> Scm {

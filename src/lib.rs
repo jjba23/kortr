@@ -13,16 +13,20 @@
 pub mod campaign;
 pub mod map;
 pub mod render;
+pub mod save;
 pub mod scenario;
 pub mod script;
+mod sexp;
 
 pub use campaign::{Campaign, CampaignError, Realm, RealmId, Rgb};
 pub use map::{
-    Bounds, EMPTY_PROVINCE_ID, MAX_PROVINCES, Map, MapError, Point, Province, ProvinceDraft,
-    ProvinceId, ProvinceKind,
+    Bounds, Division, EMPTY_PROVINCE_ID, HistoricalEra, LocalizedName, MAX_PROVINCES, Map,
+    MapError, Point, Province, ProvinceData, ProvinceDraft, ProvinceId, ProvinceKind, Viewer,
+    is_valid_key, is_valid_language_tag, normalize_language_tag,
 };
 pub use render::{
     Frame, FrameError, MapRenderer, RenderPlan, RenderTier, RendererHost, RendererRequest,
     SelectedRenderer,
 };
+pub use save::{SaveError, load_save, load_save_file, save_text, save_to_file};
 pub use scenario::{OutputOptions, RunError, RunOptions, RunReport, Scenario};

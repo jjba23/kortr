@@ -17,8 +17,14 @@
   (set-realm-color! "holland" "#cb5946")
   (set-realm-color! "brabant" "#4b9a68")
 
+  ;; Each realm's player reads the map in their own language: Frisia in
+  ;; Frisian, Holland and Brabant in Dutch.
+  (set-realm-language! "frisia" "fy")
+  (set-realm-language! "holland" "nl")
+  (set-realm-language! "brabant" "nl")
+
   ;; Starting holdings.  Every argument is a stable province key, never an
-  ;; array index, so reordering provinces in map.kortr cannot break the rules.
+  ;; array index, so reordering provinces in map.scm cannot break the rules.
   (for-each (lambda (province)
               (set-province-owner! province "frisia"))
             '("groningen" "friesland" "drenthe"))
@@ -47,6 +53,7 @@
       (else (loop (cdr keys))))))
 
 ;; Each tick, every realm takes the first unowned land province it can reach.
-;; Two ticks fill the demo map; further ticks change nothing.
+;; Two ticks fill the Dutch provinces; later ticks cross into Belgium until
+;; every land province is claimed.
 (define (tick _tick)
   (for-each claim-one! realms))

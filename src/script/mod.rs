@@ -201,6 +201,27 @@ impl ScriptEngine {
         campaign: &mut Campaign,
         rules_path: &Path,
     ) -> Result<(), ScriptError> {
+        self.load_rules(campaign, rules_path)?;
+        let _active = ActiveCampaign::enter(campaign);
+        if !self.call_hook(SCENARIO_MODULE, c"setup", None)? {
+            return Err(ScriptError::Evaluation(
+                "scenario does not export a `setup` procedure".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Read and evaluate a rules file without calling `setup`.
+    ///
+    /// This is how a saved game resumes: the rules module and its `tick` hook
+    /// are loaded, the campaign state comes from the save file, and `setup`
+    /// must not overwrite it.  The module reset and missing-module check are
+    /// the same as in [`ScriptEngine::load_scenario`].
+    pub fn load_rules(
+        &self,
+        campaign: &mut Campaign,
+        rules_path: &Path,
+    ) -> Result<(), ScriptError> {
         let source = std::fs::read_to_string(rules_path).map_err(|error| {
             ScriptError::Io(format!("could not read {}: {error}", rules_path.display()))
         })?;
@@ -211,11 +232,6 @@ impl ScriptEngine {
         if !self.scenario_module_exists()? {
             return Err(ScriptError::Evaluation(
                 "scenario does not define the (kortr scenario) module".to_owned(),
-            ));
-        }
-        if !self.call_hook(SCENARIO_MODULE, c"setup", None)? {
-            return Err(ScriptError::Evaluation(
-                "scenario does not export a `setup` procedure".to_owned(),
             ));
         }
         Ok(())

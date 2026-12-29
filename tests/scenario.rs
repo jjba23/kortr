@@ -21,6 +21,7 @@ use kortr::campaign::Campaign;
 use kortr::render::plan::{AdapterClass, RenderPlan, RenderTier, RendererRequest};
 use kortr::render::software::render_software;
 use kortr::render::{Frame, FrameError, MapRenderer, RendererHost};
+use kortr::save::load_save;
 use kortr::{OutputOptions, RunError, RunOptions, Scenario};
 
 static SEEN_PLAN: Mutex<Option<RenderPlan>> = Mutex::new(None);
@@ -74,12 +75,17 @@ fn check_eq<T: PartialEq + Debug>(actual: T, expected: T, label: &str) -> Result
 }
 
 const MAP: &str = r#"
-map "Tiny Coast"
-size 100 50
-province west "West" land
-polygon 0 0 50 0 50 50 0 50
-province east "East" land
-polygon 50 0 100 0 100 50 50 50
+'(map
+  (name "Tiny Coast")
+  (size 100 50)
+  (province west
+    (name "West")
+    (kind land)
+    (polygon 0 0 50 0 50 50 0 50))
+  (province east
+    (name "East")
+    (kind land)
+    (polygon 50 0 100 0 100 50 50 50)))
 "#;
 
 const RULES: &str = r##"
@@ -96,7 +102,7 @@ const RULES: &str = r##"
 fn write_scenario(directory: &Path, rules: &str) -> Result<(), String> {
     std::fs::create_dir_all(directory)
         .map_err(|error| format!("could not create {}: {error}", directory.display()))?;
-    std::fs::write(directory.join("map.kortr"), MAP)
+    std::fs::write(directory.join("map.scm"), MAP)
         .map_err(|error| format!("could not write map: {error}"))?;
     std::fs::write(directory.join("rules.scm"), rules)
         .map_err(|error| format!("could not write rules: {error}"))?;
@@ -115,6 +121,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
     let directory = root.join("demo");
     write_scenario(&directory, RULES)?;
     let bmp = root.join("out.bmp");
+    let save_path = root.join("out.save");
 
     let scenario = Scenario::open(&directory).map_err(|error| error.to_string())?;
     let mut host = RendererHost::new(AdapterClass::Integrated);
@@ -128,6 +135,10 @@ fn run_checks(root: &Path) -> Result<(), String> {
             height: 48,
             path: bmp.clone(),
         }),
+        load: None,
+        save: Some(save_path.clone()),
+        languages: Vec::new(),
+        viewer_realm: None,
     };
     let report = scenario
         .run_with_host(&options, &host)
@@ -138,6 +149,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
     check_eq(report.realms, 1, "realm count")?;
     check_eq(report.owned, 2, "owned provinces after one tick")?;
     check_eq(report.ticks, 1, "tick count")?;
+    check_eq(report.campaign_tick, 1, "campaign tick after one tick")?;
     check_eq(
         report.render_plan.tier,
         RenderTier::Compatibility,
@@ -178,6 +190,24 @@ fn run_checks(root: &Path) -> Result<(), String> {
         "written output is not a BMP",
     )?;
 
+    check_eq(report.saved, Some(save_path.clone()), "save path reported")?;
+    let save_text = std::fs::read_to_string(&save_path)
+        .map_err(|error| format!("could not read save: {error}"))?;
+    let mut reloaded = Campaign::new(scenario.map().clone());
+    load_save(&mut reloaded, &save_text).map_err(|error| format!("save did not load: {error}"))?;
+    check_eq(
+        reloaded.tick(),
+        1,
+        "tick restored from the save written by the scenario run",
+    )?;
+    check_eq(
+        reloaded.state_hash(),
+        report.state_hash,
+        "state hash of the written save matches the report",
+    )?;
+    check_eq(reloaded.realm_count(), 1, "realm restored from the save")?;
+    check_eq(reloaded.owned_count(), 2, "owners restored from the save")?;
+
     // An explicit Native request must fail before Guile runs the rules.
     let native_directory = root.join("native");
     write_scenario(
@@ -189,6 +219,10 @@ fn run_checks(root: &Path) -> Result<(), String> {
         ticks: 1,
         renderer: RendererRequest::Native,
         output: None,
+        load: None,
+        save: None,
+        languages: Vec::new(),
+        viewer_realm: None,
     };
     let result = native_scenario.run_with_host(&native_options, &host);
     match result {

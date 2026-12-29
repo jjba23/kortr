@@ -16,10 +16,10 @@ and pixels live in Rust; the rules live in GNU Guile Scheme.
 
 * Is Kortr a game?
 
-No.  It is an engine for making map-centred strategy games.  The Netherlands in
-=examples/demo/= is a worked scenario with twelve real province outlines, not a
-product.  Games built on Kortr bring their own maps, rules, scenarios and
-interface.
+No.  It is an engine for making map-centred strategy games.  The Low Countries
+in =examples/demo/= is a worked scenario with real province outlines for the
+Netherlands and Belgium, not a product.  Games built on Kortr bring their own
+maps, rules, scenarios and interface.
 
 * Who is it for?
 
@@ -34,20 +34,22 @@ it easy to extend.
 Rust gives fast, predictable storage, safe boundary checks and portable CPU
 rendering without a garbage collector in per-pixel or per-province loops.
 Scheme gives rules that a designer can read, change and reload without touching
-the engine.  The boundary is deliberately small: eight callbacks, stable
-string keys, and one synchronous borrow of the campaign.
+the engine.  Maps are written in Scheme/Lisp too (=map.scm=), but as a pure
+data datum read by a deterministic Rust S-expression reader, not executed code.
+The boundary is deliberately small: eighteen callbacks, stable string keys, and
+one synchronous borrow of the campaign.
 
 * Does it work on integrated GPUs and weak hardware?
 
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.2.0 yet; they are the next milestone.  The
+backends are not implemented in 0.3.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.2.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.3.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -65,7 +67,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.2.0.  The fallback ladder deliberately
+Because no native backend is built in 0.3.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -77,21 +79,62 @@ input and UI are milestones for later.
 
 * How do I make islands and straits?
 
-Give a province more than one =polygon= line for islands that belong to it: the
-Wadden islands are rings of Friesland and Groningen, Texel is a ring of
-Noord-Holland, and Zeeland's detached land is split across three rings.  Extra
-rings of the same province need no link.  A sea zone
-under the land, a separate island province or a strait shares no edge with the
-land, so add =link KEY_A KEY_B= between the provinces.  Declare sea zones before
-the land so land and island rings paint over them.  Links are two-way and
-unknown keys or self-links are errors with line numbers.
+Give a province more than one =(polygon ...)= form for islands that belong to
+it: the Wadden islands are rings of Friesland and Groningen, Texel is a ring of
+Noord-Holland, Zeeland's detached land is split across three rings, and several
+Belgian provinces have exclaves.  Extra rings of the same province need no
+link.  A sea zone under the land, a separate island province, a strait or an
+enclave shares no edge with its neighbour, so add =(link KEY_A KEY_B)= between
+the provinces.  Declare sea zones before the land so land and island rings
+paint over them.  Links are two-way and unknown keys or self-links are errors
+with line numbers.
 
 * How does Kortr find province borders?
 
 Two provinces are neighbours when they share a complete polygon edge in either
 direction.  Touching at one corner is not enough.  There is no hand-written
 adjacency table for ordinary land borders; the parser derives the neighbour
-graph from the polygons and then adds any explicit =link= pairs.
+graph from the polygons and then adds any explicit =(link ...)= pairs.
+
+* Why is the map written in Scheme/Lisp?
+
+=map.scm= is a pure Scheme datum: nested lists, symbols, strings, integers,
+comments and optional =names=/=own-language= forms, read by a deterministic Rust
+S-expression reader with line-numbered errors.  Lisp syntax keeps the format
+extensible without inventing a new directive per concept.  It is not executed
+as code, so map loading stays fast, deterministic and independent of Guile.
+
+* Can names be translated, with endonyms and exonyms?
+
+Yes.  A map declares a primary =language= for its default names, map-level
+=(names ...)= entries add translations, province =(own-language ...)= forms
+declare one or more endonym languages (Brussels is Dutch and French), and
+province =(names ...)= entries supply endonyms or exonyms.  A viewer's
+preferred languages come from =--language= tags and an optional =--as-realm=
+(player perspective).  Scheme can query the resolved name with
+=province-name-in=, =province-endonym= and =province-exonym=.
+
+* Does a province carry cities, population, culture and religion?
+
+Yes.  Each province has date-aware data: country, culture, religion,
+inhabitants, free-form properties and repeatable =division= units (cities,
+Dutch/Flemish =gemeente=, Walloon =commune=, bilingual Brussels
+=gemeente/commune=, historical counties, duchies and civitas, each with kind,
+local kind, inhabitants, role and localized names).  A =(history ...)= form
+holds non-overlapping eras with inclusive year ranges, so the same province can
+be Roman with =latin= culture in year 100, Frisian or Flemish in the medieval
+period, and Belgian with a modern population today.  Query it with
+=province-data-at= in Scheme or =Map::province_data_at= in Rust; the demo's
+population and historical figures are approximate and illustrative.
+
+* Can I save a game and resume it?
+
+Yes.  =--save FILE= writes a readable =kortr-save 1= file with the tick, realms,
+colours, realm languages and province owners by stable keys.  =--load FILE=
+resumes it without running =setup= and continues tick numbering from the saved
+clock.  The map name, size and province count are checked, loading is atomic,
+and the CLI prints a deterministic =state:= hash that matches a fresh run of
+the same ticks.
 
 * Where does my data go? Does Kortr phone home?
 
@@ -103,11 +146,11 @@ machine.
 * What are the limits?
 
 Up to 65,535 provinces (16-bit IDs; 65,535 is reserved for "no province" in ID
-buffers).  No polygon holes yet; islands are several outer rings, and the demo
-fills the tiny Baarle-Nassau/Baarle-Hertog enclave.  Coordinates are integers,
-polygons with zero area are rejected, and overlapping or self-intersecting
-polygons are not repaired.  Output frames are at most 8,192 pixels per side and
-16,777,216 pixels total.
+buffers).  No polygon holes yet; islands are several outer rings, the demo
+fills the Baarle enclave, and Brussels is drawn over Flemish Brabant with an
+explicit link.  Coordinates are integers, polygons with zero area are rejected,
+and overlapping or self-intersecting polygons are not repaired.  Output frames
+are at most 8,192 pixels per side and 16,777,216 pixels total.
 
 * Why is it called Kortr?
 
@@ -117,9 +160,11 @@ with a final =r= in the manner of other tools in this folder.  Say /KOR-ter/.
 * Can I use Kortr as a Rust library?
 
 Yes.  =Scenario=, =RunOptions=, =OutputOptions=, =RunReport=, =Campaign=,
-=Map=, =ScriptEngine=, =Frame=, =MapRenderer= and =RendererHost= are public.
-=Scenario::run_with_host= accepts a host with your own registered backend.
-See the "Using Kortr from Rust" section of the [[file:guide.org][User guide]].
+=Map=, =Viewer=, =ScriptEngine=, =Frame=, =MapRenderer= and =RendererHost=
+are public, along with the save helpers =save_text=, =save_to_file=,
+=load_save= and =load_save_file=.  =Scenario::run_with_host= accepts a host
+with your own registered backend.  See the "Using Kortr from Rust" section of
+the [[file:guide.org][User guide]].
 
 * Does it work on Windows or macOS?
 
@@ -131,7 +176,7 @@ tested in this release.  Windows is untested.
 
 Open an [[https://github.com/jjba23/kortr/issues][issue]] with the command you
 ran, the Kortr version (=kortr --version=), what you expected and what
-happened.  If you can, attach the smallest =map.kortr= and =rules.scm= that
+happened.  If you can, attach the smallest =map.scm= and =rules.scm= that
 reproduce it, plus the full error line.  Map errors often name the line
 already.
 
