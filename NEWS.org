@@ -70,7 +70,7 @@ quoted map data still takes the fast, line-numbered Rust path.
 - =cargo fmt --all -- --check=,
   =cargo clippy --all-targets --locked -- -D warnings=,
   =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
-  =cargo test --locked= pass: 50 unit tests (47 library plus 3 CLI) and three
+  =cargo test --locked= pass: 51 unit tests (48 library plus 3 CLI) and three
   Guile integration processes (=script=, =scenario=, =resume=).
 - The demo map program produces the same result as the 0.3.0 static datum:
   =scenario: The Low Countries=, 26 provinces, 12 owned after tick 2, state
@@ -79,6 +79,8 @@ quoted map data still takes the fast, line-numbered Rust path.
   =get-internal-real-time=) are rejected as unbound variables and the
   infinite loop =(let loop () (loop))= is stopped by the allocation limit in
   under a second.
+- Static quoted map data loads without initializing Guile; a library unit test
+  covers that path alongside the existing line-numbered static error checks.
 
 ** Known limitations
 

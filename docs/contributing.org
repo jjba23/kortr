@@ -74,11 +74,12 @@ instead.
 
 `cargo test` builds and runs:
 
-- *47 library unit tests and 3 binary unit tests* in =src/= covering the
+- *48 library unit tests and 3 binary unit tests* in =src/= covering the
   Scheme/Lisp S-expression reader, map schema, topology, links, language forms,
   province data and historical eras, line errors, the campaign clock and state
   hash, saves, renderer policy, the host seam, the software renderer, the
-  5,000-province case, BMP encoding, CLI parsing and a pointer ABI check.
+  5,000-province case, BMP encoding, CLI parsing, static map loading without
+  starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime against the Low Countries demo (Netherlands and
   Belgium): bad callback arguments, setup-only scenarios, setup and ticks

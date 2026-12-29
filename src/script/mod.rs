@@ -265,17 +265,13 @@ impl ScriptEngine {
     /// under time and allocation limits.  The program's final value must be
     /// a `(map ...)` datum; it is then validated by the same schema parser.
     pub fn load_map_source(&self, source: &str) -> Result<Map, MapError> {
-        if let Ok(datum) = crate::sexp::parse(source) {
-            let is_static = datum
-                .list()
-                .and_then(|items| items.first())
-                .and_then(|head| head.text())
-                == Some("map");
-            if is_static {
-                return Map::parse_datum(datum);
-            }
+        if let Some(result) = parse_static_map(source) {
+            return result;
         }
+        self.load_map_program(source)
+    }
 
+    fn load_map_program(&self, source: &str) -> Result<Map, MapError> {
         let serialized = self
             .catch(|| Ok(sys::call_1(self.map_loader.0, sys::from_utf8(source))))
             .map_err(|error| MapError::general(format!("map program failed: {error}")))?;
@@ -459,11 +455,47 @@ impl ScriptEngine {
     }
 }
 
+/// Parse a declarative `(map ...)` datum with the Rust reader without starting
+/// Guile; programs that are not a single static datum need the sandbox.
+fn parse_static_map(source: &str) -> Option<Result<Map, MapError>> {
+    let datum = crate::sexp::parse(source).ok()?;
+    let is_static = datum
+        .list()
+        .and_then(|items| items.first())
+        .and_then(|head| head.text())
+        == Some("map");
+    is_static.then(|| Map::parse_datum(datum))
+}
+
 /// Evaluate `map.scm` source in a sandboxed Scheme runtime, creating a
-/// short-lived Guile handle if this process has not started Guile yet.
+/// short-lived Guile handle if this process has not started Guile yet.  Static
+/// quoted map data is parsed directly and does not start Guile.
 pub(crate) fn evaluate_map_source(source: &str) -> Result<Map, MapError> {
+    if let Some(result) = parse_static_map(source) {
+        return result;
+    }
     let engine = ScriptEngine::new().map_err(|error| {
         MapError::general(format!("could not start Guile for map evaluation: {error}"))
     })?;
-    engine.load_map_source(source)
+    engine.load_map_program(source)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_map_sources_do_not_start_guile() {
+        let map = evaluate_map_source(
+            "'(map
+  (size 10 10)
+  (province a
+    (name \"A\")
+    (kind land)
+    (polygon 0 0 10 0 10 10 0 10)))",
+        )
+        .expect("static map should parse");
+        assert_eq!(map.len(), 1);
+        assert!(!INITIALIZED.load(Ordering::SeqCst));
+    }
 }
