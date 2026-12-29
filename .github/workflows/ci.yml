@@ -1,0 +1,81 @@
+# kortr -- a map-first grand strategy engine
+#
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+#
+# The same checks a contributor runs locally: formatting, lints, rustdoc with
+# warnings denied, and the whole test suite (unit tests plus the two Guile
+# integration binaries, each with its own process).  A second job repeats the
+# tests on the minimum supported Rust version declared in Cargo.toml.
+
+name: CI
+
+on:
+  push:
+    branches: [trunk]
+  pull_request:
+    branches: [trunk]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Build and test (stable)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install GNU Guile 3 and pkg-config
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config guile-3.0-dev
+
+      - name: Use current stable Rust with rustfmt and clippy
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup component add rustfmt clippy
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --locked
+
+      - name: Test
+        run: cargo test --locked
+
+  msrv:
+    name: Minimum Rust (1.92)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install GNU Guile 3 and pkg-config
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes pkg-config guile-3.0-dev
+
+      - name: Use Rust 1.92.0
+        run: |
+          rustup toolchain install 1.92.0 --profile minimal
+          rustup default 1.92.0
+
+      - name: Check and test
+        run: cargo test --locked

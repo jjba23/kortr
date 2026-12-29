@@ -1,0 +1,276 @@
+#+title: Kortr rendering and performance
+#+subtitle: hardware tiers, quality profiles, the renderer seam and the 5,000-province path
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+[[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
+
+Kortr is designed to run on every kind of machine: a laptop with an integrated
+GPU, an old desktop with a discrete card, a headless server with no GPU, a
+remote desktop and a CI runner.  The same map data is used everywhere; the
+presentation layer chooses how much work to do and degrades in steps instead of
+failing.
+
+* Status in 0.1.0
+
+- The *software* tier is implemented and registered.
+- The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /
+  D3D12) tiers are design contracts for the next milestone.  Their policy,
+  quality profiles, fallback ladder and backend seam exist and are tested with
+  a stub backend; their graphics code is not written yet.
+- =Scenario::run= uses =RendererHost::built_in()=, which registers only the
+  software backend on a CPU adapter.  An explicit =native= request therefore
+  fails before Guile starts; =auto= and =compatibility= resolve to =software=.
+
+* Why provinces are pixels, not draw calls
+
+With 5,000 provinces, a mesh-per-province design needs thousands of draw calls
+and a geometry rebuild whenever colours or ownership change.  Kortr separates
+two things with very different change rates:
+
+| Data | Size for 65,535 provinces | Changes |
+|------+---------------------------+---------|
+| Province ID map | depends on resolution, e.g. 8192×4096 RG8 = 64 MB | only when geography changes |
+| Colour palette (RGBA8, one entry per province) | 256 KB | on map-mode switch or ownership change |
+| Border/group table (16-bit group per province) | 128 KB | when a realm changes or ownership changes |
+
+To draw a pixel: sample the province ID with nearest filtering, look up the
+province's colour in the palette, and compare the province's border group with
+the groups of its neighbours.  A realm border, coast or map edge is strong; a
+border inside one realm is subtle.  A map-mode switch rewrites the 256 KB
+palette, not the 64 MB geometry texture.  An ownership change rewrites one
+palette entry (rounded up to a small upload range) and the affected group
+entries.
+
+* Hardware tiers
+
+| Tier | Typical hardware | Core map drawing | Optional extras |
+|------+------------------+------------------+-----------------|
+| =native= | discrete GPU or modern integrated GPU | tiled 16-bit ID map + palette tables; crisp borders | terrain relief, normal maps, gradient borders, MSAA 4x, post effects |
+| =compatibility= | old integrated GPU; OpenGL 3.3 / GLES 3.0 | same ID map + palette tables; crisp borders | none; 16 MB ID tile budget |
+| =software= | no usable GPU, safe mode, headless CI | CPU scanline fills, palette, crisp borders | none |
+
+** Request ladder
+
+#+begin_example
+request = native   -> [native]                       -> error if unavailable
+request = compat.  -> [compatibility, software]      -> first available
+request = auto     -> [native, compatibility, software] -> first available
+request = software -> [software]
+#+end_example
+
+A tier enters the "available" list only after the host has created its context
+and drawn a test frame.  A missing driver, a failed shader compile, a zero-byte
+texture limit or a crashed probe removes that tier before any game frame is
+shown.  =auto= therefore lands on the best working tier; an explicit =native=
+request fails loudly so a user who wants the best path is not silently given
+the slow one.
+
+** Quality profiles
+
+| Setting | Software | Compatibility | Native + integrated | Native + discrete |
+|---------+----------+---------------+---------------------+-------------------|
+| Flat fills + crisp borders | yes | yes | yes | yes |
+| FXAA | no | no | yes | no (MSAA 4x) |
+| MSAA 4x | no | no | no | yes |
+| Terrain relief | no | no | no | yes |
+| Normal maps | no | no | no | yes |
+| Gradient borders | no | no | no | yes |
+| Post-processing | no | no | no | yes |
+| ID tile budget | 0 MB (RAM) | 16 MB | 32 MB | 128 MB |
+| Render scale | 1.0 | 1.0 | 1.0 | 1.0 |
+
+The integrated-GPU profile is intentionally light: its graphics memory is
+system RAM, so the largest wins come from keeping ID tiles small and not
+running full-screen post effects.  The map stays fully readable, with the same
+borders and colours as on a discrete card.
+
+** Memory budgets by tier
+
+| Tier | ID storage | Tile budget | Max resident tiles | Palette upload |
+|------+------------+-------------+---------------------+----------------|
+| Software | 16-bit per viewport pixel in RAM | 0 VRAM | none | rebuilt from owner array per frame |
+| Compatibility | RG8 tiles in GPU memory | 16 MB | 32 (512×512, 512 KB each) | 256 KB per map-mode/ownership change |
+| Native, integrated GPU | RG8 tiles in shared memory | 32 MB | 64 (512×512, 512 KB each) | 256 KB, dirty ranges when small |
+| Native, discrete GPU | RG8 or R16UI tiles | 128 MB | 64 (1024×1024, 2 MB each) | 256 KB, dirty ranges when small |
+
+The budgets are ceilings, not targets to fill.  A weak GPU loads the tiles in
+view and drops distant ones; a discrete GPU can keep the whole map resident.
+The host picks the budget from the quality profile; the policy lives in
+=src/render/plan.rs=.
+
+** ID map encoding and tiles (GPU plan)
+
+- 16-bit IDs, little-endian channel order: =id = R + G * 256= with RG8, or
+  native =R16UI= where available.  RG8 works on the Compatibility tier
+  (OpenGL 3.3 / GLES 3.0) without integer texture extensions.
+- Nearest filtering, no mipmaps.  Linear filtering would interpolate between
+  two IDs and produce a third, unrelated province colour along every border.
+- The ID map is generated offline or at load time from the vector provinces and
+  stored in 512×512 tiles (512 KB each as RG8).  A full 8192×4096 map is 128
+  tiles, 64 MB.
+- The renderer draws only visible tiles, with at most one quad per visible tile
+  (or one full-screen triangle that walks a small tile table).  Draw calls do
+  not grow with the province count.
+
+** Borders, picking and extras
+
+Every GPU tier must draw the baseline map with the same two textures:
+
+1. Fill from the palette lookup.
+2. Compare province/group IDs with a few neighbour samples.  Different realm
+   group, coast or map edge: strong border.  Same group, different province:
+   subtle border.
+
+This needs no compute shader, no geometry shader and no multisampled render
+target.  It degrades to old GLES 3.0 hardware and to software.
+
+Optional extras, layered on top and switched off independently:
+
+- *Gradient borders* (Native + discrete, optionally integrated): a signed
+  distance field per border chain gives soft, resolution-independent lines.
+  The baseline crisp-border path remains the fallback.
+- *Terrain relief and normal maps* (Native + discrete): hill shading and
+  lighting are shader effects over the same ID/palette map.  They never change
+  gameplay state or the ID map.
+- *Anti-aliasing*: baseline off; integrated native FXAA; discrete native 4×
+  MSAA.
+- *Post-processing*: bloom and colour grading, discrete native only.
+- *Resolution scale*: the first runtime knob when frame time is too high.
+
+Picking reads the ID under the cursor from the same ID buffer: a CPU copy of
+the visible tile for GPU, or the =Frame= ID vector for software or GPU
+readback.  A click cost does not depend on the number of provinces.  Hovering
+is one lookup per mouse-move event, and labels use a cached province anchor
+such as its bounding-box centre or pole of inaccessibility.
+
+* The software renderer today
+
+=src/render/software.rs= implements the path above on the CPU:
+
+1. Fit the map into the frame with uniform scale, centred, leaving dark
+   background bars where the aspect ratios differ.
+2. Rasterise every outer ring into a 16-bit province ID buffer with a scanline
+   even-odd fill at pixel centres.
+3. Build a palette from the campaign: realm colour, fallback colour, sea colour
+   or unclaimed-land colour.
+4. Fill pixels from the ID buffer and palette.
+5. Darken borders by comparing each filled pixel's province ID with its four
+   neighbours: coast, map edge and realm borders are strong; same-realm
+   province borders are subtle.  Both sides of a border darken.
+6. Return a =Frame= holding the colours and the ID buffer, then encode it as a
+   24-bit Windows BMP in =src/render/frame.rs=.
+
+Frame limits are 8,192 pixels per side and 16,777,216 pixels total.  A 5,000
+province test renders a 100×50 grid at 1280×640, checks that every province
+appears in the ID buffer and checks picking at the first and last province.
+
+The current software renderer does O(frame pixels + polygon edge crossings) per
+render.  Its ID buffer is 2 bytes per pixel (1.8 MB at 1280×720); palette and
+border scans read the same buffer.  It does not cache ID tiles across frames
+yet: each render rasterises geometry again.  That is fine for a command-line
+image export; a real-time software fallback will cache the ID buffer for the
+current viewport and repaint only when colours or the view change.
+
+* The backend seam
+
+Policy and drawing meet at two types in =src/render/mod.rs=:
+
+- =MapRenderer= is the backend contract: =tier()= and
+  =render(campaign, width, height)=.  A backend never changes campaign state.
+- =RendererHost= stores the adapter class and a factory per registered tier.
+  =select(request)= runs =RenderPlan::select= against the registered tiers,
+  then calls that tier's =RendererFactory= with the chosen =RenderPlan=.  The
+  factory builds the backend, so the backend receives its quality profile.
+
+*Rendered frames* — the =Frame= colours plus province ID buffer, =FrameError=
+and BMP export — live in =src/render/frame.rs=, not in the software backend.
+Every backend returns a =Frame= for offscreen export and picking; =Scenario=
+writes it with the shared =write_bmp=.  =Scenario::run_with_host= accepts any
+supplied host, and =Scenario::run= delegates to it with
+=RendererHost::built_in()=, which registers only the software backend on a CPU
+adapter.  An explicit =native= request on the built-in host fails before Guile
+starts.
+
+Tests protect the seam:
+
+- A host unit test registers a stub =Compatibility= backend on an integrated
+  adapter and checks that =auto= selects it, that the factory receives the
+  integrated quality profile, and that a missing tier falls back in ladder
+  order.
+- The scenario integration test runs a real scenario through such a stub host,
+  checks the quality plan and BMP output, and checks that an unavailable
+  explicit =native= request fails at renderer selection before Scheme runs.
+
+Adding a GPU backend later means implementing =MapRenderer=, registering it in
+a host after its probe passes, and passing that host to
+=Scenario::run_with_host= — not editing =Scenario= or the command line.
+
+* Performance model and measurements
+
+| Event | Cost | Must not happen |
+|-------+------+-----------------|
+| Draw the map | proportional to visible pixels, not province count | one draw call or one mesh per province |
+| Switch map mode | update palette table (256 KB) | rebuild ID map or geometry |
+| Change one owner | update one palette entry (GPU path) or recolour from palette (software) | rebuild ID map |
+| Pick a province | one ID lookup | iterate all polygons per click |
+| Load map | O(total polygon edges) for topology | O(provinces²) neighbour checks |
+| Scheme tick | whatever the rules call | Scheme inside pixel/border loops |
+
+** 5,000-province measurement
+
+The benchmark scenario is a 100×50 grid map with 5,000 provinces and 8 realms.
+Its Scheme =setup= assigns all 5,000 owners through the callbacks.  The binary
+then renders a 1920×1080 BMP.  Release build, single process, AMD Ryzen 5 7640U,
+three runs:
+
+| Path | Measured |
+|------+----------|
+| Total wall time, including load, Guile start, setup, render, BMP write | 63–67 ms |
+| Rendering, including BMP encoding and write | 30–33 ms |
+| Load plus =setup=, no rendering | 28–34 ms |
+
+These are early figures from one machine, not a general promise.  The GPU paths
+still need their own measurements.
+
+** Targets to verify as backends land
+
+- *GPU, 1080p, 5,000 provinces, 60 fps* on a recent integrated GPU with the
+  Native integrated profile, with room for extra UI.
+- *GPU, 4K, 5,000 provinces* on a discrete GPU with the full profile.
+- *Software fallback, 1280×720, 5,000 provinces*: interactive image update
+  (target 30 fps or better on a recent laptop CPU) with palette-only recolours.
+- *Ownership change*: O(1) in the simulation array, O(changed provinces) in the
+  GPU palette upload; no full-map upload.
+- *Tick loop with 10,000 provinces*: O(provinces + changed) in Rust, under a
+  millisecond for bulk no-op work on a modern desktop CPU.  Scheme rules that
+  loop over all provinces pay Scheme costs; move repeated bulk work into a
+  Rust primitive when a rule becomes hot.
+
+* Graceful degradation in practice
+
+The startup ladder above is implemented by =RenderPlan::select= in
+=src/render/plan.rs= and tested for every request and adapter class.  The
+runtime behaviour below is a design requirement for the GPU milestone; in 0.1
+the software renderer never needs it:
+
+1. Post-processing off.
+2. MSAA 4× → FXAA → off, then render scale 1.0 → 0.85 → 0.75.
+3. Terrain relief and normal maps off.
+4. Gradient borders → crisp borders.
+5. If the GPU context is lost or keeps failing, recreate one tier lower
+   (=native= → =compatibility= → =software=).  A small settings file records the
+   last good tier, with a retry after a driver update or a fixed timeout.
+
+* Why keep a Compatibility tier?
+
+A modern discrete GPU and a weak integrated GPU both do the baseline map well.
+The difference is in optional passes, tile budget and driver age.  Keeping a
+GL 3.3 / GLES 3.0 tier means an old laptop with no Vulkan driver still gets GPU
+rendering without compute shaders or large textures.  Keeping a software tier
+means the engine still runs on a machine with no usable GPU, over remote
+desktop, in a VM or in CI.
+
+For the wider architectural context, see [[file:architecture.org][Architecture]].

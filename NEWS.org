@@ -1,0 +1,90 @@
+#+title: Kortr NEWS
+#+subtitle: release notes and changelog
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:nil num:nil
+
+[[file:README.org][README]] · [[file:docs/index.org][Documentation]] · [[file:docs/guide.org][User guide]] · [[file:docs/rendering.org][Rendering & performance]] · [[file:docs/architecture.org][Architecture]] · [[file:docs/contributing.org][Contributing]] · [[file:docs/faq.org][FAQ]]
+
+All notable changes to Kortr are listed here, newest first.  Kortr follows
+[[https://semver.org/][Semantic Versioning]].
+
+* 0.1.0 — 2026-12-29
+
+The first public release: a working vertical slice from a plain map file,
+through Scheme rules, to a rendered image.
+
+** Added
+
+- *Map core*: line-oriented =.kortr= parser with =map=, =size=, =province=,
+  =polygon= and =link= directives; quoted names; comments; land and sea
+  provinces; multiple rings for islands; up to 65,535 provinces (16-bit IDs).
+- *Topology*: adjacency derived from shared complete polygon edges; explicit
+  two-way =link A B= pairs for straits and islands inside a sea zone; line
+  numbers on parse and topology errors, including unknown link targets,
+  self-links, zero-area polygons and provinces without a polygon.
+- *Campaign state*: dense province and realm IDs, ownership, realm colours,
+  hex colour parsing and lookup by stable keys.
+- *Scheme rules*: GNU Guile 3.0 embedded in-process; the =(kortr engine)=
+  module exports =province-count=, =province-keys=, =province-name=,
+  =province-kind=, =province-owner=, =province-neighbors=,
+  =set-province-owner!= and =set-realm-color!=; =(kortr scenario)= supplies
+  =setup= and optional =tick=.
+- *Safe boundary*: every Scheme call runs inside =scm_internal_catch=;
+  callbacks validate arguments, answer =#f= on bad input and catch Rust panics
+  so none crosses the C ABI; the campaign borrow lasts only for one synchronous
+  call.
+- *Scenario reloads*: loading a rules file resets =(kortr scenario)= and its
+  export interface, so hooks from an earlier file cannot survive; a file that
+  does not define the module gets a clear error.
+- *Software renderer*: scanline even-odd polygon fill into a 16-bit province ID
+  buffer, palette built from owners/realms/land/sea, strong coast and realm
+  borders, subtle province borders, picking from the same ID buffer, uniform
+  fit with letterboxing, and uncompressed 24-bit BMP output.
+- *Frame and output limits*: =Frame=, =FrameError=, =encode_bmp= and
+  =write_bmp= live in =src/render/frame.rs=; frames are limited to 8,192 pixels
+  per side and 16,777,216 pixels total; write errors include the path.
+- *Renderer policy and seam*: the =native= → =compatibility= → =software=
+  fallback ladder, adapter classes (CPU, integrated, discrete), quality
+  profiles per tier, =MapRenderer=, =RendererHost=, =SelectedRenderer= and
+  =Scenario::run_with_host=.  =RendererHost::built_in()= registers only the
+  software backend.  The Compatibility and Native GPU backends are contracts
+  and tested policy in this release, not implemented renderers.
+- *Command line*: =kortr <SCENARIO_DIR>= with =--ticks=, =--out=, =--size=,
+  =--renderer=, =--help= and =--version=; clear errors and exit status 2 for
+  usage, map, scheme, renderer and output failures.
+- *Demo*: the Amber Coast scenario (16 provinces, 12 land, 4 sea, 3 realms,
+  two ticks of expansion), a worked =rules.scm=, a still image and an animated
+  GIF.
+- *Documentation*: this README landing page, a user guide, rendering and
+  performance notes, architecture, contributing guide, FAQ and documentation
+  index.
+- *Project baseline*: logo, local SVG badges, animated demo, CI workflow
+  (format, lint, docs and tests), MIT license and repository metadata.
+- *Tests*: 24 unit tests and 2 Guile integration tests (=tests/script.rs= and
+  =tests/scenario.rs=), including a 5,000-province render and picking test, a
+  full-then-setup-only reload regression, a missing-module error test and a
+  scenario run through a stub Compatibility host.
+
+** Verified
+
+- =cargo fmt --all -- --check=, =cargo clippy --all-targets -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps= and =cargo test= pass.
+- The demo renders a 1280×720 BMP in about 12 ms on an AMD Ryzen 5 7640U in a
+  release build; the image matches =docs/demo.png=.
+- Three release runs of a 5,000-province map at 1920×1080 took 63–67 ms total,
+  with 30–33 ms rendering; setup-only took 28–34 ms.
+- The README map snippet parses and runs; =--renderer native=, oversized
+  =--size=, unwritable output paths, rules without =(kortr scenario)= and a
+  fake Guile 2.2 =guile-config= all fail cleanly.
+
+** Known limitations
+
+- No window, input handling, camera controls or UI.
+- No GPU renderer yet: OpenGL compatibility and native Vulkan/Metal/D3D12
+  backends are planned.
+- No save games, event system beyond per-tick callbacks, or map modes beyond
+  the political view.
+- No map importer or editor; polygon holes and polygon repair are not supported.
+- Tested on Linux only.

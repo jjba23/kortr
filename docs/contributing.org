@@ -1,0 +1,224 @@
+#+title: Contributing to Kortr
+#+subtitle: development setup, source map, recipes and the release ritual
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+[[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:faq.org][FAQ]]
+
+Thank you for considering a contribution.  Kortr is a small, readable engine
+and every useful patch, map, test or clearer sentence makes it better.  You do
+not need permission or a grand plan to start: open an issue to discuss a
+change, or send a focused pull request.
+
+* Ways to help
+
+- *Try it and tell us what broke.*  A bug report with the command, the
+  =map.kortr= or =rules.scm= that shows the problem and the output you expected
+  is worth a lot.
+- *Improve the documentation.*  If a page confused you, fix it or say which
+  sentence did.  The README, this guide and the FAQ are part of the product.
+- *Add a map or scenario.*  New examples test the map format and show what
+  Scheme rules can do.
+- *Write tests.*  Edge cases in parsing, topology, callbacks, renderer policy
+  and the software renderer are always welcome.
+- *Build a missing piece.*  The [[file:architecture.org][architecture milestones]] list the
+  window, GPU backends, map importer, save games and more.
+
+* Ground rules
+
+Kortr keeps a small set of promises.  A patch is much easier to accept when it
+keeps them:
+
+1. *Rust owns invariants and pixels; Scheme owns policy.*  Ownership, map
+   topology, colours and rendering stay in Rust.  Setup, tick rules, realm
+   names and colours are chosen by Scheme.
+2. *Scheme sees stable keys, never pointers or array indices.*  Any new
+   callback takes strings and validated values.
+3. *No panic crosses the C ABI.*  Callbacks catch panics and return =#f= on bad
+   input.  Every Scheme evaluation runs inside =scm_internal_catch=.
+4. *Scheme is not in pixel or neighbour loops.*  Hot per-province work belongs
+   in Rust; Scheme decides what should happen.
+5. *Errors name the cause.*  Map errors carry line numbers when a line is
+   known; CLI errors say what option, file or renderer failed.
+6. *Determinism is a feature.*  Campaign state is integers in dense arrays;
+   iteration follows map order, never hash order.
+
+* Development environment
+
+You need the same tools as a user (Rust 1.92+, Guile 3.0 development files,
+=pkg-config= or =guile-config=).  Then:
+
+#+begin_src sh
+git clone https://github.com/jjba23/kortr.git
+cd kortr
+
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+RUSTDOCFLAGS='-D warnings' cargo doc --no-deps
+cargo test
+cargo build --release
+cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
+#+end_src
+
+The GitHub Actions workflow in =.github/workflows/ci.yml= runs the same
+format, lint, documentation and test checks on a Linux runner, plus a minimum
+Rust 1.92 job that checks the toolchain promise.
+
+The recipes below use =kortr= as the command name.  After =cargo build --release=,
+run =export PATH="$PWD/target/release:$PATH"=, or write =./target/release/kortr=
+instead.
+
+** Tests
+
+`cargo test` builds and runs:
+
+- *24 library unit tests* in =src/= covering map parsing, topology, links, line
+  errors, the campaign, renderer policy, the host seam, the software renderer,
+  the 5,000-province case, BMP encoding, and a pointer ABI check.
+- *=tests/script.rs=*: a custom-main integration test (its own process) that
+  drives the real Guile runtime: bad callback arguments, setup-only scenarios,
+  the demo setup and ticks, module reset with a full-then-setup-only reload, a
+  missing =tick=, a missing scenario module, a captured Scheme exception,
+  picking, colours and renderer-host selection.
+- *=tests/scenario.rs=*: another custom-main process that runs a real scenario
+  through `Scenario::run_with_host` with a stub Compatibility backend on an
+  integrated adapter, checks the quality plan, output BMP and backend call, and
+  checks that an unavailable explicit Native request fails at renderer
+  selection before Scheme runs.
+
+The two integration binaries use `harness = false` in =Cargo.toml= because
+libguile is global and thread-affine; libtest's worker threads cannot own it.
+Run them directly with `cargo test --test script` or
+`cargo test --test scenario`.  Do not start two =ScriptEngine= instances in one
+process.
+
+Regression tests are expected for behaviour changes: make the test fail for the
+right reason first, then fix the cause.  Never weaken or skip a test to get a
+green run.
+
+* Source map
+
+| Path | Responsibility |
+|------+----------------|
+| =src/map.rs= | =.kortr= parser, tokenizer, keys, polygons, bounds, shared-edge topology, =link= validation, line-numbered errors |
+| =src/campaign.rs= | Dense province ownership, realm interning, realm colours, hex parsing |
+| =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
+| =src/script/callbacks.rs= | The eight =(kortr engine)= callbacks, argument validation, panic boundary, campaign borrow |
+| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, module reset, =setup=/=tick= lookup, exception catching |
+| =src/render/frame.rs= | =Frame= (colours + 16-bit province IDs), =FrameError=, BMP encoder/writer, frame limits |
+| =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
+| =src/render/mod.rs= | =MapRenderer= trait, =RendererHost=, =SelectedRenderer=, factories, host tests |
+| =src/render/software.rs= | Software backend: viewport, scanline rasteriser, palette, borders, picking frame |
+| =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks, render, write, report |
+| =src/main.rs= | Command line parsing, summary printing, exit codes |
+| =examples/demo/= | The Amber Coast map, rules and walkthrough |
+| =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
+| =tests/= | The two Guile integration tests |
+| =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
+
+* Recipes
+
+** Add or change a map
+
+1. Create =map.kortr= with =map "Name"= and =size W H= before any province.
+2. Declare each province with =province KEY "Display Name" land|sea= followed by
+   one or more =polygon x y ...= lines.
+3. For neighbours, share complete polygon edges.  For straits or an island
+   drawn inside a sea zone, add =link KEY_A KEY_B=.  Declare an island after
+   its sea so it paints on top.
+4. Remember keys are ASCII letters, digits, =_= and =-=, at most 64 characters;
+   use quoted strings for display names and =#= for comments.
+5. Run =kortr <dir> --out /tmp/check.bmp= and inspect the result.  Map errors
+   report the offending line where one is known.
+
+Useful tests to extend: =map::tests::*=.  The README map snippet is a good
+smoke test for the format.
+
+** Add a Scheme callback
+
+1. Add the =unsafe extern "C"= callback in =src/script/callbacks.rs= using the
+   existing =callback= helper so panics become =#f=.  Validate every Scheme
+   argument before touching the campaign.
+2. Register it in =init_engine_module= with =sys::define_subr= and add its
+   name to =ENGINE_EXPORTS=.
+3. Reuse the existing =with_campaign= borrow; never store a Rust pointer in
+   Scheme state.
+4. Add a unit or integration check in =tests/script.rs= for a good argument and
+   a bad argument (which must answer =#f= and leave state unchanged).
+5. Update the Scheme API table in =README.org=, =docs/guide.org= and, if the
+   boundary changes, =docs/architecture.org=.
+
+** Add a renderer backend
+
+1. Implement =kortr::render::MapRenderer=: =tier()= and
+   =render(&Campaign, width, height) -> Result<Frame, FrameError>=.  A backend
+   must not mutate the campaign.
+2. In a host, probe the real adapter and context first.  Register the backend
+   with =host.register(tier, factory)= only after the probe draws a test frame.
+   The factory receives the chosen =RenderPlan=, including the quality profile
+   and adapter class.
+3. Pass that host to =Scenario::run_with_host= (or call =host.select= and
+   =SelectedRenderer::render= directly).  Do not hard-code a tier in
+   =Scenario=.
+4. Return a =Frame= for export and picking; use the shared =write_bmp=.
+5. Test with a stub backend first, as =render::tests= and =tests/scenario.rs=
+   do, then add real-hardware tests that skip with a named reason when no
+   adapter exists.
+
+** Improve documentation
+
+- Landing page: =README.org=.  Deep dives: =docs/guide.org=,
+  =docs/rendering.org=, =docs/architecture.org=, =docs/faq.org= and
+  =docs/index.org=.
+- Keep facts in one authoritative place and link to it from the landing page.
+  When behaviour changes, update the guide and the changelog in the same
+  change.
+- Code blocks should be copy-pasteable.  Verify commands and error strings
+  against the real binary.
+
+* Release ritual
+
+Releases follow [[https://semver.org/][Semantic Versioning]].  For version
+=X.Y.Z=:
+
+1. Update the version in =Cargo.toml= (and =Cargo.lock= with a build or
+   =cargo update -p kortr=).
+2. Add a =* X.Y.Z — YYYY-MM-DD= section at the top of [[file:../NEWS.org][NEWS.org]] with
+   what was added, changed, fixed and still limited.
+3. Run the full checks on a clean tree:
+   =cargo fmt --all -- --check=, =cargo clippy --all-targets -- -D warnings=,
+   =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps=, =cargo test=, and the
+   release demo command.
+4. Commit, then create an annotated tag and push both:
+   #+begin_src sh
+   git tag -a vX.Y.Z -m "kortr X.Y.Z"
+   git push origin trunk vX.Y.Z
+   #+end_src
+5. Publish the GitHub release from the same notes:
+   #+begin_src sh
+   gh release create vX.Y.Z --title "kortr X.Y.Z" --notes-file /tmp/kortr-X.Y.Z-notes.md
+   #+end_src
+6. Check the repository settings and drift with
+   [[https://github.com/jjba23/gh-styr][gh-styr]] when available; Kortr follows the
+   account's conventions (default branch =trunk=, issues on, wiki off, secret
+   scanning on, squash/rebase merges, delete branch on merge).
+
+The 0.1.0 release is the first release cut with this ritual.
+
+* Commit messages and style
+
+Short, imperative messages in the style used across the account are welcome:
+=feat:=, =fix:=, =docs:=, =test:=, =refactor:=, =chore: Release vX.Y.Z=.  Explain
+the why in the body when it is not obvious.  Keep Rust formatted with
+=cargo fmt= and Scheme indented with spaces as in the existing files.
+
+* License of contributions
+
+Kortr is MIT licensed.  By sending a contribution you agree that it is provided
+under the same MIT license, unless you say otherwise in the contribution.  No
+separate copyright-assignment form is required.
+
+If you use a coding assistant, you are still the author of record: read the
+whole diff, run the checks and make sure you can explain and debug every line.

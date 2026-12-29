@@ -1,0 +1,49 @@
+# kortr -- a map-first grand strategy engine with a Rust core and Guile Scheme rules
+#
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+
+[package]
+name = "kortr"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+description = "A map-first grand strategy engine with a Rust core and GNU Guile Scheme rules"
+repository = "https://github.com/jjba23/kortr"
+homepage = "https://github.com/jjba23/kortr"
+readme = "README.org"
+keywords = ["game-engine", "strategy", "map", "guile", "scheme"]
+categories = ["game-engines", "command-line-utilities"]
+publish = false
+
+[lib]
+name = "kortr"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kortr"
+path = "src/main.rs"
+
+[dependencies]
+# The C types and allocator used by the small, audited libguile boundary.
+libc = "0.2"
+
+[build-dependencies]
+# Finds guile-3.0.pc. If pkg-config cannot see Guile, build.rs also asks
+# guile-config, which is installed beside the Guile development files.
+pkg-config = "0.3"
+
+# Guile is global and thread-affine, so this test binary has its own main
+# instead of libtest's worker threads.
+[[test]]
+name = "script"
+path = "tests/script.rs"
+harness = false
+
+# Scenario runs start Guile once, so this integration test also has its own
+# main and its own process.
+[[test]]
+name = "scenario"
+path = "tests/scenario.rs"
+harness = false

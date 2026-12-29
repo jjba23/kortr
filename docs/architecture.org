@@ -1,0 +1,381 @@
+#+title: Kortr architecture
+#+subtitle: foundation decisions, renderer tiers and the path to 5,000+ provinces
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+[[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
+
+This file is the working design for Kortr 0.1 and the milestones after it.
+Where it describes GPU behaviour it says so plainly: the software renderer and
+the tier policy exist today; the two GPU tiers are the next milestone.
+
+* 1. What Kortr is
+
+Kortr is a game engine for map-centred grand strategy games: a world map split
+into thousands of provinces, realms that own them, rules that change ownership
+over time, and map modes that recolour the same geography.
+
+It is not a general-purpose 3D engine and it is not one game.  Games built on
+Kortr bring their own map, Scheme rules, scenarios and (later) interface.
+
+* 2. Layering and ownership
+
+#+begin_example
+map.kortr ---- parse + edges ----> Rust Map
+                                     |
+rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours)
+                                     |
+                                     +--> palette + province ID buffer
+                                     |
+                                     v
+                              renderer tier
+                    native | compatibility | software
+#+end_example
+
+| Layer | Owns | Must not do |
+|-------+------+-------------|
+| Rust map core | geometry, keys, shared-edge and explicit-link neighbours, bounds | game policy |
+| Rust campaign | dense owner array, realm table, invariants | per-pixel or per-frame geometry work |
+| Guile rules | setup, tick policy, colours, realm names, future events | hold Rust pointers, run inside pixel loops |
+| Renderer | tier choice, quality profile, IDs, palette, borders, output | change campaign state |
+
+*Why this split?*  Rust gives fast, predictable storage and safe boundary
+checks.  Scheme gives rules that a designer can read and change without
+touching the engine.  A rule names provinces by stable keys; the engine can
+change storage layout, add fields or move to GPU tiles without breaking the
+rules.
+
+** Determinism
+
+The current campaign holds only integers in dense arrays, so it is already
+deterministic.  Future simulation code must keep that property:
+
+- Gameplay numbers are integers, fixed-point values or explicitly ordered
+  operations, never platform-dependent floating point.
+- Iteration over provinces, realms and events follows ID or declaration order,
+  never hash-table order.
+- Rendering may use floats; simulation state may not depend on rendered pixels.
+- The Scheme rules are part of the simulation, so rule callbacks must be called
+  in a fixed order with explicit tick numbers.
+
+* 3. Map data
+
+A province has an ASCII key, a display name, a kind (=land= or =sea=), one or
+more outer rings, a bounding box and a sorted neighbour list.  Province IDs are
+dense 16-bit numbers in input order.  =65,535= provinces fit; =65535= is
+reserved for "no province" in ID buffers.
+
+Adjacency comes from shared polygon edges.  Each undirected edge is a key; every
+province that uses it is recorded; provinces sharing an edge become neighbours.
+This removes a hand-written adjacency table for ordinary land borders.  For a
+crossing that shares no edge, a =link KEY_A KEY_B= directive adds a two-way
+neighbour link: straits, and islands whose inner rings sit inside a sea zone
+without touching its boundary.  Links are resolved after all provinces are
+built; unknown keys and self-links are errors.  The parser rejects zero-area
+rings and provinces without a polygon at the offending line.
+
+Current format limits, on purpose:
+
+- No holes inside a polygon (islands are several outer rings instead; link an
+  island to its surrounding sea explicitly).
+- No automatic repair of overlapping or self-intersecting polygons.
+- Coordinates are integers.  Imported maps can snap to an integer grid, which
+  also makes shared edges exact.
+
+* 4. Rendering for every machine
+
+The central decision is *provinces are pixels, not draw calls*.  With 5,000
+provinces, a mesh-per-province design needs thousands of draw calls and a
+geometry rebuild whenever colours or ownership change.  Kortr instead separates
+two things with very different change rates:
+
+| Data | Size for 65,535 provinces | Changes |
+|------+---------------------------+---------|
+| Province ID map | depends on map resolution, e.g. 8192x4096 RG8 = 64 MB | only when geography changes |
+| Colour palette (RGBA8, one entry per province) | 256 KB | on map-mode switch or ownership change |
+| Border/group table (16-bit group per province) | 128 KB | when a realm changes or ownership changes |
+
+To draw a pixel: sample the province ID with nearest filtering, look up the
+province's colour in the palette, and compare the province's border group with
+the groups of its neighbours.  A realm border, coast or map edge is strong; a
+border inside one realm is subtle.  A map-mode switch rewrites the 256 KB
+palette, not the 64 MB geometry texture.  An ownership change rewrites one
+palette entry (rounded up to a small upload range) and the affected group
+entries.
+
+** 4.1 ID map encoding and tiles
+
+- 16-bit IDs, little-endian channel order: =id = R + G * 256= with RG8, or
+  native =R16UI= where available.  RG8 works on the Compatibility tier
+  (OpenGL 3.3 / GLES 3.0) without integer texture extensions.
+- Nearest filtering, no mipmaps.  Linear filtering would interpolate between
+  two IDs and produce a third, unrelated province colour along every border.
+- The ID map is generated offline or at load time from the vector provinces and
+  stored in 512x512 tiles (512 KB each as RG8).  A full 8192x4096 map is 128
+  tiles, 64 MB.
+- The renderer draws only visible tiles, with at most one quad per visible tile
+  (or one full-screen triangle that walks a small tile table).  Draw calls do
+  not grow with the province count.
+
+** 4.2 Memory budgets by tier
+
+| Tier | ID storage | Tile budget | Max resident tiles | Palette upload |
+|------+------------+-------------+---------------------+----------------|
+| Software | 16-bit per viewport pixel in RAM | 0 VRAM | none | rebuilt from owner array per frame |
+| Compatibility | RG8 tiles in GPU memory | 16 MB | 32 (512x512, 512 KB each) | 256 KB per map-mode/ownership change |
+| Native, integrated GPU | RG8 tiles in shared memory | 32 MB | 64 (512x512, 512 KB each) | 256 KB, dirty ranges when small |
+| Native, discrete GPU | RG8 or R16UI tiles | 128 MB | 64 (1024x1024, 2 MB each) | 256 KB, dirty ranges when small |
+
+The budgets are ceilings, not targets to fill.  A weak GPU loads the tiles in
+view and drops distant ones; a discrete GPU can keep the whole map resident.
+The host picks the budget from the quality profile; the policy lives in
+=src/render/plan.rs=.
+
+** 4.3 Border rendering: baseline first, extras later
+
+Every GPU tier must draw the baseline map with the same two textures:
+
+1. Fill from the palette lookup.
+2. Compare province/group IDs with a few neighbour samples.  Different realm
+   group, coast or map edge: strong border.  Same group, different province:
+   subtle border.
+
+This needs no compute shader, no geometry shader and no multisampled render
+target.  It degrades to old GLES 3.0 hardware and to software.
+
+Extras are layered on top and can be switched off independently:
+
+- *Gradient borders* (Native + discrete, optionally integrated): a signed
+  distance field per border chain gives soft, resolution-independent lines.
+  Paradox's Imperator: Rome talks describe updating only dirty quads rather than
+  a full-screen pass; Kortr follows that idea.  The baseline crisp-border path
+  remains the fallback.
+- *Terrain relief and normal maps* (Native + discrete): hill shading and
+  lighting are shader effects over the same ID/palette map.  They never change
+  gameplay state or the ID map.
+- *Anti-aliasing*: baseline = off; integrated native = FXAA; discrete native =
+  4x MSAA.
+- *Post-processing*: bloom and colour grading, discrete native only.
+- *Resolution scale*: the first runtime knob when frame time is too high.
+
+** 4.4 Picking and labels
+
+- Picking reads the ID under the cursor from the same ID buffer (a CPU copy of
+  the visible tile for GPU; the =Frame= ID vector for software or GPU
+  readback).  A click cost does not depend on the number of provinces.
+- Hovering is a lookup per mouse-move event, not a per-frame polygon test.
+- Labels use the province's bounding-box centre.  A label that must sit inside
+  an irregular province can be moved to the pole of inaccessibility offline
+  and cached with the province.
+
+* 5. The renderer ladder and graceful degradation
+
+** Startup
+
+#+begin_example
+request = native   -> [native]                       -> error if unavailable
+request = compat.  -> [compatibility, software]      -> first available
+request = auto     -> [native, compatibility, software] -> first available
+request = software -> [software]
+#+end_example
+
+A tier enters the "available" list only after the host has created its context
+and drawn a test frame.  A missing driver, a failed shader compile, a zero-byte
+texture limit or a crashed probe removes that tier before any game frame is
+shown.  =auto= therefore lands on the best working tier; an explicit =native=
+request fails loudly so a user who wants the best path is not silently given
+the slow one.
+
+** Backend seam
+
+Policy and drawing meet at two types in =src/render/mod.rs=:
+
+- =MapRenderer= is the backend contract: =tier()= and
+  =render(campaign, width, height)=.  A backend never changes campaign state.
+- =RendererHost= stores the adapter class and a factory per registered tier.
+  =select(request)= runs =RenderPlan::select= against the registered tiers,
+  then calls that tier's =RendererFactory= with the chosen =RenderPlan=.  The
+  factory builds the backend, so the backend receives its quality profile.
+
+Rendered frames (the =Frame= colours plus province ID buffer, =FrameError= and
+BMP export) live in =src/render/frame.rs=, not in the software backend.  Every
+backend returns a =Frame= for offscreen export and picking; =Scenario= writes it
+with the shared =write_bmp=.  =Scenario::run_with_host= accepts any supplied
+host, and =Scenario::run= delegates to it with =RendererHost::built_in()=, which
+registers only the software backend on a CPU adapter.  An explicit =native=
+request on the built-in host fails before Guile starts.  Unit tests register a
+stub =Compatibility= backend on an integrated adapter and check that =auto=
+selects it, that the factory receives the integrated quality profile, and that
+a missing tier falls back in ladder order.  The scenario integration test runs a
+real scenario through such a stub host, checks the quality plan and BMP output,
+and checks that an unavailable explicit =native= request fails before Scheme
+runs.  Adding a GPU backend later means registering it after its probe, not
+editing =Scenario=.
+
+** Quality profile
+
+| Setting | Software | Compatibility | Native + integrated | Native + discrete |
+|---------+----------+---------------+---------------------+-------------------|
+| Flat fills + crisp borders | yes | yes | yes | yes |
+| FXAA | no | no | yes | no (MSAA 4x) |
+| MSAA 4x | no | no | no | yes |
+| Terrain relief | no | no | no | yes |
+| Normal maps | no | no | no | yes |
+| Gradient borders | no | no | no | yes |
+| Post-processing | no | no | no | yes |
+| ID tile budget | 0 MB (RAM) | 16 MB | 32 MB | 128 MB |
+| Render scale | 1.0 | 1.0 | 1.0 | 1.0 |
+
+The integrated-GPU profile is intentionally light: its graphics memory is
+system RAM, so the largest wins come from (a) keeping ID tiles small and (b)
+not running full-screen post effects.  The map stays fully readable, with the
+same borders and colours as on a discrete card.
+
+** Runtime
+
+The host should watch a rolling frame time and step down optional work before
+dropping frames, in this order:
+
+1. Post-processing off.
+2. MSAA 4x -> FXAA -> off, then render scale 1.0 -> 0.85 -> 0.75.
+3. Terrain relief and normal maps off.
+4. Gradient borders -> crisp borders.
+5. If the GPU context is lost or keeps failing, recreate one tier lower
+   (native -> compatibility -> software).  A tiny settings file records the
+   last good tier, with a retry after a driver update or a fixed timeout.
+
+These runtime steps are design requirements for the GPU milestone.  In 0.1
+the software renderer never needs them, the built-in host offers only software,
+and tests cover the startup ladder, the four static profiles and the host seam.
+
+** Why have a Compatibility tier at all?
+
+A modern discrete GPU and a weak integrated GPU both do the baseline map well.
+The difference is in optional passes, tile budget and driver age.  Keeping a
+GL 3.3 / GLES 3.0 tier means an old laptop with no Vulkan driver still gets
+GPU rendering without compute shaders or large textures.  Keeping a software
+tier means the engine still runs on a machine with no usable GPU, over remote
+desktop, in a VM or in CI.
+
+* 6. Performance model and targets
+
+** What costs what
+
+| Event | Cost | Must not happen |
+|-------+------+-----------------|
+| Draw the map | proportional to visible pixels, not province count | one draw call or one mesh per province |
+| Switch map mode | update palette table (256 KB) | rebuild ID map or geometry |
+| Change one owner | update one palette entry (GPU path) or recolour from palette (software) | rebuild ID map |
+| Pick a province | one ID lookup | iterate all polygons per click |
+| Load map | O(total polygon edges) for topology | O(provinces^2) neighbour checks |
+| Scheme tick | whatever the rules call | Scheme inside pixel/border loops |
+
+The current software renderer does O(frame pixels + polygon edge crossings).
+Its index buffer is 2 bytes per pixel (1.8 MB at 1280x720); palette and border
+comparison scan the same buffer.  It does not cache ID tiles across frames yet:
+each render rasterises geometry again.  That is fine for a command-line image
+export; a real-time software fallback will cache the ID buffer for the current
+viewport and repaint only when colours or the view change.
+
+A first release measurement (single process, Ryzen 5 7640U, three runs) for
+5,000 provinces of a 100x50 grid: load, Guile startup, 5,000 owner callbacks
+and a 1920x1080 BMP took 63-67 ms in total (30-33 ms in rendering, including
+BMP encoding and write).  Load and setup without rendering took 28-34 ms.
+
+** Targets to verify as backends land
+
+- *GPU, 1080p, 5,000 provinces, 60 fps* on a recent integrated GPU with the
+  Native integrated profile, and with room for extra UI.
+- *GPU, 4K, 5,000 provinces* on a discrete GPU with the full profile.
+- *Software fallback, 1280x720, 5,000 provinces*: interactive image update
+  (target 30 fps or better on a recent laptop CPU) with palette-only recolours.
+- *Ownership change*: O(1) in the simulation array, O(changed provinces) in the
+  GPU palette upload; no full-map upload.
+- *Tick loop with 10,000 provinces*: O(provinces + changed) in Rust, under a
+  millisecond for bulk no-op work on a modern desktop CPU.  Scheme rules that
+  loop over all provinces pay Scheme costs; move repeated bulk work into a
+  Rust primitive when a rule becomes hot.
+
+* 7. The Scheme boundary
+
+- Guile 3.0 is embedded in-process; there is no external interpreter process.
+- =(kortr engine)= is created by Rust with =scm_c_define_module= and exported
+  primitives.  The scenario file defines =(kortr scenario)= and exports =setup=
+  and optionally =tick=.
+- Every Scheme evaluation and call is wrapped in =scm_internal_catch=.  A
+  Scheme exception becomes a Rust error with the exception arguments written
+  out; it does not unwind through the host.
+- Callbacks receive strings (province and realm keys), validate them, and answer
+  #f on bad input instead of raising.  They never let a Rust panic cross the C
+  ABI.
+- The active campaign is reached through a thread-local pointer that exists only
+  for the duration of one synchronous Scheme call.  Scheme cannot retain a
+  pointer to Rust state.
+- One runtime per process, created on the main thread.  =ScriptEngine= is
+  neither =Send= nor =Sync=.
+- Loading a rules file clears the old =(kortr scenario)= module and its export
+  interface first.  Guile keeps modules for the process lifetime, so without
+  this reset a =tick= exported by an earlier file would still be callable after
+  loading a setup-only file.  Hook lookup uses =scm_c_public_variable=, which
+  answers =#f= for an absent export instead of raising through the catch.
+
+This keeps the C ABI surface small and reviewable.  Guile's own FFI crates are
+either old, tied to a different Guile ABI or use longjmp across Rust frames in
+ways this project does not want.  The explicit boundary is split between the
+reviewed libguile declarations in =src/script/sys.rs= and the callback
+translation in =src/script/callbacks.rs=; =src/script/mod.rs= owns the runtime,
+hook lookup and exception handling.  The integration test loads the demo rules
+and then a setup-only file to prove the module reset, and loads a file without
+=(kortr scenario)= to check the explicit missing-module error.
+
+* 8. Next milestones
+
+** M1: Window, input, GPU baseline
+
+- Open a window on Linux first (Wayland and X11), then the other desktop
+  platforms through the same host boundary.
+- Build the ID tile generator from vector maps and cache tiles on disk.
+- Implement Compatibility and Native backends behind =RendererHost= and
+  =MapRenderer= (the seam and plan selection exist; only Software is
+  registered); draw fills, crisp borders and palette changes only.
+- Pan, zoom, hover and click via the ID buffer.
+- Acceptance: 5,000 provinces at 1080p on an integrated GPU; =auto= falls back
+  cleanly when a backend is broken; software output still matches the GPU
+  baseline for the demo map.
+
+** M2: Runtime quality and extras
+
+- Frame-time governor from section 5.
+- Gradient borders, terrain relief, normal maps, MSAA/FXAA and post effects for
+  the Native discrete profile.
+- Accept: integrated profile stays within its 32 MB tile budget; every effect
+  can be disabled at runtime; no gameplay state depends on an effect.
+
+** M3: Simulation
+
+- Fixed-step clock, event queue, command log, save/load.
+- Hooks for Scheme events, not just per-tick callbacks.
+- Map modes: terrain, culture, realm, diplomacy; each is a palette function.
+- Accept: same commands and seed produce the same state hash on every machine.
+
+** M4: Content pipeline
+
+- Import province ID bitmaps (Paradox-style colour maps plus a definition file)
+  and GeoJSON; build topology; support holes.
+- A map checker that reports gaps, overlaps, unreachable provinces, missing
+  neighbours and keys that break the script rules.
+
+* 9. Open decisions
+
+- Exact windowing/GPU crate choices.  The policy code does not depend on them;
+  the leading option is =wgpu= for Native and Compatibility.  Supporting
+  hardware below the GLES 3.0 Compatibility floor would need a separate small
+  OpenGL ES 2 path, and only if real hardware proves GLES 3.0 is not enough.
+- Whether the software renderer becomes the embeddable reference in tests only
+  or also ships in the interactive binary (it must stay linkable for headless
+  CI and safe mode either way).
+- How much of the map import runs offline: ID tile generation should be cached
+  and content-addressed so a map loads quickly.
+- Networking and multiplayer lockstep, once the command log exists.

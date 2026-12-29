@@ -1,0 +1,60 @@
+# The Amber Coast -- Kortr's demo map.
+#
+# Coordinates are integer map units, top left origin, y growing down.
+# Neighbouring provinces share complete edges, so the engine derives the
+# province graph from these polygons.  Edit freely.
+
+map "The Amber Coast"
+size 960 600
+
+# --- the land: a four-column, three-row continent with an irregular coast ---
+
+province northwatch "Northwatch" land
+polygon 160 64  310 84  325 238  130 210
+
+province frostmere "Frostmere" land
+polygon 310 84  500 58  490 218  325 238
+
+province highfen "Highfen" land
+polygon 500 58  680 90  675 240  490 218
+
+province eastmarch "Eastmarch" land
+polygon 680 90  810 70  835 204  675 240
+
+province westreach "Westreach" land
+polygon 130 210  325 238  310 372  145 395
+
+province amberfield "Amberfield" land
+polygon 325 238  490 218  515 402  310 372
+
+province kingsmere "Kingsmere" land
+polygon 490 218  675 240  660 380  515 402
+
+province suncoast "Suncoast" land
+polygon 675 240  835 204  820 392  660 380
+
+province vinewood "Vinewood" land
+polygon 145 395  310 372  330 525  165 545
+
+province goldplain "Goldplain" land
+polygon 310 372  515 402  495 550  330 525
+
+province redharbor "Redharbor" land
+polygon 515 402  660 380  665 520  495 550
+
+province southgate "Southgate" land
+polygon 660 380  820 392  795 548  665 520
+
+# --- the sea: four zones that share the coast edges ---
+
+province north_sea "The North Sea" sea
+polygon 0 0  960 0  960 70  810 70  680 90  500 58  310 84  160 64  0 64
+
+province west_sea "The West Sea" sea
+polygon 0 64  160 64  130 210  145 395  165 545  0 545
+
+province east_sea "The East Sea" sea
+polygon 810 70  960 70  960 548  795 548  820 392  835 204
+
+province south_sea "The South Sea" sea
+polygon 165 545  330 525  495 550  665 520  795 548  960 548  960 600  0 600  0 545

@@ -1,0 +1,505 @@
+#+title: Kortr
+#+subtitle: a map-first grand strategy engine — Rust core, GNU Guile Scheme rules
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+#+attr_html: :width 112 :alt Kortr logo
+[[file:logo.svg]]
+
+[[https://github.com/jjba23/kortr/actions/workflows/ci.yml][https://github.com/jjba23/kortr/actions/workflows/ci.yml/badge.svg]] [[./badges/license-mit.svg]] [[./badges/rust-1.92+.svg]] [[./badges/guile-3.0.svg]]
+
+#+begin_quote
+*Kortr is a free game engine for grand strategy games built around the map.*
+Describe your world in a plain map file, write its rules in GNU Guile Scheme,
+and let Rust hold the geography, the campaign state and the pixels.
+#+end_quote
+
+Kortr is for designers, hobbyists and toolmakers who want a map with thousands
+of provinces to stay fast and readable — without giving up control of their
+rules, their tools or their data.  You do not need a powerful GPU to try it:
+the software renderer runs on any CPU.
+
+*[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
+
+#+caption: *The Amber Coast demo.*  Setup, tick 1 and tick 2, drawn by the software renderer with no GPU.  The map frames are actual BMP files written by =kortr examples/demo --out ...= at ticks 0, 1 and 2; the captions were added when the GIF was assembled.  A still frame lives at [[file:docs/demo.png][docs/demo.png]].
+#+attr_html: :width 960 :alt Animated demo of Kortr rendering the Amber Coast map while Guile Scheme rules run setup and two ticks, spreading three realm colours across twelve land provinces
+[[file:docs/demo.gif]]
+
+|                        |                                                                 |
+|------------------------+-----------------------------------------------------------------|
+| *What it is*           | A map-first grand strategy engine with a Rust core and Scheme rules |
+| *Runs today*           | Map parser, campaign state, Scheme hooks, software renderer, BMP export |
+| *Scale*                | Up to 65,535 provinces (16-bit IDs); tested with 5,000 provinces |
+| *Needs*                | Rust 1.92+ and GNU Guile 3.0 development files; no GPU required  |
+| *Not yet built*        | Window, input, UI, GPU backends, save games, map importer        |
+| *License*              | MIT                                                              |
+
+* What is Kortr, in five seconds?
+
+Kortr is a game engine for map-centred grand strategy games: a world map split
+into provinces, realms that own them, rules that change ownership over time,
+and map modes that recolour the same geography.  It is not a general-purpose 3D
+engine and it is not one game.  Games built on Kortr bring their own map,
+Scheme rules, scenarios and (later) interface.
+
+The split is simple:
+
+- *Rust* owns the map, topology, campaign storage, invariants and pixels.
+- *GNU Guile Scheme* owns the setup, the tick policy and the realm colours.
+- *Stable province keys* cross the boundary.  Scheme never sees raw pointers or
+  array indices, so you can reorder provinces in the map file without breaking
+  your rules.
+
+The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
+=kort=), with a final =r= in the manner of other tools in this folder.  Say
+/KOR-ter/.
+
+* Status: a working vertical slice
+
+Version 0.1.0 is the foundation, not a finished engine.  It proves the whole
+data flow from a map file, through Scheme rules, to a rendered image.
+
+** Works now
+
+- *Map core*: parses the line-oriented =.kortr= format; supports land and sea
+  provinces and islands (several rings per province); derives adjacency from
+  shared polygon edges and adds explicit =link A B= pairs for straits or
+  islands drawn inside a sea zone; holds up to 65,535 provinces (16-bit IDs).
+- *Campaign state*: dense province and realm IDs, ownership, realm colours and
+  lookup by stable keys.
+- *Scheme rules*: starts GNU Guile 3.0 in-process, defines the =(kortr engine)=
+  module, runs =setup= and =tick= from =rules.scm=, resets the scenario module
+  on every load so old hooks cannot leak, and catches every Scheme exception as
+  a Rust error.
+- *Software renderer*: draws a political map from a per-pixel province ID
+  buffer plus a palette, darkens province/realm/coast borders, supports picking
+  from the same buffer, and writes a 24-bit BMP.  No GPU is needed.
+- *Renderer policy and seam*: chooses a tier with a fallback ladder and a
+  quality profile per adapter class.  Backends implement =MapRenderer= and
+  register with =RendererHost=, which hands the chosen plan to the backend's
+  factory.  =Scenario::run_with_host= renders through any supplied host;
+  =Scenario::run= uses the built-in host.  Only the software backend is
+  registered today; the GPU tiers are contracts with a clear plan.
+- *Checks*: unit tests for the map, campaign, renderer and policy, a 5,000
+  province render test, and two end-to-end tests through Guile: one for rules
+  and callbacks, one for a scenario run with a stub Compatibility host.
+- *A small command line*: one command opens a scenario, runs ticks, prints a
+  summary and optionally writes a BMP.
+
+** Not built yet
+
+- A window, input, camera controls and a UI.
+- The OpenGL compatibility and native (Vulkan/Metal/D3D12) renderers.
+- Save games, a simulation clock beyond tick numbers, events and map modes
+  beyond the political view.
+- A map importer (bitmap or GeoJSON) and an editor.
+
+* Documentation
+
+This README is the landing page.  The details live in focused pages so that a
+reader can go as deep as they need:
+
+| Page | What it answers |
+|------+-----------------|
+| [[file:docs/guide.org][User guide]] | Install, first run, every CLI option, the full map format, the Scheme API and troubleshooting |
+| [[file:docs/rendering.org][Rendering & performance]] | Hardware tiers, quality profiles, the renderer seam, memory budgets and the 5,000-province measurements |
+| [[file:docs/architecture.org][Architecture]] | Layering, determinism, topology internals, the Scheme boundary and the milestone plan |
+| [[file:docs/contributing.org][Contributing]] | Development setup, the test suite, a map of the source, how to add maps, callbacks or backends, and the release ritual |
+| [[file:docs/faq.org][FAQ]] | Short answers about scope, GPUs, speed, islands, data and getting help |
+| [[file:docs/index.org][Documentation index]] | Every document in one place |
+| [[file:NEWS.org][Changelog]] | Release notes, starting with v0.1.0 |
+| [[file:LICENSE][License]] | The MIT license text |
+
+* Installation and requirements
+
+You need two things:
+
+1. *Rust 1.92 or newer* (edition 2024).
+2. *GNU Guile 3.0 development files*: the headers and =libguile-3.0=, plus
+   either =pkg-config= (with =guile-3.0.pc=) or =guile-config=.
+
+Kortr is developed and tested on Linux.  It uses only portable Rust and
+libguile, so other Unix-like systems with Guile 3.0 should work as well.
+
+#+begin_src sh
+# 1. Rust: install or update with rustup, then check the version.
+rustup toolchain install stable
+cargo --version        # 1.92 or newer
+
+# 2. Guile 3 development files.  Debian / Ubuntu example:
+sudo apt install pkg-config guile-3.0-dev
+guile --version        # 3.0 or newer
+#+end_src
+
+=build.rs= first asks =pkg-config= for =guile-3.0.pc=.  If that fails it runs
+=guile-config= and checks that it reports Guile 3.0 or newer; a Guile 2.x found
+on =PATH= is rejected with a clear message.  If =guile-config= is outside
+=PATH=, point to it explicitly:
+
+#+begin_src sh
+GUILE_CONFIG=/path/to/guile-config cargo build --release
+#+end_src
+
+Then clone and build:
+
+#+begin_src sh
+git clone https://github.com/jjba23/kortr.git
+cd kortr
+cargo build --release
+#+end_src
+
+The binary is =target/release/kortr=.  To type =kortr= instead of the full path,
+put the build directory on =PATH= for this shell:
+
+#+begin_src sh
+export PATH="$PWD/target/release:$PATH"
+kortr --version        # kortr 0.1.0
+#+end_src
+
+Every =kortr ...= command in the documentation works after that; without it,
+write =./target/release/kortr= instead.  You can also run it straight from Cargo
+with =cargo run --release -- ...=.
+
+* Quick start: your first map in under a minute
+
+The worked example is [[file:examples/demo/map.kortr][The Amber Coast]], a 16-province map
+(twelve land, four sea) with three realms and two ticks of expansion:
+
+#+begin_src sh
+cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
+#+end_src
+
+You will see a summary like this (timing from a release build on an AMD
+Ryzen 5 7640U):
+
+#+begin_example
+scenario: The Amber Coast
+provinces: 16
+realms: 3 (12 owned provinces)
+ticks: 2
+renderer: software
+wrote: /tmp/kortr-demo.bmp (1280x720, 12.2 ms)
+#+end_example
+
+=examples/demo/map.kortr= is the world; [[file:examples/demo/rules.scm][rules.scm]]
+is the policy.  The output is a 24-bit BMP that any image viewer opens.  To
+convert it to PNG (ImageMagick 7; use =convert= on ImageMagick 6):
+
+#+begin_src sh
+magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png
+#+end_src
+
+Try the story one tick at a time:
+
+#+begin_src sh
+cargo run --release -- examples/demo --ticks 0 --out /tmp/setup.bmp
+cargo run --release -- examples/demo --ticks 1 --out /tmp/tick1.bmp
+cargo run --release -- examples/demo --ticks 2 --out /tmp/tick2.bmp
+#+end_src
+
+At setup, three realms hold their starting provinces.  On tick 1 each realm
+claims its first frontier province; on tick 2 all twelve land provinces are
+claimed, while the sea stays unowned.  Run the checks with:
+
+#+begin_src sh
+cargo test
+#+end_src
+
+* Command line
+
+#+begin_example
+kortr <SCENARIO_DIR> [OPTIONS]
+
+ARGS:
+    <SCENARIO_DIR>       Directory with map.kortr and rules.scm
+
+OPTIONS:
+    --ticks <N>          Run N Scheme ticks after setup (default: 2)
+    --out <FILE.bmp>     Render the map after the ticks and write a BMP
+    --size <WxH>         Image size for --out (default: 1280x720)
+    --renderer <NAME>    auto, software, compatibility or native (default: auto)
+    -h, --help           Show this help
+    -V, --version        Show the version
+#+end_example
+
+| Option | What it does |
+|--------+--------------|
+| =--ticks N= | Calls the scenario's =tick= hook with 1, then 2, up to N.  =0= runs setup only. |
+| =--out FILE= | Renders after the last tick and writes a 24-bit BMP.  Without it, no image is made. |
+| =--size WxH= | Output size for =--out=.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
+| =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
+| =-h=, =--help= | Print usage and exit. |
+| =-V=, =--version= | Print =kortr 0.1.0=. |
+
+Exit status is 0 on success and 2 for a usage, map, rule, renderer or output
+error.  Errors go to standard error and name the cause:
+
+#+begin_example
+kortr: scenario does not define the (kortr scenario) module
+kortr: native renderer was requested, but no native backend is available in this build
+kortr: --size 8192x8192 is too large (maximum 16777216 pixels)
+kortr: could not write /tmp: Is a directory (os error 21)
+#+end_example
+
+Every option has a longer explanation in the [[file:docs/guide.org][User guide]].
+
+* A scenario at a glance
+
+A scenario is a directory with two files:
+
+#+begin_example
+examples/demo/
+  map.kortr    the world: provinces, polygons and links
+  rules.scm    the rules: colours, starting owners and tick policy
+#+end_example
+
+=map.kortr= describes geography; =rules.scm= decides policy.  The engine never
+hard-codes "Aurora" or "Vesper": those names come from the Scheme file.
+
+** Map format at a glance
+
+#+begin_src text
+map "The Amber Coast"
+size 960 600
+
+province northwatch "Northwatch" land
+polygon 160 64  310 84  325 238  130 210
+
+province north_sea "The North Sea" sea
+polygon 0 0  960 0  960 70  810 70  680 90  500 58  310 84  160 64  0 64
+
+# An island drawn inside the sea zone needs its own polygon and a link.
+province north_isle "North Isle" land
+polygon 600 20  640 20  640 52  600 52
+
+link north_isle north_sea
+#+end_src
+
+- Coordinates are integer map units, origin at the top left, =y= growing down.
+- A province may have several =polygon= lines (islands).  An island drawn inside
+  a sea zone should come after the sea in the file so its ring paints over the
+  sea, and it needs a =link= to the sea.
+- Two provinces become neighbours when they share a complete polygon edge (in
+  either direction).  Sharing only a corner is not enough.
+- =link KEY_A KEY_B= adds a two-way neighbour link.  Use it for straits and
+  for islands drawn inside a sea zone, whose rings share no edge with the sea.
+  Links may appear before or after the provinces they name; unknown keys and
+  self-links are errors.
+- Keys use ASCII letters, digits, =_= and =-=, up to 64 characters.  Names are
+  quoted Unicode strings; =#= starts a comment; a quoted name may use =\"= and
+  =\\=.
+- Every error found on a known line reports its 1-based line number, including
+  unknown keys in a link, zero-area polygons and provinces without a polygon.
+- Limits: 65,535 provinces; no holes inside a polygon; no automatic repair of
+  overlaps or self-intersections.
+
+The full grammar and all limits are in the [[file:docs/guide.org][User guide]].
+
+** Scheme rules at a glance
+
+The =(kortr engine)= module exports:
+
+| Procedure | Result |
+|-----------+--------|
+| =(province-count)= | Number of provinces |
+| =(province-keys)= | List of every province key, in map order |
+| =(province-name key)= | Display name, or =#f= |
+| =(province-kind key)= | ="land"=, ="sea"=, or =#f= |
+| =(province-owner key)= | Realm key, or =#f= when unowned or unknown |
+| =(province-neighbors key)= | List of neighbour keys, or =#f= for an unknown key |
+| =(set-province-owner! key realm)= | =#t= on success, =#f= on a bad key |
+| =(set-realm-color! realm "#rrggbb")= | =#t= on success, =#f= on a bad key or colour |
+
+A rules file defines the =(kortr scenario)= module and exports =setup= and,
+optionally, =tick=:
+
+#+begin_src scheme
+(define-module (kortr scenario)
+  #:use-module (kortr engine)
+  #:use-module (srfi srfi-1)
+  #:export (setup tick))
+
+(define (setup)
+  (set-realm-color! "aurora" "#3f7fd1")
+  (for-each (lambda (province)
+              (set-province-owner! province "aurora"))
+            '("northwatch" "frostmere" "westreach")))
+
+(define (tick _tick)
+  ;; Every tick, Aurora takes Highfen if it is still free.
+  (unless (province-owner "highfen")
+    (set-province-owner! "highfen" "aurora")))
+#+end_src
+
+- =setup= runs once after the file is evaluated.  =tick= receives the 1-based
+  tick number and is optional; a scenario without it simply does nothing on a
+  tick.
+- Loading a rules file resets =(kortr scenario)= first, so a hook the new file
+  does not export (for example =tick= in a setup-only file) is absent.
+- A file that does not define =(kortr scenario)= gets a clear error.
+- Invalid callback arguments return =#f= and leave state unchanged; they do
+  not raise.  A Scheme exception in your code becomes a Rust error with your
+  message.  Scheme never holds a Rust pointer after a call returns.
+- Working with maps, callbacks and errors is covered step by step in the
+  [[file:docs/guide.org][User guide]]; the boundary design is in
+  [[file:docs/architecture.org][Architecture]].
+
+* Hardware policy: weak machines, integrated GPUs and good GPUs
+
+Every machine gets the same map data.  The presentation layer chooses how much
+work to do.
+
+| Tier | Typical hardware | Core map drawing | Optional extras |
+|------+------------------+------------------+-----------------|
+| =native= | discrete GPU or modern integrated GPU | tiled 16-bit ID map + palette tables; crisp borders | terrain relief, normal maps, gradient borders, MSAA 4x, post effects |
+| =compatibility= | old integrated GPU; OpenGL 3.3 / GLES 3.0 | same ID map + palette tables; crisp borders | none; 16 MB ID tile budget |
+| =software= | no usable GPU, safe mode, headless CI | CPU scanline fills, palette, crisp borders | none |
+
+- =auto= tries =native=, then =compatibility=, then =software=.  The host only
+  offers tiers that passed a real context and a test frame.
+- =--renderer native= does not silently downgrade; it returns an error today.
+  =--renderer compatibility= may fall back to =software=.
+- On =native=, the adapter matters.  A discrete GPU gets the full quality
+  profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
+  and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
+- Only the software tier is registered in 0.1.0.  =RendererHost= is the seam:
+  a backend registers a tier and a factory, the host picks the plan and hands it
+  to that factory, and =Scenario= renders through the result.  Adding a GPU
+  backend means registering it after its probe passes and passing the host to
+  =Scenario::run_with_host=; =Scenario::run= uses the built-in host.  A host
+  unit test and an end-to-end scenario test register a stub Compatibility
+  backend to check selection, fallback, quality delivery and output.  The tier
+  table remains a design contract for the next milestone, not a claim that GPU
+  rendering is already done.
+
+The full quality profiles, memory budgets, tile formats and degradation ladder
+are in [[file:docs/rendering.org][Rendering & performance]] and
+[[file:docs/architecture.org][Architecture]].
+
+* Speed with thousands of provinces
+
+The engine does not draw one mesh or issue one draw call per province.  It
+splits static geography from changeable colours:
+
+1. *Province ID buffer*: one 16-bit province ID per pixel, generated from the
+   polygons.  It changes only when the map changes.
+2. *Palette*: one colour per province for the current map mode.  When a
+   province changes owner, one palette entry changes.  The geometry does not.
+3. *Borders by comparison*: a pixel compares its province ID and owner with its
+   neighbours.  Realm and coast borders are strong; province borders are subtle.
+
+The GPU plan uses the same split: tiled ID textures, a small palette texture,
+and shaders instead of per-province meshes.  A 5,000-province map uses the same
+number of draw calls as a 50-province map.  The software renderer already
+follows this data path and has a test that renders and picks all 5,000 provinces
+of a 100×50 grid.
+
+First local measurement (release build, software renderer, single process, AMD
+Ryzen 5 7640U, three runs): a 5,000-province map loaded, ran a Scheme =setup=
+that assigned all 5,000 owners through callbacks, and rendered a 1920×1080 BMP
+in *63–67 ms* in total, of which *30–33 ms* was rendering (including BMP
+encoding and write).  The same load plus =setup= without rendering took 28–34
+ms.  These are early figures from one machine, not a general promise; the GPU
+paths still need their own measurements.  The method and targets are in
+[[file:docs/rendering.org][Rendering & performance]].
+
+* Configuration
+
+Kortr has no global settings file: a scenario directory *is* the configuration.
+
+| What you want to change | Where it lives |
+|-------------------------+----------------|
+| The world, province names, shapes, islands and straits | =map.kortr= |
+| Realm names, colours, starting owners and tick policy | =rules.scm= via =(kortr engine)= |
+| How many ticks run and whether an image is written | =--ticks=, =--out=, =--size= |
+| Which renderer tier is requested | =--renderer= (or =RendererRequest= in Rust) |
+| Renderer backends and adapter class | =RendererHost= in Rust; =Scenario::run_with_host= |
+| Where the build finds Guile | =PKG_CONFIG_PATH= or =GUILE_CONFIG= |
+| Output limits | 8,192 px per side and 16,777,216 pixels per frame |
+
+Realm colours use =#rrggbb= strings.  A realm that owns provinces but has no
+colour gets a stable fallback colour derived from its key, so the map still
+reads before you choose a palette.  Output is always uncompressed 24-bit BMP.
+
+* Project layout
+
+#+begin_example
+src/map.rs              map format, geometry, topology
+src/campaign.rs         realms, owners, colours
+src/script/             Guile runtime, hook lookup, exception handling
+src/script/callbacks.rs (kortr engine) callbacks on the C ABI boundary
+src/script/sys.rs       reviewed libguile declarations
+src/render/frame.rs     Frame, FrameError, BMP encoder and writer
+src/render/mod.rs       MapRenderer trait, RendererHost seam
+src/render/plan.rs      tiers, fallback ladder, quality profiles
+src/render/software.rs  scanline renderer, palette, picking
+src/scenario.rs         run one scenario directory (run_with_host)
+src/main.rs             command line
+examples/demo/          the Amber Coast map and its rules
+tests/script.rs         end-to-end rules and callback check with libguile
+tests/scenario.rs       scenario run through a stub Compatibility host
+docs/                   guide, rendering, architecture, contributing, FAQ, index
+badges/                 local SVG badges used in this README
+logo.svg                Kortr logo
+NEWS.org                release notes
+.github/workflows/      CI: format, lint, docs and tests
+#+end_example
+
+* Roadmap
+
+1. *Window and GPU baseline*: open a window, add the Compatibility and Native
+   tiers, render tiled ID maps with palette lookups, add camera pan/zoom and
+   mouse picking.
+2. *Runtime quality control*: watch frame time; drop post effects, then MSAA,
+   then relief, then render scale; fall back a tier after device loss.
+3. *Map pipeline*: import province bitmaps or GeoJSON, build ID tiles offline,
+   cache them, and support holes in polygons.
+4. *Simulation*: fixed-step clock, event queue, save/load, deterministic
+   commands and replay; integer or fixed-point rule state.
+5. *More map modes and UI*: terrain, culture, diplomacy; labels; tooltips;
+   Scheme hot reload.
+
+The milestone acceptance criteria are in
+[[file:docs/architecture.org][Architecture]].
+
+* Contributing
+
+Kortr is young, and that is a good moment to help shape it.  You do not need
+to be a Rust expert or a Scheme wizard: a clearer sentence in the docs, a new
+map, a test for an edge case or a bug report with a small reproduction all
+move the project forward.
+
+- *Found a bug or have an idea?*  Open an
+  [[https://github.com/jjba23/kortr/issues][issue]].  Include the command you
+  ran, what you expected and what happened.  A small =map.kortr= or
+  =rules.scm= that shows the problem is gold.
+- *Want to send a change?*  Fork the repository, create a branch from =trunk=,
+  make the smallest complete change, and open a pull request.
+- *Run the checks before you push:*
+
+  #+begin_src sh
+  cargo fmt --all -- --check
+  cargo clippy --all-targets -- -D warnings
+  RUSTDOCFLAGS='-D warnings' cargo doc --no-deps
+  cargo test
+  #+end_src
+
+- *Keep the boundary promise*: Rust keeps invariants and does the per-pixel and
+  per-province work; Scheme decides what happens at setup and on each tick.
+  Callbacks validate arguments, return =#f= on bad input and never let a panic
+  cross the C ABI.
+- *Documentation changes are welcome too.*  New examples, better error
+  messages, clearer explanations and translations of the ideas are all useful.
+
+The [[file:docs/contributing.org][Contributing guide]] has the source map,
+testing notes, recipes for adding a map, callback or renderer backend, and the
+release ritual.  Be kind, assume good faith, and leave the tree better than you
+found it.
+
+* License
+
+Kortr is free software under the [[file:LICENSE][MIT License]], copyright © 2026
+Josep Bigorra.  You may use, study, change and share it, including in
+commercial work, as long as you keep the copyright and permission notice.

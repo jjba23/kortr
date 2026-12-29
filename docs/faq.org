@@ -1,0 +1,143 @@
+#+title: Kortr FAQ
+#+subtitle: short answers about scope, hardware, speed and getting help
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+[[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]]
+
+* What is Kortr?
+
+Kortr is a free game engine for grand strategy games whose world is a map:
+thousands of provinces, realms that own them, rules that change ownership over
+time, and map modes that recolour the same geography.  The map, campaign state
+and pixels live in Rust; the rules live in GNU Guile Scheme.
+
+* Is Kortr a game?
+
+No.  It is an engine for making map-centred strategy games.  The Amber Coast in
+=examples/demo/= is a small worked scenario, not a product.  Games built on
+Kortr bring their own maps, rules, scenarios and interface.
+
+* Who is it for?
+
+Designers, hobbyists and toolmakers who want a map with thousands of provinces
+to stay fast and readable, want rules they can read and change in Lisp, and do
+not want to be tied to a proprietary engine or an online service.  Developers
+who enjoy a small Rust core with a carefully guarded Scheme boundary will find
+it easy to extend.
+
+* Why Rust and GNU Guile Scheme?
+
+Rust gives fast, predictable storage, safe boundary checks and portable CPU
+rendering without a garbage collector in per-pixel or per-province loops.
+Scheme gives rules that a designer can read, change and reload without touching
+the engine.  The boundary is deliberately small: eight callbacks, stable
+string keys, and one synchronous borrow of the campaign.
+
+* Does it work on integrated GPUs and weak hardware?
+
+Yes, today through the *software renderer*, which needs no GPU at all.  The
+policy for GPU machines is already designed and tested: =auto= tries =native=,
+then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
+backends are not implemented in 0.1.0 yet; they are the next milestone.  The
+software tier is also the safe mode, remote-desktop path, VM path and CI path.
+
+* Can I get nicer graphics on a good GPU?
+
+Not in 0.1.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+normal maps, gradient borders, post-processing) and backend seam exist as
+tested policy, but no GPU renderer is built yet.  =--renderer native= returns
+an error instead of silently falling back; =--renderer auto= and
+=--renderer compatibility= resolve to software on the built-in host.
+
+* Is it fast with thousands of provinces?
+
+Yes on the software path already.  A 5,000-province map (100×50 grid, 8 realms,
+Scheme setup assigning all 5,000 owners) loaded, started Guile, ran setup,
+rendered at 1920×1080 and wrote a BMP in 63–67 ms total across three release
+runs on an AMD Ryzen 5 7640U; rendering itself was 30–33 ms.  The engine does
+not issue a draw call or build a mesh per province: it uses a 16-bit ID buffer,
+a palette and neighbour comparison.  See
+[[file:rendering.org][Rendering & performance]] for the method and targets.
+
+* Why does =--renderer native= fail?
+
+Because no native backend is built in 0.1.0.  The fallback ladder deliberately
+does not downgrade an explicit =native= request: a user who asks for the best
+path should not silently receive the slow one.  Use =auto= or =software=.
+
+* Does Kortr need a window or display?
+
+No.  The command line scenario runner and the software renderer work headless,
+which is why the same path is used in CI and in image export.  The window,
+input and UI are milestones for later.
+
+* How do I make islands and straits?
+
+Give a province more than one =polygon= line for islands.  An island whose ring
+sits inside a sea zone shares no edge with the sea, so declare it after the sea
+(in file order) and add =link island_key sea_key=.  The same =link= directive
+adds a strait between two provinces that share no edge.  Links are two-way and
+unknown keys or self-links are errors with line numbers.
+
+* How does Kortr find province borders?
+
+Two provinces are neighbours when they share a complete polygon edge in either
+direction.  Touching at one corner is not enough.  There is no hand-written
+adjacency table for ordinary land borders; the parser derives the neighbour
+graph from the polygons and then adds any explicit =link= pairs.
+
+* Where does my data go? Does Kortr phone home?
+
+Nowhere and no.  Kortr reads the scenario directory you name and writes the BMP
+path you ask for.  It has no network code, no telemetry, no accounts and no
+online dependency.  Even the build only needs Guile's development files on the
+machine.
+
+* What are the limits?
+
+Up to 65,535 provinces (16-bit IDs; 65,535 is reserved for "no province" in ID
+buffers).  No polygon holes yet; islands are several outer rings.  Coordinates
+are integers, polygons with zero area are rejected, and overlapping or
+self-intersecting polygons are not repaired.  Output frames are at most 8,192
+pixels per side and 16,777,216 pixels total.
+
+* Why is it called Kortr?
+
+*Kortr* comes from Old Norse =kort= ("map", the source of Icelandic =kort=),
+with a final =r= in the manner of other tools in this folder.  Say /KOR-ter/.
+
+* Can I use Kortr as a Rust library?
+
+Yes.  =Scenario=, =RunOptions=, =OutputOptions=, =RunReport=, =Campaign=,
+=Map=, =ScriptEngine=, =Frame=, =MapRenderer= and =RendererHost= are public.
+=Scenario::run_with_host= accepts a host with your own registered backend.
+See the "Using Kortr from Rust" section of the [[file:guide.org][User guide]].
+
+* Does it work on Windows or macOS?
+
+Kortr is developed and tested on Linux.  It uses portable Rust and libguile, so
+other Unix-like systems with Guile 3.0 are expected to work, but they are not
+tested in this release.  Windows is untested.
+
+* I found a bug. What should I include?
+
+Open an [[https://github.com/jjba23/kortr/issues][issue]] with the command you
+ran, the Kortr version (=kortr --version=), what you expected and what
+happened.  If you can, attach the smallest =map.kortr= and =rules.scm= that
+reproduce it, plus the full error line.  Map errors often name the line
+already.
+
+* How can I contribute?
+
+Read [[file:contributing.org][Contributing]]: try the demo, report bugs, add a map
+or a test, improve a sentence, or pick an item from the roadmap.  Run
+=cargo fmt --all -- --check=, =cargo clippy --all-targets -- -D warnings=,
+=RUSTDOCFLAGS='-D warnings' cargo doc --no-deps= and =cargo test= before you
+push.  No separate CLA is needed.
+
+* What license is Kortr under?
+
+MIT, copyright © 2026 Josep Bigorra.  See [[file:../LICENSE][LICENSE]].

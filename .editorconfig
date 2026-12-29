@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
+# kortr --- editor configuration
+#
+# EditorConfig is understood by Emacs (editorconfig-mode), VS Code, Vim,
+# Neovim, IntelliJ and others.  It states the encoding, line endings, final
+# newline and indentation the tree already follows.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+[*.rs]
+indent_size = 4
+max_line_length = 100
+
+[*.scm]
+indent_size = 2
+max_line_length = 96
+
+[*.{yml,yaml}]
+indent_size = 2

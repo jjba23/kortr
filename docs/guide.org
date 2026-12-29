@@ -1,0 +1,386 @@
+#+title: Kortr user guide
+#+subtitle: installation, scenarios, map format, Scheme API and command line
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+[[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
+
+This guide walks a new user from a fresh checkout to a rendered map, then
+documents every file, callback and option the 0.1.0 release provides.
+
+* 1. Install and build
+
+** Requirements
+
+Kortr needs:
+
+- *Rust 1.92 or newer* (edition 2024).
+- *GNU Guile 3.0 development files*: headers, =libguile-3.0=, and either
+  =pkg-config= with =guile-3.0.pc= or =guile-config=.
+
+The build script tries =pkg-config= first.  If that fails it runs
+=guile-config=, asks it for the compile and link flags, and verifies that it
+reports Guile 3.0 or newer.  A Guile 2.x on =PATH= is rejected with:
+
+#+begin_example
+kortr needs GNU Guile 3.0 development files (guile-3.0.pc or guile-config): guile-config reports Guile 2.2; GNU Guile 3.0 or newer is required
+#+end_example
+
+=guile-config= 3.0 prints its version line on standard error, so the build
+script reads both output streams instead of trusting standard output alone.
+
+Typical packages:
+
+- *Debian / Ubuntu:* =pkg-config= and =guile-3.0-dev=.
+- *Arch Linux:* =pkgconf= and =guile=.
+- *Guix and Nix:* use the distribution's GNU Guile 3 package and =pkg-config=;
+  the development files come with Guile.
+
+If =guile-config= is installed outside =PATH=, name it explicitly:
+
+#+begin_src sh
+GUILE_CONFIG=/path/to/guile-config cargo build --release
+#+end_src
+
+** Build and run
+
+#+begin_src sh
+git clone https://github.com/jjba23/kortr.git
+cd kortr
+cargo build --release
+export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
+kortr --version                         # kortr 0.1.0
+#+end_src
+
+Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
+so other Unix-like systems with Guile 3.0 are expected to work.
+
+* 2. Your first run
+
+The repository ships with the *Amber Coast* demo: a 960×600 map with 16
+provinces (12 land, 4 sea), three realms and two ticks of expansion.
+
+#+begin_src sh
+cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
+#+end_src
+
+#+begin_example
+scenario: The Amber Coast
+provinces: 16
+realms: 3 (12 owned provinces)
+ticks: 2
+renderer: software
+wrote: /tmp/kortr-demo.bmp (1280x720, 12.2 ms)
+#+end_example
+
+Open =/tmp/kortr-demo.bmp= in any image viewer, or convert it:
+
+#+begin_src sh
+magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png    # ImageMagick 7
+#+end_src
+
+Watch the story tick by tick by changing =--ticks=:
+
+- =--ticks 0=: only =setup= runs.  Aurora, Vesper and Sylva hold their
+  starting provinces; the rest of the land is neutral.
+- =--ticks 1=: each realm claims its first frontier province.
+- =--ticks 2=: all twelve land provinces are claimed; the sea stays free.
+
+Run the test suite with:
+
+#+begin_src sh
+cargo test
+#+end_src
+
+* 3. Scenario anatomy
+
+A scenario is a directory with two files:
+
+#+begin_example
+examples/demo/
+  map.kortr    geography: provinces, polygons, links
+  rules.scm    policy: realms, colours, setup and tick
+#+end_example
+
+The engine hard-codes no realm names, no starting owners and no tick policy.
+Everything about the game comes from the scenario directory.
+
+| File | Owned by | Change it when you want to... |
+|------+----------+-------------------------------|
+| =map.kortr= | The map | Add or reshape provinces, mark land or sea, declare straits and islands |
+| =rules.scm= | Scheme rules | Set realm colours, starting owners, expansion rules and events |
+
+* 4. Map format reference
+
+The =.kortr= format is line-oriented text.  Each non-empty line starts with a
+directive:
+
+#+begin_src text
+map "The Amber Coast"
+size 960 600
+
+province northwatch "Northwatch" land
+polygon 160 64  310 84  325 238  130 210
+
+province north_sea "The North Sea" sea
+polygon 0 0  960 0  960 70  810 70  680 90  500 58  310 84  160 64  0 64
+
+province north_isle "North Isle" land
+polygon 600 20  640 20  640 52  600 52
+
+link north_isle north_sea
+#+end_src
+
+** Syntax
+
+- Tokens are separated by spaces or tabs.  Blank lines are ignored.  A =#=
+  outside a quoted string starts a comment that runs to the end of the line.
+- Quoted strings use double quotes and support =\"= and =\\=.  Map and
+  province names are arbitrary Unicode strings.
+- Keys are 1–64 ASCII letters, digits, =_= or =-=.
+- Coordinates are integers in map units.  The origin is the top left and =y=
+  grows down.
+- An unknown directive, a wrong token count, a malformed number or a missing
+  required directive is an error.
+
+** Directives
+
+| Directive | Meaning |
+|-----------+---------|
+| =map "NAME"= | Sets the map name.  Optional, at most once, and must come before provinces. |
+| =size W H= | Map width and height in map units.  Required, exactly once, before provinces and polygons. |
+| =province KEY "NAME" land\|sea= | Starts a province.  Keys must be unique; at most 65,535 provinces fit. |
+| =polygon X Y X Y ...= | Adds an outer ring to the most recent province.  Needs at least three =x y= pairs; every point must lie inside =size=. |
+| =link KEY_A KEY_B= | Adds a two-way neighbour link between two different provinces.  May appear before or after the provinces it names. |
+
+** Geometry and topology
+
+- *Shared edges make neighbours.*  Two provinces become neighbours when they
+  use the same complete edge in either direction.  Touching at a single corner
+  is not enough.  This removes the need for a hand-written adjacency table for
+  ordinary borders.
+- *Several rings are allowed.*  A province can have more than one =polygon=
+  line, which is how islands are drawn.  Polygons do not have holes.
+- *Islands and straits need a link.*  An island ring inside a sea zone shares no
+  edge with the sea polygon, so edge topology alone gives it no neighbours.
+  Declare the island after the sea so its ring paints over the sea, then add
+  =link island sea=.  Use =link= for strait crossings too.
+- *Links are bidirectional and checked.*  A duplicate link is harmless.  An
+  unknown province key, a self-link, a malformed key or a wrong token count is
+  an error that names the line.
+- *No overlap repair.*  Overlapping or self-intersecting polygons are not
+  repaired; the renderer fills polygons in declaration order, so later
+  provinces paint over earlier ones where they overlap.
+- *Zero-area rings are rejected* at the line that declares them, and a
+  province without any polygon is rejected at its =province= line.
+
+** Limits and error reporting
+
+- Up to 65,535 provinces (16-bit IDs; =65535= is reserved for "no province" in
+  ID buffers).
+- No holes inside a polygon, no automatic polygon repair, no floating-point
+  coordinates.
+- Map syntax, range, topology and link errors carry a 1-based line number
+  whenever the parser knows the offending line.  General errors, such as a
+  missing =size= line, do not have a line to point at.
+
+* 5. Scheme rules reference
+
+A rules file defines the =(kortr scenario)= module and exports =setup= and,
+optionally, =tick=.  A minimal complete file:
+
+#+begin_src scheme
+(define-module (kortr scenario)
+  #:use-module (kortr engine)
+  #:use-module (srfi srfi-1)
+  #:export (setup tick))
+
+(define (setup)
+  (set-realm-color! "aurora" "#3f7fd1")
+  (for-each (lambda (province)
+              (set-province-owner! province "aurora"))
+            '("northwatch" "frostmere" "westreach")))
+
+(define (tick _tick)
+  (unless (province-owner "highfen")
+    (set-province-owner! "highfen" "aurora")))
+#+end_src
+
+** Lifecycle
+
+1. Kortr reads =rules.scm=.
+2. It clears the previous =(kortr scenario)= module and its export interface,
+   so hooks from an earlier file cannot survive into this one.
+3. It evaluates the file.  The file must define the =(kortr scenario)= module;
+   otherwise loading fails with a clear error.
+4. It calls the exported =setup= procedure once.  A missing =setup= export is
+   an error.
+5. For each tick number 1…N it calls =tick= with that number.  If the module
+   exports no =tick=, the tick does nothing.
+6. Any Scheme exception becomes a Rust error that carries the exception
+   arguments written as Scheme.  The host process does not unwind through
+   Guile, and later calls on the same engine remain possible.
+
+Because the scenario module is reset on every load, loading a setup-only file
+after a file with =tick= really removes the old hook.
+
+** The =(kortr engine)= module
+
+| Procedure | Arguments | Result |
+|-----------+-----------+--------|
+| =(province-count)= | none | Number of provinces as an exact integer. |
+| =(province-keys)= | none | List of every province key, in map order. |
+| =(province-name key)= | key string | Display name, or =#f= for an unknown key or non-string. |
+| =(province-kind key)= | key string | ="land"=, ="sea"=, or =#f= for an unknown key or non-string. |
+| =(province-owner key)= | key string | Owning realm key, or =#f= when unowned or unknown. |
+| =(province-neighbors key)= | key string | List of neighbour keys (including explicit =link= neighbours), or =#f= for an unknown key. |
+| =(set-province-owner! key realm)= | two strings | =#t= on success, =#f= on an invalid key.  The realm is interned on first use. |
+| =(set-realm-color! realm "#rrggbb")= | key string, colour string | =#t= on success, =#f= on an invalid realm key or colour. |
+
+Rules for callbacks:
+
+- Every argument is validated before campaign state changes.  Invalid keys or
+  colours answer =#f=; they do not raise a Scheme exception.
+- Realm keys follow the same ASCII key rules as province keys.  A realm may be
+  coloured before it owns any province, and a province may be assigned to a
+  realm before that realm has a colour.
+- A realm with owned provinces but no chosen colour gets a stable fallback
+  colour derived from its key, so the map reads before the palette is set.
+- Callbacks never keep a pointer to Rust state after the call returns.  The
+  active campaign exists only for the duration of one synchronous Scheme call.
+
+The full demo rules in [[file:../examples/demo/rules.scm][examples/demo/rules.scm]]
+show a frontier search with =srfi srfi-1= functions.
+
+** Error messages
+
+#+begin_example
+kortr: scenario does not define the (kortr scenario) module
+kortr: scenario does not export a `setup` procedure
+kortr: Scheme raised an exception: (#f "Unbound variable: ~S" (mem) #f)
+#+end_example
+
+* 6. Command line reference
+
+#+begin_example
+kortr <SCENARIO_DIR> [OPTIONS]
+
+  --ticks <N>          Run N Scheme ticks after setup (default: 2)
+  --out <FILE.bmp>     Render the map after the ticks and write a BMP
+  --size <WxH>         Image size for --out (default: 1280x720)
+  --renderer <NAME>    auto, software, compatibility or native (default: auto)
+  -h, --help           Show this help
+  -V, --version        Show the version
+#+end_example
+
+| Option | Details |
+|--------+---------|
+| =--ticks N= | =N= is a whole number.  =0= runs =setup= only.  Ticks are numbered from 1. |
+| =--out FILE= | Writes an uncompressed 24-bit BMP after the last tick.  Without =--out=, no frame is rendered and the summary omits the =wrote:= line. |
+| =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels. |
+| =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
+| =-h=, =--help= | Prints usage and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.1.0= and exits with status 0. |
+
+Exit status is 0 on success and 2 for errors.  Errors are printed to standard
+error as =kortr: ...=.  Renderer selection happens before Guile starts, so an
+unavailable explicit =--renderer native= fails without running any rules.
+
+The examples below assume =target/release= is on =PATH= as shown in section 1.
+Without it, replace =kortr= with =./target/release/kortr=.
+
+Examples:
+
+#+begin_src sh
+# Setup only, no image
+kortr examples/demo --ticks 0
+
+# Render a 1080p image after three ticks
+kortr examples/demo --ticks 3 --size 1920x1080 --out /tmp/amber.bmp
+
+# Request software explicitly
+kortr examples/demo --renderer software --out /tmp/amber.bmp
+
+# Ask for a tier that is not built yet (exits 2 with a clear message)
+kortr examples/demo --renderer native
+#+end_src
+
+* 7. Output and picking
+
+- Frames are written as 24-bit uncompressed BMP, bottom-up rows, at the
+  requested =--size=.  The map keeps its aspect ratio, is centred, and spare
+  space becomes a dark background colour.
+- Frame limits are 8,192 pixels per side and 16,777,216 pixels total.  The CLI
+  checks both before rendering; the library checks them again.
+- An unwritable output path produces an error that includes the path, for
+  example =could not write /tmp: Is a directory (os error 21)=.
+- Picking is a lookup in the same 16-bit province ID buffer used for drawing.
+  In Rust, =Frame::province_at(x, y)= returns =Option<ProvinceId>= and
+  =Frame::pixel(x, y)= returns =Option<Rgb>=; the CLI does not yet expose a
+  click or hover interface.
+
+* 8. Using Kortr from Rust
+
+The crate is a library as well as a binary.  The main entry point is
+=Scenario=:
+
+#+begin_src rust
+use std::path::Path;
+use kortr::render::RendererRequest;
+use kortr::{OutputOptions, RunOptions, Scenario};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let scenario = Scenario::open(Path::new("examples/demo"))?;
+    let report = scenario.run(&RunOptions {
+        ticks: 2,
+        renderer: RendererRequest::Auto,
+        output: Some(OutputOptions {
+            width: 1280,
+            height: 720,
+            path: "/tmp/kortr-demo.bmp".into(),
+        }),
+    })?;
+
+    println!(
+        "{} provinces, {} owned, renderer {}",
+        report.provinces,
+        report.owned,
+        report.render_plan.tier.name()
+    );
+    Ok(())
+}
+#+end_src
+
+- =Scenario::run= uses =RendererHost::built_in()=, which registers only the
+  software backend.  =Scenario::run_with_host= lets a host that has probed real
+  adapters register GPU backends and drive the same scenario path.
+- =RunReport= carries the scenario name, province/realm/owned counts, tick
+  count, the chosen =RenderPlan=, the optional =Frame=, the written path and
+  the render duration.
+- Guile is global and thread-affine.  Create one =ScriptEngine= per process on
+  the thread that runs the game loop; the integration tests each use their own
+  process and a custom =main= for this reason.
+- The renderer contract is =MapRenderer= (=tier= and =render=).  Backends return
+  a =Frame= from =src/render/frame.rs=, and =write_bmp= is shared by every tier.
+  See [[file:rendering.org][Rendering & performance]] for the seam and quality
+  profiles.
+
+* 9. Troubleshooting
+
+| Symptom | Likely cause | What to do |
+|---------+--------------+------------|
+| Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
+| =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
+| Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.1.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =scenario does not define the (kortr scenario) module= | The rules file lacks =(define-module (kortr scenario) ...)= | Add the module definition; see the example above |
+| =scenario does not export a `setup` procedure= | The module does not export =setup=, or a reload file lacks it | Export =setup= from =(kortr scenario)= |
+| A tick does nothing after reloading a setup-only file | That file has no =tick= export | Expected: loading resets the scenario module and its exports |
+| =--size 8192x8192 is too large= | The frame exceeds 16,777,216 pixels | Choose a smaller size, for example 4096×4096 or 8192×2048 |
+| =line 7: ...= in a map error | The parser or topology check rejected that line | Fix the named directive, key, coordinate or link |
+| =link names unknown province= | A =link= names a key that no =province= declares | Check the spelling; links are resolved after all provinces are read |
+
+For more questions, read the [[file:faq.org][FAQ]] or open an
+[[https://github.com/jjba23/kortr/issues][issue]].

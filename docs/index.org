@@ -1,0 +1,74 @@
+#+title: Kortr documentation
+#+subtitle: every guide, reference and design note in one place
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+
+[[file:../README.org][README]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]] · [[file:../NEWS.org][Changelog]]
+
+Kortr is a free, map-first grand strategy engine: a Rust core holds the map,
+the campaign state and the pixels, while GNU Guile Scheme rules decide owners,
+colours and what each tick does.  This page is the map of the documentation.
+
+* Start here
+
+| If you want to... | Read |
+|-------------------+------|
+| Understand what Kortr is and why it exists | [[file:../README.org][README]] |
+| Install Kortr and render your first map | [[file:guide.org][User guide]] |
+| Learn the map format, the Scheme API and every CLI option | [[file:guide.org][User guide]] |
+| Know how the engine stays fast on weak and strong hardware | [[file:rendering.org][Rendering & performance]] |
+| Understand the internals and the long-term plan | [[file:architecture.org][Architecture]] |
+| Send a patch, map or backend | [[file:contributing.org][Contributing]] |
+| Get a quick answer about scope, GPUs or data | [[file:faq.org][FAQ]] |
+| See what changed in each release | [[file:../NEWS.org][Changelog]] |
+| Read the license | [[file:../LICENSE][MIT License]] |
+
+* The short version
+
+- *Maps* are plain text: =map.kortr= holds integer-coordinate polygons, optional
+  =link= lines for straits and islands, and stable ASCII keys.  Up to 65,535
+  provinces are supported.
+- *Rules* are Scheme: =rules.scm= defines =(kortr scenario)= and exports
+  =setup= and optionally =tick=.  The engine provides a small =(kortr engine)=
+  module of callbacks.
+- *Pictures* come from an always-available software renderer that uses the same
+  data path planned for the GPU tiers: a 16-bit province ID buffer, a palette,
+  neighbour comparison for borders, and picking from the same buffer.
+- *Hardware tiers* are chosen by policy: =auto= tries =native=, then
+  =compatibility=, then =software=.  Only the software tier is implemented in
+  0.1.0; the other two are contracts with a tested fallback ladder and backend
+  seam.
+
+* Documentation pages
+
+** [[file:guide.org][User guide]]
+
+The practical handbook: requirements, building, the first run, scenario layout,
+the complete =.kortr= map format, the =(kortr engine)= Scheme API, lifecycle
+and error rules, CLI reference, output limits, library use and troubleshooting.
+
+** [[file:rendering.org][Rendering & performance]]
+
+How Kortr draws a map for every kind of machine: the three tiers, the four
+quality profiles, memory budgets, the backend seam, the software renderer's
+pixel path, measured 5,000-province results and the targets for the GPU work.
+
+** [[file:architecture.org][Architecture]]
+
+The working design: layering and ownership, determinism rules, topology
+internals, tile encodings, the Scheme boundary and milestones M1–M4.
+
+** [[file:contributing.org][Contributing]]
+
+How to set up a development checkout, run every check, find the right source
+file, add a map, callback or renderer backend, and cut a release.
+
+** [[file:faq.org][FAQ]]
+
+Direct answers to the questions new readers ask first.
+
+** [[file:../NEWS.org][Changelog]]
+
+Notable changes per release, newest first.
