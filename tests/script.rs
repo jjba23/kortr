@@ -57,24 +57,24 @@ fn province(map: &Map, key: &str) -> Result<ProvinceId, String> {
 fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
     let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
-    check_eq(map.name(), "The Low Countries", "map name")?;
-    check_eq(map.len(), 89, "province count")?;
-    check_eq(map.width(), 3600, "map width")?;
-    check_eq(map.height(), 2880, "map height")?;
+    check_eq(map.name(), "Europe", "map name")?;
+    check_eq(map.len(), 216, "province count")?;
+    check_eq(map.width(), 6680, "map width")?;
+    check_eq(map.height(), 9340, "map height")?;
     check_eq(map.primary_language(), Some("en"), "map primary language")?;
     check_eq(
         map.name_for(&Viewer::default()),
-        "The Low Countries",
+        "Europe",
         "default map name",
     )?;
     check_eq(
         map.name_for(&Viewer::new(["nl"])),
-        "De Lage Landen",
+        "Europa",
         "Dutch map name",
     )?;
     check_eq(
         map.name_for(&Viewer::new(["fy"])),
-        "De Lege Lannen",
+        "Jeropa",
         "Frisian map name",
     )?;
     check_eq(
@@ -166,7 +166,7 @@ fn run() -> Result<(), String> {
     )?;
     check_eq(
         map.name_for(&Viewer::new(["pl"])),
-        "Niderlandy",
+        "Europa",
         "Polish map name",
     )?;
     check_eq(
@@ -203,6 +203,180 @@ fn run() -> Result<(), String> {
         map.province_exonym("lower_silesia", "pl"),
         None,
         "Polish is an own language of Lower Silesia",
+    )?;
+
+    // France, the Alpine countries, Italy, Iberia and Scandinavia bring their
+    // own endonyms, co-official names and exonyms.
+    check_eq(
+        map.province_endonym("brittany"),
+        Some("Bretagne"),
+        "Brittany endonym",
+    )?;
+    check_eq(
+        map.province_name_in("brittany", "br"),
+        Some("Breizh"),
+        "Breton name for Brittany",
+    )?;
+    check_eq(
+        map.province_exonym("brittany", "br"),
+        None,
+        "Breton is an own language of Brittany",
+    )?;
+    check_eq(
+        map.province_name_in("brittany", "en"),
+        Some("Brittany"),
+        "English name for Brittany",
+    )?;
+    check_eq(
+        map.province_exonym("alsace", "de"),
+        Some("Elsass"),
+        "German exonym for Alsace",
+    )?;
+    check_eq(
+        map.province_endonym("corse"),
+        Some("Corse"),
+        "Corsica endonym",
+    )?;
+    check_eq(
+        map.province_exonym("corse", "de"),
+        Some("Korsika"),
+        "German exonym for Corsica",
+    )?;
+    check_eq(map.province_endonym("wien"), Some("Wien"), "Vienna endonym")?;
+    check_eq(
+        map.province_exonym("wien", "fr"),
+        Some("Vienne"),
+        "French exonym for Vienna",
+    )?;
+    check_eq(
+        map.province_name_in("niederosterreich", "en"),
+        Some("Lower Austria"),
+        "English name for Lower Austria",
+    )?;
+    check_eq(
+        map.province_endonym("praha"),
+        Some("Praha"),
+        "Prague endonym",
+    )?;
+    check_eq(
+        map.province_exonym("praha", "de"),
+        Some("Prag"),
+        "German exonym for Prague",
+    )?;
+    check_eq(
+        map.province_endonym("budapest"),
+        Some("Budapest"),
+        "Budapest endonym",
+    )?;
+    check_eq(
+        map.province_exonym("kozep_dunantul", "de"),
+        Some("Mitteltransdanubien"),
+        "German exonym for Central Transdanubia",
+    )?;
+    check_eq(
+        map.province_endonym("jadranska_hrvatska"),
+        Some("Jadranska Hrvatska"),
+        "Adriatic Croatia endonym",
+    )?;
+    check_eq(
+        map.province_endonym("lombardia"),
+        Some("Lombardia"),
+        "Lombardy endonym",
+    )?;
+    check_eq(
+        map.province_exonym("lombardia", "de"),
+        Some("Lombardei"),
+        "German exonym for Lombardy",
+    )?;
+    check_eq(
+        map.province_name_in("puglia", "en"),
+        Some("Apulia"),
+        "English name for Apulia",
+    )?;
+    check_eq(
+        map.province_endonym("bolzano"),
+        Some("Bolzano"),
+        "South Tyrol endonym",
+    )?;
+    check_eq(
+        map.province_name_in("bolzano", "de"),
+        Some("Bozen"),
+        "German name for South Tyrol",
+    )?;
+    check_eq(
+        map.province_endonym("cataluna"),
+        Some("Cataluña"),
+        "Catalonia Spanish endonym",
+    )?;
+    check_eq(
+        map.province_name_in("cataluna", "ca"),
+        Some("Catalunya"),
+        "Catalan name for Catalonia",
+    )?;
+    check_eq(
+        map.province_exonym("cataluna", "fr"),
+        Some("Catalogne"),
+        "French exonym for Catalonia",
+    )?;
+    check_eq(
+        map.province_endonym("pais_vasco"),
+        Some("País Vasco"),
+        "Basque Country endonym",
+    )?;
+    check_eq(
+        map.province_name_in("pais_vasco", "eu"),
+        Some("Euskadi"),
+        "Basque name for the Basque Country",
+    )?;
+    check_eq(
+        map.province_name_in("illes_balears", "en"),
+        Some("Balearic Islands"),
+        "English name for the Balearic Islands",
+    )?;
+    check_eq(
+        map.province_endonym("norte"),
+        Some("Norte"),
+        "North Portugal endonym",
+    )?;
+    check_eq(
+        map.province_exonym("lisboa", "de"),
+        Some("Großraum Lissabon"),
+        "German exonym for Lisbon",
+    )?;
+    check_eq(
+        map.province_endonym("stockholm"),
+        Some("Stockholm"),
+        "Stockholm endonym",
+    )?;
+    check_eq(
+        map.province_exonym("sydsverige", "de"),
+        Some("Südschweden"),
+        "German exonym for South Sweden",
+    )?;
+    check_eq(
+        map.province_name_in("vestlandet", "en"),
+        Some("Western Norway"),
+        "English name for Western Norway",
+    )?;
+    check_eq(
+        map.province_endonym("vestlandet"),
+        Some("Vestlandet"),
+        "Western Norway endonym",
+    )?;
+    check_eq(
+        map.province_name_in("helsinki_uusimaa", "sv"),
+        Some("Helsingfors-Nyland"),
+        "Swedish name for Helsinki-Uusimaa",
+    )?;
+    check_eq(
+        map.province_exonym("etela_suomi", "de"),
+        Some("Südfinnland"),
+        "German exonym for South Finland",
+    )?;
+    check_eq(
+        map.province_endonym("not_a_province"),
+        None,
+        "unknown province has no endonym",
     )?;
 
     check_eq(map.year(), Some(2024), "map reference year")?;
@@ -740,6 +914,227 @@ fn run() -> Result<(), String> {
         "early-modern Silesia religion",
     )?;
 
+    // The countries added for the wider map carry the same dated data: modern
+    // country, culture, religion, inhabitants, divisions and three eras.
+    let modern_brittany = map
+        .province_data("brittany")
+        .ok_or_else(|| "brittany has no province data".to_owned())?;
+    check_eq(
+        modern_brittany.country.as_deref(),
+        Some("france"),
+        "modern Brittany country",
+    )?;
+    check_eq(
+        modern_brittany.culture.as_deref(),
+        Some("french"),
+        "modern Brittany culture",
+    )?;
+    check_eq(
+        modern_brittany.religion.as_deref(),
+        Some("secular"),
+        "modern Brittany religion",
+    )?;
+    check_eq(
+        modern_brittany.divisions.len(),
+        4,
+        "modern Brittany divisions",
+    )?;
+    check_eq(
+        modern_brittany.divisions[0].name.as_str(),
+        "Rennes",
+        "modern Brittany capital",
+    )?;
+    check_eq(
+        modern_brittany.divisions[0].local_kind.as_deref(),
+        Some("commune"),
+        "modern Brittany local kind",
+    )?;
+    check_eq(
+        modern_brittany.divisions[0].role.as_deref(),
+        Some("regional-capital"),
+        "modern Brittany capital role",
+    )?;
+    let roman_brittany = map
+        .province_data_at("brittany", 100)
+        .ok_or_else(|| "brittany has no data at year 100".to_owned())?;
+    check_eq(
+        roman_brittany.country.as_deref(),
+        Some("armorica"),
+        "Roman Brittany country",
+    )?;
+    check_eq(
+        roman_brittany.culture.as_deref(),
+        Some("celtic"),
+        "Roman Brittany culture",
+    )?;
+    let medieval_brittany = map
+        .province_data_at("brittany", 1200)
+        .ok_or_else(|| "brittany has no data at year 1200".to_owned())?;
+    check_eq(
+        medieval_brittany.country.as_deref(),
+        Some("duchy_of_brittany"),
+        "medieval Brittany country",
+    )?;
+    check_eq(
+        medieval_brittany.divisions[0].name.as_str(),
+        "Duchy of Brittany",
+        "medieval Brittany division",
+    )?;
+    let modern_lombardy = map
+        .province_data("lombardia")
+        .ok_or_else(|| "lombardia has no province data".to_owned())?;
+    check_eq(
+        modern_lombardy.country.as_deref(),
+        Some("italy"),
+        "modern Lombardy country",
+    )?;
+    check_eq(
+        modern_lombardy.divisions[0].local_kind.as_deref(),
+        Some("comune"),
+        "modern Lombardy local kind",
+    )?;
+    check_eq(
+        modern_lombardy.divisions[0].name.as_str(),
+        "Milano",
+        "modern Lombardy capital",
+    )?;
+    let roman_lombardy = map
+        .province_data_at("lombardia", 100)
+        .ok_or_else(|| "lombardia has no data at year 100".to_owned())?;
+    check_eq(
+        roman_lombardy.divisions[0].name.as_str(),
+        "Civitas Mediolanensis",
+        "Roman Lombardy division",
+    )?;
+    let modern_catalonia = map
+        .province_data("cataluna")
+        .ok_or_else(|| "cataluna has no province data".to_owned())?;
+    check_eq(
+        modern_catalonia.country.as_deref(),
+        Some("spain"),
+        "modern Catalonia country",
+    )?;
+    check_eq(
+        modern_catalonia.divisions.len(),
+        4,
+        "modern Catalonia divisions",
+    )?;
+    check_eq(
+        modern_catalonia.divisions[0].name.as_str(),
+        "Barcelona",
+        "modern Catalonia capital",
+    )?;
+    check_eq(
+        modern_catalonia.divisions[0].role.as_deref(),
+        Some("regional-capital"),
+        "modern Catalonia capital role",
+    )?;
+    let medieval_catalonia = map
+        .province_data_at("cataluna", 1200)
+        .ok_or_else(|| "cataluna has no data at year 1200".to_owned())?;
+    check_eq(
+        medieval_catalonia.country.as_deref(),
+        Some("crown_of_aragon"),
+        "medieval Catalonia country",
+    )?;
+    let early_catalonia = map
+        .province_data_at("cataluna", 1700)
+        .ok_or_else(|| "cataluna has no data at year 1700".to_owned())?;
+    check_eq(
+        early_catalonia.country.as_deref(),
+        Some("crown_of_spain"),
+        "early-modern Catalonia country",
+    )?;
+    let modern_stockholm = map
+        .province_data("stockholm")
+        .ok_or_else(|| "stockholm has no province data".to_owned())?;
+    check_eq(
+        modern_stockholm.country.as_deref(),
+        Some("sweden"),
+        "modern Stockholm country",
+    )?;
+    check_eq(
+        modern_stockholm.divisions[0].role.as_deref(),
+        Some("national-capital"),
+        "modern Stockholm capital role",
+    )?;
+    let medieval_scania = map
+        .province_data_at("sydsverige", 1200)
+        .ok_or_else(|| "sydsverige has no data at year 1200".to_owned())?;
+    check_eq(
+        medieval_scania.country.as_deref(),
+        Some("kingdom_of_denmark"),
+        "medieval Scania country",
+    )?;
+    let early_stockholm = map
+        .province_data_at("stockholm", 1700)
+        .ok_or_else(|| "stockholm has no data at year 1700".to_owned())?;
+    check_eq(
+        early_stockholm.country.as_deref(),
+        Some("swedish_empire"),
+        "early-modern Stockholm country",
+    )?;
+    check_eq(
+        early_stockholm.religion.as_deref(),
+        Some("lutheran"),
+        "early-modern Stockholm religion",
+    )?;
+    let modern_finland = map
+        .province_data("helsinki_uusimaa")
+        .ok_or_else(|| "helsinki_uusimaa has no province data".to_owned())?;
+    check_eq(
+        modern_finland.country.as_deref(),
+        Some("finland"),
+        "modern Helsinki-Uusimaa country",
+    )?;
+    check_eq(
+        modern_finland.divisions[0].local_kind.as_deref(),
+        Some("kunta"),
+        "modern Helsinki-Uusimaa local kind",
+    )?;
+    let modern_austria = map
+        .province_data("wien")
+        .ok_or_else(|| "wien has no province data".to_owned())?;
+    check_eq(
+        modern_austria.country.as_deref(),
+        Some("austria"),
+        "modern Vienna country",
+    )?;
+    let early_hungary = map
+        .province_data_at("budapest", 1600)
+        .ok_or_else(|| "budapest has no data at year 1600".to_owned())?;
+    check_eq(
+        early_hungary.country.as_deref(),
+        Some("ottoman_empire"),
+        "early-modern Budapest country",
+    )?;
+    check_eq(
+        early_hungary.religion.as_deref(),
+        Some("muslim"),
+        "early-modern Budapest religion",
+    )?;
+    check_eq(
+        early_hungary.divisions[0].name.as_str(),
+        "Budin Eyalet",
+        "early-modern Budapest division",
+    )?;
+    let medieval_switzerland = map
+        .province_data_at("zurich", 1200)
+        .ok_or_else(|| "zurich has no data at year 1200".to_owned())?;
+    check_eq(
+        medieval_switzerland.country.as_deref(),
+        Some("old_swiss_confederacy"),
+        "medieval Zurich country",
+    )?;
+    let early_lisbon = map
+        .province_data_at("lisboa", 1700)
+        .ok_or_else(|| "lisboa has no data at year 1700".to_owned())?;
+    check_eq(
+        early_lisbon.country.as_deref(),
+        Some("kingdom_of_portugal"),
+        "early-modern Lisbon country",
+    )?;
+
     let neighbours = |key: &str| -> Result<Vec<String>, String> {
         let id = province(&map, key)?;
         let province = map
@@ -753,70 +1148,146 @@ fn run() -> Result<(), String> {
     };
 
     // Lock the whole neighbour graph: shared-edge land borders between all
-    // 84 land provinces, links across straits and sea zones, enclave holes
-    // (Brussels, Antwerp, Berlin, Bremen, and the Polish NUTS holes) and the
-    // shared seams of the five sea zones.
+    // 208 land provinces, links across straits and sea zones (including the
+    // island crossings to Corsica, Sardinia, Sicily, the Balearic Islands and
+    // Zealand's crossing to Scania), enclave holes (Brussels, Antwerp, Berlin,
+    // Bremen, Budapest and the Polish NUTS holes) and the shared seams of the
+    // eight sea zones.
     let topology: &[(&str, &[&str])] = &[
+        (
+            "atlantic_sea",
+            &[
+                "alentejo",
+                "algarve",
+                "andalucia",
+                "aquitaine",
+                "asturias",
+                "basse_normandie",
+                "brittany",
+                "cantabria",
+                "centro",
+                "galicia",
+                "haute_normandie",
+                "lisboa",
+                "mediterranean_sea",
+                "norte",
+                "north_sea",
+                "norwegian_sea",
+                "pais_vasco",
+                "pays_de_la_loire",
+                "poitou_charentes",
+            ],
+        ),
+        (
+            "norwegian_sea",
+            &[
+                "atlantic_sea",
+                "barents_sea",
+                "nord_norge",
+                "north_sea",
+                "trondelag",
+            ],
+        ),
         (
             "north_sea",
             &[
+                "agder",
+                "atlantic_sea",
                 "baltic_sea",
-                "kattegat",
+                "friesland",
+                "groningen",
+                "haute_normandie",
+                "hovedstaden",
+                "lueneburg",
                 "midtjylland",
                 "noord_holland",
+                "nord_pas_de_calais",
                 "nordjylland",
-                "skagerrak",
+                "norwegian_sea",
+                "oslo_og_viken",
+                "picardie",
+                "schleswig_holstein",
+                "sjaelland",
                 "syddanmark",
-                "wadden_sea",
+                "vestlandet",
+                "weser_ems",
                 "west_vlaanderen",
                 "zeeland",
                 "zuid_holland",
             ],
         ),
         (
-            "wadden_sea",
-            &[
-                "baltic_sea",
-                "friesland",
-                "groningen",
-                "noord_holland",
-                "north_sea",
-                "schleswig_holstein",
-                "weser_ems",
-            ],
-        ),
-        ("skagerrak", &["kattegat", "nordjylland", "north_sea"]),
-        (
-            "kattegat",
-            &[
-                "baltic_sea",
-                "hovedstaden",
-                "midtjylland",
-                "nordjylland",
-                "north_sea",
-                "sjaelland",
-                "skagerrak",
-            ],
-        ),
-        (
             "baltic_sea",
             &[
+                "etela_suomi",
+                "helsinki_uusimaa",
                 "hovedstaden",
-                "kattegat",
+                "lansi_suomi",
                 "mecklenburg_vorpommern",
+                "mellersta_norrland",
+                "norra_mellansverige",
                 "north_sea",
+                "ostra_mellansverige",
+                "ovre_norrland",
+                "pohjois_ja_ita_suomi",
                 "pomerania",
                 "schleswig_holstein",
                 "sjaelland",
+                "smaland_med_oarna",
+                "stockholm",
                 "syddanmark",
-                "wadden_sea",
+                "sydsverige",
+                "vastsverige",
                 "warmia_masuria",
                 "west_pomerania",
             ],
         ),
         (
+            "barents_sea",
+            &[
+                "black_sea",
+                "nord_norge",
+                "norwegian_sea",
+                "pohjois_ja_ita_suomi",
+            ],
+        ),
+        ("black_sea", &["aegean_sea", "barents_sea"]),
+        (
+            "mediterranean_sea",
+            &[
+                "abruzzo",
+                "aegean_sea",
+                "andalucia",
+                "atlantic_sea",
+                "basilicata",
+                "calabria",
+                "campania",
+                "cataluna",
+                "comunitat_valenciana",
+                "corse",
+                "emilia_romagna",
+                "friuli_venezia_giulia",
+                "illes_balears",
+                "jadranska_hrvatska",
+                "languedoc_roussillon",
+                "lazio",
+                "liguria",
+                "marche",
+                "molise",
+                "provence_alpes_cote_d_azur",
+                "puglia",
+                "region_de_murcia",
+                "sardegna",
+                "sicilia",
+                "toscana",
+                "veneto",
+                "zahodna_slovenija",
+            ],
+        ),
+        ("aegean_sea", &["black_sea", "mediterranean_sea"]),
+        (
             "groningen",
-            &["drenthe", "friesland", "wadden_sea", "weser_ems"],
+            &["drenthe", "friesland", "north_sea", "weser_ems"],
         ),
         (
             "friesland",
@@ -825,8 +1296,8 @@ fn run() -> Result<(), String> {
                 "flevoland",
                 "groningen",
                 "noord_holland",
+                "north_sea",
                 "overijssel",
-                "wadden_sea",
             ],
         ),
         (
@@ -878,7 +1349,6 @@ fn run() -> Result<(), String> {
                 "friesland",
                 "north_sea",
                 "utrecht",
-                "wadden_sea",
                 "zuid_holland",
             ],
         ),
@@ -970,7 +1440,13 @@ fn run() -> Result<(), String> {
         ),
         (
             "west_vlaanderen",
-            &["hainaut", "north_sea", "oost_vlaanderen", "zeeland"],
+            &[
+                "hainaut",
+                "nord_pas_de_calais",
+                "north_sea",
+                "oost_vlaanderen",
+                "zeeland",
+            ],
         ),
         (
             "brabant_wallon",
@@ -980,8 +1456,11 @@ fn run() -> Result<(), String> {
             "hainaut",
             &[
                 "brabant_wallon",
+                "champagne_ardenne",
                 "namur",
+                "nord_pas_de_calais",
                 "oost_vlaanderen",
+                "picardie",
                 "vlaams_brabant",
                 "west_vlaanderen",
             ],
@@ -1000,20 +1479,38 @@ fn run() -> Result<(), String> {
                 "vlaams_brabant",
             ],
         ),
-        ("luxembourg_be", &["liege", "luxembourg", "namur"]),
+        (
+            "luxembourg_be",
+            &[
+                "champagne_ardenne",
+                "liege",
+                "lorraine",
+                "luxembourg",
+                "namur",
+            ],
+        ),
         (
             "namur",
-            &["brabant_wallon", "hainaut", "liege", "luxembourg_be"],
+            &[
+                "brabant_wallon",
+                "champagne_ardenne",
+                "hainaut",
+                "liege",
+                "luxembourg_be",
+            ],
         ),
         ("brussels", &["vlaams_brabant"]),
         (
             "luxembourg",
-            &["liege", "luxembourg_be", "saarland", "trier"],
+            &["liege", "lorraine", "luxembourg_be", "saarland", "trier"],
         ),
-        ("hovedstaden", &["baltic_sea", "kattegat", "sjaelland"]),
+        (
+            "hovedstaden",
+            &["baltic_sea", "north_sea", "sjaelland", "sydsverige"],
+        ),
         (
             "sjaelland",
-            &["baltic_sea", "hovedstaden", "kattegat", "syddanmark"],
+            &["baltic_sea", "hovedstaden", "north_sea", "syddanmark"],
         ),
         (
             "syddanmark",
@@ -1025,14 +1522,8 @@ fn run() -> Result<(), String> {
                 "sjaelland",
             ],
         ),
-        (
-            "midtjylland",
-            &["kattegat", "nordjylland", "north_sea", "syddanmark"],
-        ),
-        (
-            "nordjylland",
-            &["kattegat", "midtjylland", "north_sea", "skagerrak"],
-        ),
+        ("midtjylland", &["nordjylland", "north_sea", "syddanmark"]),
+        ("nordjylland", &["midtjylland", "north_sea"]),
         (
             "weser_ems",
             &[
@@ -1043,8 +1534,8 @@ fn run() -> Result<(), String> {
                 "hanover",
                 "lueneburg",
                 "muenster",
+                "north_sea",
                 "overijssel",
-                "wadden_sea",
             ],
         ),
         (
@@ -1054,8 +1545,8 @@ fn run() -> Result<(), String> {
                 "hamburg",
                 "lueneburg",
                 "mecklenburg_vorpommern",
+                "north_sea",
                 "syddanmark",
-                "wadden_sea",
             ],
         ),
         ("hamburg", &["lueneburg", "schleswig_holstein"]),
@@ -1068,6 +1559,7 @@ fn run() -> Result<(), String> {
                 "hamburg",
                 "hanover",
                 "mecklenburg_vorpommern",
+                "north_sea",
                 "saxony_anhalt",
                 "schleswig_holstein",
                 "weser_ems",
@@ -1141,11 +1633,19 @@ fn run() -> Result<(), String> {
                 "leipzig",
                 "lower_silesia",
                 "lubusz",
+                "severovychod",
+                "severozapad",
             ],
         ),
         (
             "chemnitz",
-            &["dresden", "leipzig", "thuringia", "upper_franconia"],
+            &[
+                "dresden",
+                "leipzig",
+                "severozapad",
+                "thuringia",
+                "upper_franconia",
+            ],
         ),
         (
             "thuringia",
@@ -1234,7 +1734,14 @@ fn run() -> Result<(), String> {
         ),
         (
             "rhenish_hesse_palatinate",
-            &["darmstadt", "karlsruhe", "koblenz", "saarland"],
+            &[
+                "alsace",
+                "darmstadt",
+                "karlsruhe",
+                "koblenz",
+                "lorraine",
+                "saarland",
+            ],
         ),
         (
             "koblenz",
@@ -1254,11 +1761,18 @@ fn run() -> Result<(), String> {
         ),
         (
             "saarland",
-            &["koblenz", "luxembourg", "rhenish_hesse_palatinate", "trier"],
+            &[
+                "koblenz",
+                "lorraine",
+                "luxembourg",
+                "rhenish_hesse_palatinate",
+                "trier",
+            ],
         ),
         (
             "karlsruhe",
             &[
+                "alsace",
                 "darmstadt",
                 "freiburg",
                 "lower_franconia",
@@ -1277,18 +1791,30 @@ fn run() -> Result<(), String> {
                 "tuebingen",
             ],
         ),
-        ("freiburg", &["karlsruhe", "tuebingen"]),
+        (
+            "freiburg",
+            &[
+                "alsace",
+                "karlsruhe",
+                "nordwestschweiz",
+                "ostschweiz",
+                "tuebingen",
+                "zurich",
+            ],
+        ),
         (
             "tuebingen",
-            &["freiburg", "karlsruhe", "stuttgart", "swabia"],
+            &["freiburg", "karlsruhe", "ostschweiz", "stuttgart", "swabia"],
         ),
         (
             "swabia",
             &[
                 "middle_franconia",
                 "stuttgart",
+                "tirol",
                 "tuebingen",
                 "upper_bavaria",
+                "vorarlberg",
             ],
         ),
         (
@@ -1320,6 +1846,7 @@ fn run() -> Result<(), String> {
                 "chemnitz",
                 "lower_franconia",
                 "middle_franconia",
+                "severozapad",
                 "thuringia",
                 "upper_palatinate",
             ],
@@ -1327,19 +1854,32 @@ fn run() -> Result<(), String> {
         (
             "upper_palatinate",
             &[
+                "jihozapad",
                 "lower_bavaria",
                 "middle_franconia",
+                "severozapad",
                 "upper_bavaria",
                 "upper_franconia",
             ],
         ),
-        ("lower_bavaria", &["upper_bavaria", "upper_palatinate"]),
+        (
+            "lower_bavaria",
+            &[
+                "jihozapad",
+                "oberosterreich",
+                "upper_bavaria",
+                "upper_palatinate",
+            ],
+        ),
         (
             "upper_bavaria",
             &[
                 "lower_bavaria",
                 "middle_franconia",
+                "oberosterreich",
+                "salzburg",
                 "swabia",
+                "tirol",
                 "upper_palatinate",
             ],
         ),
@@ -1437,14 +1977,47 @@ fn run() -> Result<(), String> {
         ),
         (
             "lower_silesia",
-            &["dresden", "greater_poland", "lubusz", "opole"],
+            &[
+                "dresden",
+                "greater_poland",
+                "lubusz",
+                "opole",
+                "severovychod",
+                "stredni_morava",
+            ],
         ),
         (
             "opole",
-            &["greater_poland", "lodz", "lower_silesia", "silesia"],
+            &[
+                "greater_poland",
+                "lodz",
+                "lower_silesia",
+                "moravskoslezsko",
+                "silesia",
+                "stredni_morava",
+            ],
         ),
-        ("silesia", &["holy_cross", "lesser_poland", "lodz", "opole"]),
-        ("lesser_poland", &["holy_cross", "silesia", "subcarpathia"]),
+        (
+            "silesia",
+            &[
+                "holy_cross",
+                "lesser_poland",
+                "lodz",
+                "moravskoslezsko",
+                "opole",
+                "stredne_slovensko",
+            ],
+        ),
+        (
+            "lesser_poland",
+            &[
+                "holy_cross",
+                "silesia",
+                "stredne_slovensko",
+                "subcarpathia",
+                "vychodne_slovensko",
+            ],
+        ),
         (
             "holy_cross",
             &[
@@ -1456,7 +2029,1107 @@ fn run() -> Result<(), String> {
                 "subcarpathia",
             ],
         ),
-        ("subcarpathia", &["holy_cross", "lesser_poland", "lublin"]),
+        (
+            "subcarpathia",
+            &[
+                "holy_cross",
+                "lesser_poland",
+                "lublin",
+                "vychodne_slovensko",
+            ],
+        ),
+        (
+            "ile_de_france",
+            &[
+                "bourgogne",
+                "centre_val_de_loire",
+                "champagne_ardenne",
+                "haute_normandie",
+                "picardie",
+            ],
+        ),
+        (
+            "centre_val_de_loire",
+            &[
+                "auvergne",
+                "basse_normandie",
+                "bourgogne",
+                "haute_normandie",
+                "ile_de_france",
+                "limousin",
+                "pays_de_la_loire",
+                "poitou_charentes",
+            ],
+        ),
+        (
+            "bourgogne",
+            &[
+                "auvergne",
+                "centre_val_de_loire",
+                "champagne_ardenne",
+                "franche_comte",
+                "ile_de_france",
+                "rhone_alpes",
+            ],
+        ),
+        (
+            "franche_comte",
+            &[
+                "alsace",
+                "bourgogne",
+                "champagne_ardenne",
+                "espace_mittelland",
+                "lorraine",
+                "region_lemanique",
+                "rhone_alpes",
+            ],
+        ),
+        (
+            "basse_normandie",
+            &[
+                "atlantic_sea",
+                "brittany",
+                "centre_val_de_loire",
+                "haute_normandie",
+                "pays_de_la_loire",
+            ],
+        ),
+        (
+            "haute_normandie",
+            &[
+                "atlantic_sea",
+                "basse_normandie",
+                "centre_val_de_loire",
+                "ile_de_france",
+                "north_sea",
+                "picardie",
+            ],
+        ),
+        (
+            "nord_pas_de_calais",
+            &["hainaut", "north_sea", "picardie", "west_vlaanderen"],
+        ),
+        (
+            "picardie",
+            &[
+                "champagne_ardenne",
+                "hainaut",
+                "haute_normandie",
+                "ile_de_france",
+                "nord_pas_de_calais",
+                "north_sea",
+            ],
+        ),
+        (
+            "alsace",
+            &[
+                "espace_mittelland",
+                "franche_comte",
+                "freiburg",
+                "karlsruhe",
+                "lorraine",
+                "nordwestschweiz",
+                "rhenish_hesse_palatinate",
+            ],
+        ),
+        (
+            "champagne_ardenne",
+            &[
+                "bourgogne",
+                "franche_comte",
+                "hainaut",
+                "ile_de_france",
+                "lorraine",
+                "luxembourg_be",
+                "namur",
+                "picardie",
+            ],
+        ),
+        (
+            "lorraine",
+            &[
+                "alsace",
+                "champagne_ardenne",
+                "franche_comte",
+                "luxembourg",
+                "luxembourg_be",
+                "rhenish_hesse_palatinate",
+                "saarland",
+            ],
+        ),
+        (
+            "pays_de_la_loire",
+            &[
+                "atlantic_sea",
+                "basse_normandie",
+                "brittany",
+                "centre_val_de_loire",
+                "poitou_charentes",
+            ],
+        ),
+        (
+            "brittany",
+            &["atlantic_sea", "basse_normandie", "pays_de_la_loire"],
+        ),
+        (
+            "aquitaine",
+            &[
+                "aragon",
+                "atlantic_sea",
+                "limousin",
+                "midi_pyrenees",
+                "navarra",
+                "pais_vasco",
+                "poitou_charentes",
+            ],
+        ),
+        (
+            "limousin",
+            &[
+                "aquitaine",
+                "auvergne",
+                "centre_val_de_loire",
+                "midi_pyrenees",
+                "poitou_charentes",
+            ],
+        ),
+        (
+            "poitou_charentes",
+            &[
+                "aquitaine",
+                "atlantic_sea",
+                "centre_val_de_loire",
+                "limousin",
+                "pays_de_la_loire",
+            ],
+        ),
+        (
+            "languedoc_roussillon",
+            &[
+                "auvergne",
+                "cataluna",
+                "mediterranean_sea",
+                "midi_pyrenees",
+                "provence_alpes_cote_d_azur",
+                "rhone_alpes",
+            ],
+        ),
+        (
+            "midi_pyrenees",
+            &[
+                "aquitaine",
+                "aragon",
+                "auvergne",
+                "cataluna",
+                "languedoc_roussillon",
+                "limousin",
+            ],
+        ),
+        (
+            "auvergne",
+            &[
+                "bourgogne",
+                "centre_val_de_loire",
+                "languedoc_roussillon",
+                "limousin",
+                "midi_pyrenees",
+                "rhone_alpes",
+            ],
+        ),
+        (
+            "rhone_alpes",
+            &[
+                "auvergne",
+                "bourgogne",
+                "franche_comte",
+                "languedoc_roussillon",
+                "piemonte",
+                "provence_alpes_cote_d_azur",
+                "region_lemanique",
+                "valle_d_aosta",
+            ],
+        ),
+        (
+            "provence_alpes_cote_d_azur",
+            &[
+                "corse",
+                "languedoc_roussillon",
+                "liguria",
+                "mediterranean_sea",
+                "piemonte",
+                "rhone_alpes",
+            ],
+        ),
+        (
+            "corse",
+            &[
+                "mediterranean_sea",
+                "provence_alpes_cote_d_azur",
+                "sardegna",
+            ],
+        ),
+        (
+            "region_lemanique",
+            &[
+                "espace_mittelland",
+                "franche_comte",
+                "piemonte",
+                "rhone_alpes",
+                "ticino",
+                "valle_d_aosta",
+                "zentralschweiz",
+            ],
+        ),
+        (
+            "espace_mittelland",
+            &[
+                "alsace",
+                "franche_comte",
+                "nordwestschweiz",
+                "region_lemanique",
+                "zentralschweiz",
+            ],
+        ),
+        (
+            "nordwestschweiz",
+            &[
+                "alsace",
+                "espace_mittelland",
+                "freiburg",
+                "zentralschweiz",
+                "zurich",
+            ],
+        ),
+        (
+            "zurich",
+            &[
+                "freiburg",
+                "nordwestschweiz",
+                "ostschweiz",
+                "zentralschweiz",
+            ],
+        ),
+        (
+            "ostschweiz",
+            &[
+                "bolzano",
+                "freiburg",
+                "lombardia",
+                "ticino",
+                "tirol",
+                "tuebingen",
+                "vorarlberg",
+                "zentralschweiz",
+                "zurich",
+            ],
+        ),
+        (
+            "zentralschweiz",
+            &[
+                "espace_mittelland",
+                "nordwestschweiz",
+                "ostschweiz",
+                "region_lemanique",
+                "ticino",
+                "zurich",
+            ],
+        ),
+        (
+            "ticino",
+            &[
+                "lombardia",
+                "ostschweiz",
+                "piemonte",
+                "region_lemanique",
+                "zentralschweiz",
+            ],
+        ),
+        (
+            "burgenland",
+            &[
+                "bratislava_region",
+                "niederosterreich",
+                "nyugat_dunantul",
+                "steiermark",
+                "vzhodna_slovenija",
+            ],
+        ),
+        (
+            "niederosterreich",
+            &[
+                "bratislava_region",
+                "burgenland",
+                "jihovychod",
+                "jihozapad",
+                "oberosterreich",
+                "steiermark",
+                "wien",
+                "zapadne_slovensko",
+            ],
+        ),
+        ("wien", &["niederosterreich"]),
+        (
+            "karnten",
+            &[
+                "friuli_venezia_giulia",
+                "salzburg",
+                "steiermark",
+                "tirol",
+                "veneto",
+                "vzhodna_slovenija",
+                "zahodna_slovenija",
+            ],
+        ),
+        (
+            "steiermark",
+            &[
+                "burgenland",
+                "karnten",
+                "niederosterreich",
+                "oberosterreich",
+                "salzburg",
+                "vzhodna_slovenija",
+            ],
+        ),
+        (
+            "oberosterreich",
+            &[
+                "jihozapad",
+                "lower_bavaria",
+                "niederosterreich",
+                "salzburg",
+                "steiermark",
+                "upper_bavaria",
+            ],
+        ),
+        (
+            "salzburg",
+            &[
+                "bolzano",
+                "karnten",
+                "oberosterreich",
+                "steiermark",
+                "tirol",
+                "upper_bavaria",
+            ],
+        ),
+        (
+            "tirol",
+            &[
+                "bolzano",
+                "karnten",
+                "ostschweiz",
+                "salzburg",
+                "swabia",
+                "upper_bavaria",
+                "veneto",
+                "vorarlberg",
+            ],
+        ),
+        ("vorarlberg", &["ostschweiz", "swabia", "tirol"]),
+        ("praha", &["stredni_cechy"]),
+        (
+            "stredni_cechy",
+            &[
+                "jihovychod",
+                "jihozapad",
+                "praha",
+                "severovychod",
+                "severozapad",
+            ],
+        ),
+        (
+            "jihozapad",
+            &[
+                "jihovychod",
+                "lower_bavaria",
+                "niederosterreich",
+                "oberosterreich",
+                "severozapad",
+                "stredni_cechy",
+                "upper_palatinate",
+            ],
+        ),
+        (
+            "severozapad",
+            &[
+                "chemnitz",
+                "dresden",
+                "jihozapad",
+                "severovychod",
+                "stredni_cechy",
+                "upper_franconia",
+                "upper_palatinate",
+            ],
+        ),
+        (
+            "severovychod",
+            &[
+                "dresden",
+                "jihovychod",
+                "lower_silesia",
+                "severozapad",
+                "stredni_cechy",
+                "stredni_morava",
+            ],
+        ),
+        (
+            "jihovychod",
+            &[
+                "jihozapad",
+                "niederosterreich",
+                "severovychod",
+                "stredni_cechy",
+                "stredni_morava",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "stredni_morava",
+            &[
+                "jihovychod",
+                "lower_silesia",
+                "moravskoslezsko",
+                "opole",
+                "severovychod",
+                "stredne_slovensko",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "moravskoslezsko",
+            &["opole", "silesia", "stredne_slovensko", "stredni_morava"],
+        ),
+        (
+            "bratislava_region",
+            &[
+                "burgenland",
+                "niederosterreich",
+                "nyugat_dunantul",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "zapadne_slovensko",
+            &[
+                "bratislava_region",
+                "eszak_magyarorszag",
+                "jihovychod",
+                "kozep_dunantul",
+                "niederosterreich",
+                "nyugat_dunantul",
+                "pest",
+                "stredne_slovensko",
+                "stredni_morava",
+            ],
+        ),
+        (
+            "stredne_slovensko",
+            &[
+                "eszak_magyarorszag",
+                "lesser_poland",
+                "moravskoslezsko",
+                "silesia",
+                "stredni_morava",
+                "vychodne_slovensko",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "vychodne_slovensko",
+            &[
+                "eszak_alfold",
+                "eszak_magyarorszag",
+                "lesser_poland",
+                "stredne_slovensko",
+                "subcarpathia",
+            ],
+        ),
+        ("budapest", &["pest"]),
+        (
+            "pest",
+            &[
+                "budapest",
+                "del_alfold",
+                "eszak_alfold",
+                "eszak_magyarorszag",
+                "kozep_dunantul",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "kozep_dunantul",
+            &[
+                "del_alfold",
+                "del_dunantul",
+                "nyugat_dunantul",
+                "pest",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "nyugat_dunantul",
+            &[
+                "bratislava_region",
+                "burgenland",
+                "del_dunantul",
+                "kozep_dunantul",
+                "sjeverna_hrvatska",
+                "vzhodna_slovenija",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "del_dunantul",
+            &[
+                "del_alfold",
+                "kozep_dunantul",
+                "nyugat_dunantul",
+                "panonska_hrvatska",
+                "sjeverna_hrvatska",
+            ],
+        ),
+        (
+            "eszak_magyarorszag",
+            &[
+                "eszak_alfold",
+                "pest",
+                "stredne_slovensko",
+                "vychodne_slovensko",
+                "zapadne_slovensko",
+            ],
+        ),
+        (
+            "eszak_alfold",
+            &[
+                "del_alfold",
+                "eszak_magyarorszag",
+                "pest",
+                "vychodne_slovensko",
+            ],
+        ),
+        (
+            "del_alfold",
+            &[
+                "del_dunantul",
+                "eszak_alfold",
+                "kozep_dunantul",
+                "panonska_hrvatska",
+                "pest",
+            ],
+        ),
+        (
+            "vzhodna_slovenija",
+            &[
+                "burgenland",
+                "jadranska_hrvatska",
+                "karnten",
+                "nyugat_dunantul",
+                "panonska_hrvatska",
+                "sjeverna_hrvatska",
+                "steiermark",
+                "zahodna_slovenija",
+            ],
+        ),
+        (
+            "zahodna_slovenija",
+            &[
+                "friuli_venezia_giulia",
+                "jadranska_hrvatska",
+                "karnten",
+                "mediterranean_sea",
+                "vzhodna_slovenija",
+            ],
+        ),
+        ("grad_zagreb", &["sjeverna_hrvatska"]),
+        (
+            "sjeverna_hrvatska",
+            &[
+                "del_dunantul",
+                "grad_zagreb",
+                "nyugat_dunantul",
+                "panonska_hrvatska",
+                "vzhodna_slovenija",
+            ],
+        ),
+        (
+            "panonska_hrvatska",
+            &[
+                "del_alfold",
+                "del_dunantul",
+                "jadranska_hrvatska",
+                "sjeverna_hrvatska",
+                "vzhodna_slovenija",
+            ],
+        ),
+        (
+            "jadranska_hrvatska",
+            &[
+                "mediterranean_sea",
+                "panonska_hrvatska",
+                "vzhodna_slovenija",
+                "zahodna_slovenija",
+            ],
+        ),
+        (
+            "piemonte",
+            &[
+                "emilia_romagna",
+                "liguria",
+                "lombardia",
+                "provence_alpes_cote_d_azur",
+                "region_lemanique",
+                "rhone_alpes",
+                "ticino",
+                "valle_d_aosta",
+            ],
+        ),
+        (
+            "valle_d_aosta",
+            &["piemonte", "region_lemanique", "rhone_alpes"],
+        ),
+        (
+            "liguria",
+            &[
+                "emilia_romagna",
+                "mediterranean_sea",
+                "piemonte",
+                "provence_alpes_cote_d_azur",
+                "toscana",
+            ],
+        ),
+        (
+            "lombardia",
+            &[
+                "bolzano",
+                "emilia_romagna",
+                "ostschweiz",
+                "piemonte",
+                "ticino",
+                "trento",
+                "veneto",
+            ],
+        ),
+        (
+            "bolzano",
+            &[
+                "lombardia",
+                "ostschweiz",
+                "salzburg",
+                "tirol",
+                "trento",
+                "veneto",
+            ],
+        ),
+        ("trento", &["bolzano", "lombardia", "veneto"]),
+        (
+            "veneto",
+            &[
+                "bolzano",
+                "emilia_romagna",
+                "friuli_venezia_giulia",
+                "karnten",
+                "lombardia",
+                "mediterranean_sea",
+                "tirol",
+                "trento",
+            ],
+        ),
+        (
+            "friuli_venezia_giulia",
+            &[
+                "karnten",
+                "mediterranean_sea",
+                "veneto",
+                "zahodna_slovenija",
+            ],
+        ),
+        (
+            "emilia_romagna",
+            &[
+                "liguria",
+                "lombardia",
+                "marche",
+                "mediterranean_sea",
+                "piemonte",
+                "toscana",
+                "veneto",
+            ],
+        ),
+        (
+            "toscana",
+            &[
+                "emilia_romagna",
+                "lazio",
+                "liguria",
+                "marche",
+                "mediterranean_sea",
+                "umbria",
+            ],
+        ),
+        ("umbria", &["lazio", "marche", "toscana"]),
+        (
+            "marche",
+            &[
+                "abruzzo",
+                "emilia_romagna",
+                "lazio",
+                "mediterranean_sea",
+                "toscana",
+                "umbria",
+            ],
+        ),
+        (
+            "lazio",
+            &[
+                "abruzzo",
+                "campania",
+                "marche",
+                "mediterranean_sea",
+                "molise",
+                "toscana",
+                "umbria",
+            ],
+        ),
+        (
+            "abruzzo",
+            &["lazio", "marche", "mediterranean_sea", "molise"],
+        ),
+        (
+            "molise",
+            &[
+                "abruzzo",
+                "campania",
+                "lazio",
+                "mediterranean_sea",
+                "puglia",
+            ],
+        ),
+        (
+            "campania",
+            &[
+                "basilicata",
+                "lazio",
+                "mediterranean_sea",
+                "molise",
+                "puglia",
+            ],
+        ),
+        (
+            "puglia",
+            &["basilicata", "campania", "mediterranean_sea", "molise"],
+        ),
+        (
+            "basilicata",
+            &["calabria", "campania", "mediterranean_sea", "puglia"],
+        ),
+        ("calabria", &["basilicata", "mediterranean_sea", "sicilia"]),
+        ("sicilia", &["calabria", "mediterranean_sea"]),
+        ("sardegna", &["corse", "mediterranean_sea"]),
+        (
+            "galicia",
+            &["asturias", "atlantic_sea", "castilla_y_leon", "norte"],
+        ),
+        (
+            "asturias",
+            &["atlantic_sea", "cantabria", "castilla_y_leon", "galicia"],
+        ),
+        (
+            "cantabria",
+            &["asturias", "atlantic_sea", "castilla_y_leon", "pais_vasco"],
+        ),
+        (
+            "pais_vasco",
+            &[
+                "aquitaine",
+                "atlantic_sea",
+                "cantabria",
+                "castilla_y_leon",
+                "la_rioja",
+                "navarra",
+            ],
+        ),
+        (
+            "navarra",
+            &["aquitaine", "aragon", "la_rioja", "pais_vasco"],
+        ),
+        (
+            "la_rioja",
+            &["aragon", "castilla_y_leon", "navarra", "pais_vasco"],
+        ),
+        (
+            "aragon",
+            &[
+                "aquitaine",
+                "castilla_la_mancha",
+                "castilla_y_leon",
+                "cataluna",
+                "comunitat_valenciana",
+                "la_rioja",
+                "midi_pyrenees",
+                "navarra",
+            ],
+        ),
+        ("madrid", &["castilla_la_mancha", "castilla_y_leon"]),
+        (
+            "castilla_y_leon",
+            &[
+                "aragon",
+                "asturias",
+                "cantabria",
+                "castilla_la_mancha",
+                "centro",
+                "extremadura",
+                "galicia",
+                "la_rioja",
+                "madrid",
+                "norte",
+                "pais_vasco",
+            ],
+        ),
+        (
+            "castilla_la_mancha",
+            &[
+                "andalucia",
+                "aragon",
+                "castilla_y_leon",
+                "comunitat_valenciana",
+                "extremadura",
+                "madrid",
+                "region_de_murcia",
+            ],
+        ),
+        (
+            "extremadura",
+            &[
+                "alentejo",
+                "andalucia",
+                "castilla_la_mancha",
+                "castilla_y_leon",
+                "centro",
+            ],
+        ),
+        (
+            "cataluna",
+            &[
+                "aragon",
+                "comunitat_valenciana",
+                "languedoc_roussillon",
+                "mediterranean_sea",
+                "midi_pyrenees",
+            ],
+        ),
+        (
+            "comunitat_valenciana",
+            &[
+                "aragon",
+                "castilla_la_mancha",
+                "cataluna",
+                "illes_balears",
+                "mediterranean_sea",
+                "region_de_murcia",
+            ],
+        ),
+        (
+            "illes_balears",
+            &["comunitat_valenciana", "mediterranean_sea"],
+        ),
+        (
+            "andalucia",
+            &[
+                "alentejo",
+                "algarve",
+                "atlantic_sea",
+                "castilla_la_mancha",
+                "extremadura",
+                "mediterranean_sea",
+                "region_de_murcia",
+            ],
+        ),
+        (
+            "region_de_murcia",
+            &[
+                "andalucia",
+                "castilla_la_mancha",
+                "comunitat_valenciana",
+                "mediterranean_sea",
+            ],
+        ),
+        (
+            "norte",
+            &["atlantic_sea", "castilla_y_leon", "centro", "galicia"],
+        ),
+        (
+            "centro",
+            &[
+                "alentejo",
+                "atlantic_sea",
+                "castilla_y_leon",
+                "extremadura",
+                "lisboa",
+                "norte",
+            ],
+        ),
+        ("lisboa", &["alentejo", "atlantic_sea", "centro"]),
+        (
+            "alentejo",
+            &[
+                "algarve",
+                "andalucia",
+                "atlantic_sea",
+                "centro",
+                "extremadura",
+                "lisboa",
+            ],
+        ),
+        ("algarve", &["alentejo", "andalucia", "atlantic_sea"]),
+        ("stockholm", &["baltic_sea", "ostra_mellansverige"]),
+        (
+            "ostra_mellansverige",
+            &[
+                "baltic_sea",
+                "norra_mellansverige",
+                "smaland_med_oarna",
+                "stockholm",
+                "vastsverige",
+            ],
+        ),
+        (
+            "smaland_med_oarna",
+            &[
+                "baltic_sea",
+                "ostra_mellansverige",
+                "sydsverige",
+                "vastsverige",
+            ],
+        ),
+        (
+            "sydsverige",
+            &[
+                "baltic_sea",
+                "hovedstaden",
+                "smaland_med_oarna",
+                "vastsverige",
+            ],
+        ),
+        (
+            "vastsverige",
+            &[
+                "baltic_sea",
+                "norra_mellansverige",
+                "oslo_og_viken",
+                "ostra_mellansverige",
+                "smaland_med_oarna",
+                "sydsverige",
+            ],
+        ),
+        (
+            "norra_mellansverige",
+            &[
+                "baltic_sea",
+                "innlandet",
+                "mellersta_norrland",
+                "oslo_og_viken",
+                "ostra_mellansverige",
+                "vastsverige",
+            ],
+        ),
+        (
+            "mellersta_norrland",
+            &[
+                "baltic_sea",
+                "innlandet",
+                "norra_mellansverige",
+                "ovre_norrland",
+                "trondelag",
+            ],
+        ),
+        (
+            "ovre_norrland",
+            &[
+                "baltic_sea",
+                "mellersta_norrland",
+                "nord_norge",
+                "pohjois_ja_ita_suomi",
+            ],
+        ),
+        (
+            "oslo_og_viken",
+            &[
+                "agder",
+                "innlandet",
+                "norra_mellansverige",
+                "north_sea",
+                "vastsverige",
+                "vestlandet",
+            ],
+        ),
+        (
+            "innlandet",
+            &[
+                "mellersta_norrland",
+                "norra_mellansverige",
+                "oslo_og_viken",
+                "trondelag",
+                "vestlandet",
+            ],
+        ),
+        ("agder", &["north_sea", "oslo_og_viken", "vestlandet"]),
+        (
+            "vestlandet",
+            &[
+                "agder",
+                "innlandet",
+                "north_sea",
+                "oslo_og_viken",
+                "trondelag",
+            ],
+        ),
+        (
+            "trondelag",
+            &[
+                "innlandet",
+                "mellersta_norrland",
+                "nord_norge",
+                "norwegian_sea",
+                "vestlandet",
+            ],
+        ),
+        (
+            "nord_norge",
+            &[
+                "barents_sea",
+                "norwegian_sea",
+                "ovre_norrland",
+                "pohjois_ja_ita_suomi",
+                "trondelag",
+            ],
+        ),
+        ("helsinki_uusimaa", &["baltic_sea", "etela_suomi"]),
+        (
+            "lansi_suomi",
+            &["baltic_sea", "etela_suomi", "pohjois_ja_ita_suomi"],
+        ),
+        (
+            "etela_suomi",
+            &[
+                "baltic_sea",
+                "helsinki_uusimaa",
+                "lansi_suomi",
+                "pohjois_ja_ita_suomi",
+            ],
+        ),
+        (
+            "pohjois_ja_ita_suomi",
+            &[
+                "baltic_sea",
+                "barents_sea",
+                "etela_suomi",
+                "lansi_suomi",
+                "nord_norge",
+                "ovre_norrland",
+            ],
+        ),
     ];
     for &(key, expected) in topology {
         let mut actual = neighbours(key)?;
@@ -1468,16 +3141,21 @@ fn run() -> Result<(), String> {
     // Extra rings belong to their province and need no separate link: Texel
     // and the Wadden islands, Zeeland's delta, Belgian exclaves, the German
     // and Danish islands (including Rügen, Sylt, Fehmarn and Bornholm),
-    // detached rings in the Netherlands, Belgium, Denmark and Germany, and
-    // the Hel peninsula and NUTS exclave rings of Polish Pomerania, Silesia,
-    // Mazovia and the Warsaw Capital Region.
+    // detached rings in the Netherlands, Belgium, Denmark and Germany, the
+    // Hel peninsula and NUTS exclave rings of Polish Pomerania, Silesia,
+    // Mazovia and the Warsaw Capital Region, the Baltic and Atlantic islands
+    // of Norway, Sweden, Finland, Croatia and Portugal, and the inland lakes
+    // cut out of the Alpine, Central European and Nordic regions.
     let ring_count = |key: &str| map.province_by_key(key).map(|p| p.polygons.len());
     for (key, expected) in [
+        ("atlantic_sea", 1),
+        ("norwegian_sea", 1),
         ("north_sea", 1),
-        ("wadden_sea", 1),
-        ("skagerrak", 1),
-        ("kattegat", 1),
         ("baltic_sea", 1),
+        ("barents_sea", 1),
+        ("black_sea", 1),
+        ("mediterranean_sea", 1),
+        ("aegean_sea", 1),
         ("groningen", 3),
         ("friesland", 6),
         ("drenthe", 1),
@@ -1562,6 +3240,130 @@ fn run() -> Result<(), String> {
         ("lesser_poland", 1),
         ("holy_cross", 1),
         ("subcarpathia", 1),
+        ("ile_de_france", 1),
+        ("centre_val_de_loire", 1),
+        ("bourgogne", 1),
+        ("franche_comte", 1),
+        ("basse_normandie", 2),
+        ("haute_normandie", 1),
+        ("nord_pas_de_calais", 1),
+        ("picardie", 2),
+        ("alsace", 1),
+        ("champagne_ardenne", 1),
+        ("lorraine", 1),
+        ("pays_de_la_loire", 3),
+        ("brittany", 15),
+        ("aquitaine", 3),
+        ("limousin", 1),
+        ("poitou_charentes", 5),
+        ("languedoc_roussillon", 1),
+        ("midi_pyrenees", 2),
+        ("auvergne", 1),
+        ("rhone_alpes", 1),
+        ("provence_alpes_cote_d_azur", 11),
+        ("corse", 3),
+        ("region_lemanique", 2),
+        ("espace_mittelland", 5),
+        ("nordwestschweiz", 2),
+        ("zurich", 1),
+        ("ostschweiz", 2),
+        ("zentralschweiz", 1),
+        ("ticino", 1),
+        ("burgenland", 1),
+        ("niederosterreich", 1),
+        ("wien", 1),
+        ("karnten", 1),
+        ("steiermark", 1),
+        ("oberosterreich", 1),
+        ("salzburg", 1),
+        ("tirol", 2),
+        ("vorarlberg", 1),
+        ("praha", 1),
+        ("stredni_cechy", 1),
+        ("jihozapad", 1),
+        ("severozapad", 1),
+        ("severovychod", 1),
+        ("jihovychod", 1),
+        ("stredni_morava", 1),
+        ("moravskoslezsko", 1),
+        ("bratislava_region", 1),
+        ("zapadne_slovensko", 1),
+        ("stredne_slovensko", 1),
+        ("vychodne_slovensko", 1),
+        ("budapest", 1),
+        ("pest", 1),
+        ("kozep_dunantul", 1),
+        ("nyugat_dunantul", 1),
+        ("del_dunantul", 2),
+        ("eszak_magyarorszag", 1),
+        ("eszak_alfold", 1),
+        ("del_alfold", 1),
+        ("vzhodna_slovenija", 1),
+        ("zahodna_slovenija", 1),
+        ("grad_zagreb", 1),
+        ("sjeverna_hrvatska", 2),
+        ("panonska_hrvatska", 1),
+        ("jadranska_hrvatska", 92),
+        ("piemonte", 1),
+        ("valle_d_aosta", 1),
+        ("liguria", 1),
+        ("lombardia", 2),
+        ("bolzano", 1),
+        ("trento", 1),
+        ("veneto", 10),
+        ("friuli_venezia_giulia", 7),
+        ("emilia_romagna", 1),
+        ("toscana", 10),
+        ("umbria", 2),
+        ("marche", 1),
+        ("lazio", 6),
+        ("abruzzo", 1),
+        ("molise", 1),
+        ("campania", 4),
+        ("puglia", 4),
+        ("basilicata", 1),
+        ("calabria", 1),
+        ("sicilia", 17),
+        ("sardegna", 15),
+        ("galicia", 9),
+        ("asturias", 1),
+        ("cantabria", 2),
+        ("pais_vasco", 1),
+        ("navarra", 3),
+        ("la_rioja", 1),
+        ("aragon", 1),
+        ("madrid", 2),
+        ("castilla_y_leon", 4),
+        ("castilla_la_mancha", 2),
+        ("extremadura", 1),
+        ("cataluna", 3),
+        ("comunitat_valenciana", 2),
+        ("illes_balears", 12),
+        ("andalucia", 2),
+        ("region_de_murcia", 4),
+        ("norte", 2),
+        ("centro", 2),
+        ("lisboa", 2),
+        ("alentejo", 1),
+        ("algarve", 4),
+        ("stockholm", 112),
+        ("ostra_mellansverige", 56),
+        ("smaland_med_oarna", 42),
+        ("sydsverige", 18),
+        ("vastsverige", 60),
+        ("norra_mellansverige", 26),
+        ("mellersta_norrland", 31),
+        ("ovre_norrland", 117),
+        ("oslo_og_viken", 22),
+        ("innlandet", 1),
+        ("agder", 48),
+        ("vestlandet", 247),
+        ("trondelag", 114),
+        ("nord_norge", 387),
+        ("helsinki_uusimaa", 58),
+        ("lansi_suomi", 83),
+        ("etela_suomi", 209),
+        ("pohjois_ja_ita_suomi", 30),
     ] {
         check_eq(
             ring_count(key),
@@ -1835,13 +3637,13 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 89 (province-count))
+  (unless (= 216 (province-count))
     (error "wrong province count"))
   (unless (string=? "en" (map-language))
     (error "wrong map language"))
-  (unless (string=? "De Lage Landen" (map-name-in "nl"))
+  (unless (string=? "Europa" (map-name-in "nl"))
     (error "wrong Dutch map name"))
-  (unless (string=? "The Low Countries" (map-name-in "en"))
+  (unless (string=? "Europe" (map-name-in "en"))
     (error "wrong default map name"))
   (unless (eq? #f (map-name-in "bad tag"))
     (error "bad map language should be #f"))
@@ -1886,10 +3688,40 @@ fn run() -> Result<(), String> {
     (error "wrong English name for the Capital Region"))
   (unless (string=? "Lëtzebuerg" (province-endonym "luxembourg"))
     (error "wrong Luxembourg endonym"))
-  (unless (string=? "Niderlandy" (map-name-in "pl"))
+  (unless (string=? "Europa" (map-name-in "pl"))
     (error "wrong Polish map name"))
   (unless (string=? "Małopolskie" (province-endonym "lesser_poland"))
     (error "wrong Lesser Poland endonym"))
+  (unless (string=? "Bretagne" (province-endonym "brittany"))
+    (error "wrong Brittany endonym"))
+  (unless (string=? "Breizh" (province-name-in "brittany" "br"))
+    (error "wrong Breton name for Brittany"))
+  (unless (string=? "Elsass" (province-exonym "alsace" "de"))
+    (error "wrong German exonym for Alsace"))
+  (unless (string=? "Bozen" (province-name-in "bolzano" "de"))
+    (error "wrong German name for South Tyrol"))
+  (unless (string=? "Catalunya" (province-name-in "cataluna" "ca"))
+    (error "wrong Catalan name for Catalonia"))
+  (unless (string=? "Euskadi" (province-name-in "pais_vasco" "eu"))
+    (error "wrong Basque name for the Basque Country"))
+  (unless (string=? "Helsingfors-Nyland"
+                    (province-name-in "helsinki_uusimaa" "sv"))
+    (error "wrong Swedish name for Helsinki-Uusimaa"))
+  (let ((medieval (province-data-at "brittany" 1200)))
+    (unless (eq? 'duchy_of_brittany (cdr (assq 'country medieval)))
+      (error "wrong medieval country for brittany")))
+  (let ((early (province-data-at "budapest" 1600)))
+    (unless (eq? 'ottoman_empire (cdr (assq 'country early)))
+      (error "wrong early-modern country for budapest")))
+  (let ((data (province-data "lombardia")))
+    (unless (eq? 'italy (cdr (assq 'country data)))
+      (error "wrong modern country for lombardia"))
+    (let* ((divisions (cdr (assq 'divisions data)))
+           (capital (car divisions)))
+      (unless (eq? 'comune (cdr (assq 'local-kind capital)))
+        (error "wrong division local kind for lombardia"))
+      (unless (string=? "Milano" (cdr (assq 'name capital)))
+        (error "wrong division name for lombardia"))))
   (unless (string=? "Hauptstadtregion Warschau"
                     (province-exonym "warsaw_capital" "de"))
     (error "wrong German exonym for the Warsaw Capital Region"))
@@ -2183,16 +4015,17 @@ fn run() -> Result<(), String> {
     )?;
     check_eq(expanded.owned_count(), 19, "owned provinces after tick 4")?;
 
-    // Later ticks spread through Denmark, Luxembourg, Germany and Poland.
-    // The full thirty-five tick run claims every land province and leaves the
-    // sea alone.
+    // Later ticks spread through Denmark, Luxembourg, Germany and Poland, and
+    // then through France, the Alps, Italy, the Balkans, Scandinavia, Iberia
+    // and Finland.  The full eighty-four tick run claims every land province
+    // and leaves the sea alone.
     let mut finished = expanded.clone();
-    for tick in 5..=35 {
+    for tick in 5..=84 {
         engine
             .run_tick(&mut finished, tick)
             .map_err(|error| format!("tick {tick} failed: {error}"))?;
     }
-    check_eq(finished.owned_count(), 84, "owned provinces after tick 35")?;
+    check_eq(finished.owned_count(), 208, "owned provinces after tick 84")?;
     check_eq(finished.owner_key(north_sea_id), None, "sea stays unowned")?;
     check_eq(
         finished.owner_key(hovedstaden_id),
@@ -2224,6 +4057,62 @@ fn run() -> Result<(), String> {
         Some("frisia"),
         "frisia holds Subcarpathia",
     )?;
+    // The rest of Europe falls in turn: France and the Alpine regions, Italy
+    // with its islands, the Balkans, Scandinavia across the Øresund, Iberia,
+    // and Finland last.
+    for (key, realm, label) in [
+        ("brittany", "holland", "holland holds Brittany"),
+        (
+            "corse",
+            "holland",
+            "holland holds Corsica across the strait",
+        ),
+        ("wien", "brabant", "brabant holds Vienna"),
+        ("praha", "frisia", "frisia holds Prague"),
+        ("budapest", "brabant", "brabant holds Budapest"),
+        ("grad_zagreb", "frisia", "frisia holds Zagreb"),
+        (
+            "zahodna_slovenija",
+            "holland",
+            "holland holds Western Slovenia",
+        ),
+        (
+            "stockholm",
+            "frisia",
+            "frisia holds Stockholm across the Øresund",
+        ),
+        ("oslo_og_viken", "frisia", "frisia holds Oslo and Viken"),
+        (
+            "sicilia",
+            "holland",
+            "holland holds Sicily across the strait",
+        ),
+        ("sardegna", "holland", "holland holds Sardinia"),
+        ("cataluna", "holland", "holland holds Catalonia"),
+        (
+            "illes_balears",
+            "holland",
+            "holland holds the Balearic Islands",
+        ),
+        ("madrid", "holland", "holland holds Madrid"),
+        ("lisboa", "holland", "holland holds Lisbon"),
+        (
+            "helsinki_uusimaa",
+            "frisia",
+            "frisia holds Helsinki-Uusimaa",
+        ),
+        (
+            "pohjois_ja_ita_suomi",
+            "frisia",
+            "frisia holds North and East Finland",
+        ),
+    ] {
+        check_eq(
+            finished.owner_key(province(finished.map(), key)?),
+            Some(realm),
+            label,
+        )?;
+    }
 
     // The campaign clock, deterministic state hash and save round-trip.
     let hash_before_tick = campaign.state_hash();
@@ -2236,9 +4125,7 @@ fn run() -> Result<(), String> {
 
     let save = save_text(&campaign);
     check(
-        save.starts_with(
-            "kortr-save 2\nmap \"The Low Countries\"\nsize 3600 2880\nprovinces 89\ntick 2\n",
-        ),
+        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 6680 9340\nprovinces 216\ntick 2\n"),
         "unexpected save header",
     )?;
     check(
@@ -2313,8 +4200,8 @@ fn run() -> Result<(), String> {
         "limburg owner after the resumed tick",
     )?;
 
-    // Render at 480x270: the 3600x2880 map is letterboxed left and right at
-    // scale 270/2880.
+    // Render at 480x270: the 6680x9340 map is letterboxed left and right at
+    // scale 270/9340.
     let frame = render_software(&campaign, 480, 270, MapMode::Political)
         .map_err(|error| error.to_string())?;
     let pixel_of = |id: ProvinceId| -> Result<(u32, u32), String> {
@@ -2361,9 +4248,9 @@ fn run() -> Result<(), String> {
         Some(Rgb::new(0x3f, 0x7f, 0xd1)),
         "groningen colour",
     )?;
-    // Texel's ring shifts with the map: pixel (119,118) samples the island.
+    // Texel's ring shifts with the map: pixel (211,137) samples the island.
     check_eq(
-        frame.province_at(119, 118),
+        frame.province_at(211, 137),
         Some(noord_holland_id),
         "picking Texel as part of Noord-Holland",
     )?;

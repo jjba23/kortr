@@ -55,6 +55,11 @@
         (cons 'role role)
         (cons 'names names)))
 
+(define (city local-kind name inhabitants role)
+  "A modern municipality division, LOCAL-KIND being the local word for it."
+  (make-division #:kind 'municipality #:local-kind local-kind #:name name
+                 #:inhabitants inhabitants #:role role))
+
 (define* (make-era #:key from to country culture religion inhabitants division)
   (list (cons 'from from)
         (cons 'to to)
@@ -86,11 +91,12 @@
 
 ;; The 0.7.0 map used raw projection coordinates with
 ;; x = lon*255*cos(52.15)-107.174, y = 13703.745 - lat*255, rounded.
-;; Shift for the wider canvas (3600 x 2880).
-(define dx -140)
-(define dy 1100)
-(define map-width 3600)
-(define map-height 2880)
+;; Shift for the Europe canvas (6680 x 9340), which spans longitude -10.3 to
+;; 32.6 and latitude 35.0 to 71.7.
+(define dx 1720)
+(define dy 4570)
+(define map-width 6680)
+(define map-height 9340)
 
 ;; --- Dutch and Belgian metadata carried over from the 0.7.0 map ---
 ;;
@@ -2027,6 +2033,1428 @@
     (cons "PL72" pl-commonwealth)
     (cons "PL82" pl-commonwealth)
   ))
+;; --- France ---
+;;
+;; French regions: NUTS, key, English name, population, own languages, endonym
+;; and the other names (co-official endonyms and exonyms).
+
+(define fr-provinces
+  (list
+    (list "FR10" 'ile_de_france "Île-de-France" 12300000 '(fr) "Île-de-France" '())
+    (list "FRB0" 'centre_val_de_loire "Centre-Val de Loire" 2570000 '(fr)
+          "Centre-Val de Loire" '())
+    (list "FRC1" 'bourgogne "Burgundy" 1610000 '(fr) "Bourgogne"
+          '((de . "Burgund") (nl . "Bourgondië")))
+    (list "FRC2" 'franche_comte "Franche-Comté" 1170000 '(fr) "Franche-Comté" '())
+    (list "FRD1" 'basse_normandie "Lower Normandy" 1470000 '(fr) "Basse-Normandie"
+          '((nl . "Laag-Normandië")))
+    (list "FRD2" 'haute_normandie "Upper Normandy" 1840000 '(fr) "Haute-Normandie"
+          '((nl . "Hoog-Normandië")))
+    (list "FRE1" 'nord_pas_de_calais "Nord-Pas-de-Calais" 4060000 '(fr)
+          "Nord-Pas-de-Calais" '())
+    (list "FRE2" 'picardie "Picardy" 1930000 '(fr) "Picardie"
+          '((nl . "Picardië")))
+    (list "FRF1" 'alsace "Alsace" 1880000 '(fr) "Alsace"
+          '((de . "Elsass") (nl . "Elzas")))
+    (list "FRF2" 'champagne_ardenne "Champagne-Ardenne" 1330000 '(fr)
+          "Champagne-Ardenne" '())
+    (list "FRF3" 'lorraine "Lorraine" 2340000 '(fr) "Lorraine"
+          '((de . "Lothringen") (nl . "Lotharingen")))
+    (list "FRG0" 'pays_de_la_loire "Pays de la Loire" 3660000 '(fr)
+          "Pays de la Loire" '())
+    (list "FRH0" 'brittany "Brittany" 3340000 '(fr br) "Bretagne"
+          '((br . "Breizh") (de . "Bretagne") (nl . "Bretagne")))
+    (list "FRI1" 'aquitaine "Aquitaine" 3300000 '(fr) "Aquitaine"
+          '((de . "Aquitanien")))
+    (list "FRI2" 'limousin "Limousin" 740000 '(fr) "Limousin" '())
+    (list "FRI3" 'poitou_charentes "Poitou-Charentes" 1790000 '(fr)
+          "Poitou-Charentes" '())
+    (list "FRJ1" 'languedoc_roussillon "Languedoc-Roussillon" 2820000 '(fr)
+          "Languedoc-Roussillon" '())
+    (list "FRJ2" 'midi_pyrenees "Midi-Pyrénées" 2950000 '(fr oc) "Midi-Pyrénées"
+          '((oc . "Miègjorn-Pirenèus")))
+    (list "FRK1" 'auvergne "Auvergne" 1350000 '(fr oc) "Auvergne"
+          '((oc . "Auvèrnhe")))
+    (list "FRK2" 'rhone_alpes "Rhône-Alpes" 6400000 '(fr) "Rhône-Alpes" '())
+    (list "FRL0" 'provence_alpes_cote_d_azur "Provence-Alpes-Côte d'Azur" 5020000
+          '(fr) "Provence-Alpes-Côte d'Azur" '())
+    (list "FRM0" 'corse "Corsica" 340000 '(fr co) "Corse"
+          '((co . "Corsica") (de . "Korsika") (nl . "Corsica")))))
+
+(define fr-cities
+  (list
+    (cons "FR10"
+      (list (city 'commune "Paris" 2100000 'national-capital)
+            (city 'commune "Boulogne-Billancourt" 121000 'city)
+            (city 'commune "Saint-Denis" 113000 'city)
+            (city 'commune "Argenteuil" 110000 'city)))
+    (cons "FRB0"
+      (list (city 'commune "Orléans" 116000 'regional-capital)
+            (city 'commune "Tours" 136000 'city)
+            (city 'commune "Bourges" 65000 'city)
+            (city 'commune "Blois" 46000 'city)))
+    (cons "FRC1"
+      (list (city 'commune "Dijon" 159000 'regional-capital)
+            (city 'commune "Chalon-sur-Saône" 45000 'city)
+            (city 'commune "Auxerre" 35000 'city)
+            (city 'commune "Nevers" 32000 'city)))
+    (cons "FRC2"
+      (list (city 'commune "Besançon" 116000 'regional-capital)
+            (city 'commune "Belfort" 47000 'city)
+            (city 'commune "Montbéliard" 25000 'city)
+            (city 'commune "Lons-le-Saunier" 17000 'city)))
+    (cons "FRD1"
+      (list (city 'commune "Caen" 106000 'regional-capital)
+            (city 'commune "Cherbourg-en-Cotentin" 35000 'city)
+            (city 'commune "Alençon" 26000 'city)
+            (city 'commune "Lisieux" 20000 'city)))
+    (cons "FRD2"
+      (list (city 'commune "Rouen" 112000 'regional-capital)
+            (city 'commune "Le Havre" 170000 'city)
+            (city 'commune "Évreux" 47000 'city)
+            (city 'commune "Dieppe" 30000 'city)))
+    (cons "FRE1"
+      (list (city 'commune "Lille" 232000 'regional-capital)
+            (city 'commune "Dunkerque" 87000 'city)
+            (city 'commune "Calais" 72000 'city)
+            (city 'commune "Arras" 42000 'city)))
+    (cons "FRE2"
+      (list (city 'commune "Amiens" 133000 'regional-capital)
+            (city 'commune "Beauvais" 56000 'city)
+            (city 'commune "Saint-Quentin" 53000 'city)
+            (city 'commune "Laon" 24000 'city)))
+    (cons "FRF1"
+      (list (city 'commune "Strasbourg" 285000 'regional-capital)
+            (city 'commune "Mulhouse" 108000 'city)
+            (city 'commune "Colmar" 69000 'city)
+            (city 'commune "Haguenau" 34000 'city)))
+    (cons "FRF2"
+      (list (city 'commune "Châlons-en-Champagne" 44000 'regional-capital)
+            (city 'commune "Reims" 182000 'city)
+            (city 'commune "Troyes" 61000 'city)
+            (city 'commune "Charleville-Mézières" 46000 'city)))
+    (cons "FRF3"
+      (list (city 'commune "Metz" 116000 'regional-capital)
+            (city 'commune "Nancy" 104000 'city)
+            (city 'commune "Thionville" 40000 'city)
+            (city 'commune "Épinal" 31000 'city)))
+    (cons "FRG0"
+      (list (city 'commune "Nantes" 314000 'regional-capital)
+            (city 'commune "Angers" 155000 'city)
+            (city 'commune "Le Mans" 143000 'city)
+            (city 'commune "Laval" 49000 'city)))
+    (cons "FRH0"
+      (list (city 'commune "Rennes" 222000 'regional-capital)
+            (city 'commune "Brest" 139000 'city)
+            (city 'commune "Quimper" 63000 'city)
+            (city 'commune "Lorient" 57000 'city)))
+    (cons "FRI1"
+      (list (city 'commune "Bordeaux" 257000 'regional-capital)
+            (city 'commune "Pau" 77000 'city)
+            (city 'commune "Bayonne" 51000 'city)
+            (city 'commune "Périgueux" 30000 'city)))
+    (cons "FRI2"
+      (list (city 'commune "Limoges" 130000 'regional-capital)
+            (city 'commune "Brive-la-Gaillarde" 47000 'city)
+            (city 'commune "Tulle" 14000 'city)
+            (city 'commune "Guéret" 13000 'city)))
+    (cons "FRI3"
+      (list (city 'commune "Poitiers" 88000 'regional-capital)
+            (city 'commune "La Rochelle" 77000 'city)
+            (city 'commune "Niort" 59000 'city)
+            (city 'commune "Angoulême" 42000 'city)))
+    (cons "FRJ1"
+      (list (city 'commune "Montpellier" 285000 'regional-capital)
+            (city 'commune "Nîmes" 148000 'city)
+            (city 'commune "Perpignan" 119000 'city)
+            (city 'commune "Béziers" 77000 'city)))
+    (cons "FRJ2"
+      (list (city 'commune "Toulouse" 493000 'regional-capital)
+            (city 'commune "Montauban" 60000 'city)
+            (city 'commune "Albi" 50000 'city)
+            (city 'commune "Tarbes" 41000 'city)))
+    (cons "FRK1"
+      (list (city 'commune "Clermont-Ferrand" 143000 'regional-capital)
+            (city 'commune "Aurillac" 26000 'city)
+            (city 'commune "Vichy" 25000 'city)
+            (city 'commune "Le Puy-en-Velay" 19000 'city)))
+    (cons "FRK2"
+      (list (city 'commune "Lyon" 522000 'regional-capital)
+            (city 'commune "Saint-Étienne" 174000 'city)
+            (city 'commune "Grenoble" 158000 'city)
+            (city 'commune "Valence" 65000 'city)))
+    (cons "FRL0"
+      (list (city 'commune "Marseille" 870000 'regional-capital)
+            (city 'commune "Nice" 342000 'city)
+            (city 'commune "Toulon" 176000 'city)
+            (city 'commune "Aix-en-Provence" 143000 'city)))
+    (cons "FRM0"
+      (list (city 'commune "Ajaccio" 71000 'regional-capital)
+            (city 'commune "Bastia" 48000 'city)
+            (city 'commune "Porto-Vecchio" 12000 'city)
+            (city 'commune "Corte" 7000 'city)))))
+
+;; France: Roman Gaul, the medieval lordships and the early-modern provinces.
+;; A region absent from a table takes the default in france-history.
+
+(define fr-antiquity
+  (list (cons "FR10" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Parisiorum"))
+        (cons "FRB0" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Turonorum"))
+        (cons "FRC1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Aeduorum"))
+        (cons "FRC2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Sequanorum"))
+        (cons "FRD1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Baiocassensium"))
+        (cons "FRD2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Rotomagensium"))
+        (cons "FRE1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Atrebatum"))
+        (cons "FRE2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Ambianorum"))
+        (cons "FRF1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Argentoratensium"))
+        (cons "FRF2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Remorum"))
+        (cons "FRF3" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Mediomatricorum"))
+        (cons "FRG0" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Namnetum"))
+        (cons "FRH0" (list 'armorica 'celtic 'celtic-pagan 'tribe 'tribe "Armoricani"))
+        (cons "FRI1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Burdigalensium"))
+        (cons "FRI2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Lemovicum"))
+        (cons "FRI3" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Pictonum"))
+        (cons "FRJ1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Narbonensium"))
+        (cons "FRJ2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Tolosatium"))
+        (cons "FRK1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Arvernorum"))
+        (cons "FRK2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Lugdunensium"))
+        (cons "FRL0" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Massiliensium"))
+        (cons "FRM0" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Aleriensium"))))
+
+(define fr-medieval
+  (list (cons "FRB0" (list 'county_of_anjou 'french 'catholic 'county 'comte "County of Anjou"))
+        (cons "FRC1" (list 'duchy_of_burgundy 'french 'catholic 'duchy 'duche "Duchy of Burgundy"))
+        (cons "FRC2" (list 'county_of_burgundy 'french 'catholic 'county 'comte "County of Burgundy"))
+        (cons "FRD1" (list 'duchy_of_normandy 'norman 'catholic 'duchy 'duche "Duchy of Normandy"))
+        (cons "FRD2" (list 'duchy_of_normandy 'norman 'catholic 'duchy 'duche "Duchy of Normandy"))
+        (cons "FRE1" (list 'county_of_flanders 'flemish 'catholic 'county 'comte "County of Flanders"))
+        (cons "FRF1" (list 'holy_roman_empire 'german 'catholic 'landgraviate 'landgrafschaft "Landgraviate of Alsace"))
+        (cons "FRF2" (list 'county_of_champagne 'french 'catholic 'county 'comte "County of Champagne"))
+        (cons "FRF3" (list 'duchy_of_lorraine 'french 'catholic 'duchy 'duche "Duchy of Lorraine"))
+        (cons "FRG0" (list 'duchy_of_anjou 'french 'catholic 'duchy 'duche "Duchy of Anjou"))
+        (cons "FRH0" (list 'duchy_of_brittany 'breton 'catholic 'duchy 'duche "Duchy of Brittany"))
+        (cons "FRI1" (list 'duchy_of_aquitaine 'occitan 'catholic 'duchy 'duche "Duchy of Aquitaine"))
+        (cons "FRI2" (list 'viscounty_of_limoges 'occitan 'catholic 'county 'comte "Viscounty of Limoges"))
+        (cons "FRI3" (list 'county_of_poitou 'french 'catholic 'county 'comte "County of Poitou"))
+        (cons "FRJ1" (list 'county_of_toulouse 'occitan 'catholic 'county 'comte "County of Toulouse"))
+        (cons "FRJ2" (list 'county_of_toulouse 'occitan 'catholic 'county 'comte "County of Toulouse"))
+        (cons "FRK1" (list 'county_of_auvergne 'occitan 'catholic 'county 'comte "County of Auvergne"))
+        (cons "FRK2" (list 'dauphiny_of_vienne 'french 'catholic 'dauphiny 'dauphine "Dauphiné of Viennois"))
+        (cons "FRL0" (list 'county_of_provence 'provencal 'catholic 'county 'comte "County of Provence"))
+        (cons "FRM0" (list 'republic_of_pisa 'corsican 'catholic 'province 'province "Corsica"))))
+
+(define fr-early
+  (list (cons "FRD1" (list 'kingdom_of_france 'norman 'catholic 'province 'province "Province of Normandy"))
+        (cons "FRD2" (list 'kingdom_of_france 'norman 'catholic 'province 'province "Province of Normandy"))
+        (cons "FRE1" (list 'spanish_netherlands 'flemish 'catholic 'county 'comte "County of Artois"))
+        (cons "FRF1" (list 'kingdom_of_france 'german 'catholic 'province 'province "Province of Alsace"))
+        (cons "FRF3" (list 'duchy_of_lorraine 'french 'catholic 'duchy 'duche "Duchy of Lorraine"))
+        (cons "FRH0" (list 'kingdom_of_france 'breton 'catholic 'province 'province "Province of Brittany"))
+        (cons "FRM0" (list 'republic_of_genoa 'corsican 'catholic 'province 'province "Corsica"))))
+
+(define (france-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or fr-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Gallorum"))
+                 (table-ref-or fr-medieval nuts-id
+                               (list 'kingdom_of_france 'french 'catholic 'province 'province "Kingdom of France"))
+                 (table-ref-or fr-early nuts-id
+                               (list 'kingdom_of_france 'french 'catholic 'province 'province "Kingdom of France"))))
+
+;; --- Switzerland ---
+
+(define ch-provinces
+  (list
+    (list "CH01" 'region_lemanique "Lake Geneva Region" 1600000 '(fr)
+          "Région lémanique" '((de . "Genferseeregion")))
+    (list "CH02" 'espace_mittelland "Espace Mittelland" 1850000 '(de fr)
+          "Espace Mittelland" '())
+    (list "CH03" 'nordwestschweiz "Northwestern Switzerland" 1150000 '(de)
+          "Nordwestschweiz" '((fr . "Suisse du Nord-Ouest")))
+    (list "CH04" 'zurich "Zurich" 1550000 '(de) "Zürich"
+          '((fr . "Zurich") (it . "Zurigo")))
+    (list "CH05" 'ostschweiz "Eastern Switzerland" 1150000 '(de) "Ostschweiz"
+          '((fr . "Suisse orientale")))
+    (list "CH06" 'zentralschweiz "Central Switzerland" 800000 '(de)
+          "Zentralschweiz" '((fr . "Suisse centrale")))
+    (list "CH07" 'ticino "Ticino" 350000 '(it) "Ticino"
+          '((de . "Tessin") (fr . "Tessin")))))
+
+(define ch-cities
+  (list
+    (cons "CH01"
+      (list (city 'commune "Lausanne" 140000 'regional-capital)
+            (city 'commune "Genève" 200000 'city)
+            (city 'commune "Montreux" 26000 'city)
+            (city 'commune "Sion" 35000 'city)))
+    (cons "CH02"
+      (list (city 'commune "Bern" 134000 'national-capital)
+            (city 'commune "Biel/Bienne" 55000 'city)
+            (city 'commune "Fribourg" 38000 'city)
+            (city 'commune "Neuchâtel" 33000 'city)))
+    (cons "CH03"
+      (list (city 'gemeinde "Basel" 178000 'regional-capital)
+            (city 'gemeinde "Aarau" 21000 'city)
+            (city 'gemeinde "Olten" 18000 'city)
+            (city 'gemeinde "Liestal" 14000 'city)))
+    (cons "CH04"
+      (list (city 'gemeinde "Zürich" 420000 'regional-capital)
+            (city 'gemeinde "Winterthur" 111000 'city)
+            (city 'gemeinde "Uster" 34000 'city)
+            (city 'gemeinde "Dietikon" 27000 'city)))
+    (cons "CH05"
+      (list (city 'gemeinde "St. Gallen" 76000 'regional-capital)
+            (city 'gemeinde "Schaffhausen" 36000 'city)
+            (city 'gemeinde "Chur" 35000 'city)
+            (city 'gemeinde "Frauenfeld" 25000 'city)))
+    (cons "CH06"
+      (list (city 'gemeinde "Luzern" 82000 'regional-capital)
+            (city 'gemeinde "Zug" 30000 'city)
+            (city 'gemeinde "Schwyz" 15000 'city)
+            (city 'gemeinde "Altdorf" 9000 'city)))
+    (cons "CH07"
+      (list (city 'comune "Bellinzona" 43000 'regional-capital)
+            (city 'comune "Lugano" 62000 'city)
+            (city 'comune "Locarno" 16000 'city)
+            (city 'comune "Mendrisio" 15000 'city)))))
+
+(define ch-antiquity
+  (list (cons "CH01" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Sedunorum"))
+        (cons "CH04" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Turicensis"))
+        (cons "CH07" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Ticinensis"))))
+
+(define ch-medieval
+  (list (cons "CH01" (list 'county_of_savoy 'savoyard 'catholic 'county 'comte "County of Savoy"))
+        (cons "CH07" (list 'duchy_of_milan 'italian 'catholic 'duchy 'ducato "Duchy of Milan"))))
+
+(define ch-early
+  (list (cons "CH01" (list 'swiss_confederacy 'swiss 'reformed 'canton 'canton "Canton of Vaud"))
+        (cons "CH02" (list 'swiss_confederacy 'swiss 'reformed 'canton 'canton "Canton of Bern"))
+        (cons "CH07" (list 'swiss_confederacy 'italian 'catholic 'canton 'cantone "Canton of Ticino"))))
+
+(define (swiss-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or ch-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Helvetiorum"))
+                 (table-ref-or ch-medieval nuts-id
+                               (list 'old_swiss_confederacy 'swiss 'catholic 'confederation 'eidgenossenschaft "Old Swiss Confederacy"))
+                 (table-ref-or ch-early nuts-id
+                               (list 'swiss_confederacy 'swiss 'reformed 'confederation 'eidgenossenschaft "Swiss Confederacy"))))
+
+;; --- Austria ---
+
+(define at-provinces
+  (list
+    (list "AT11" 'burgenland "Burgenland" 290000 '(de) "Burgenland"
+          '((fr . "Burgenland") (nl . "Burgenland")))
+    (list "AT12" 'niederosterreich "Lower Austria" 1690000 '(de) "Niederösterreich"
+          '((fr . "Basse-Autriche") (nl . "Neder-Oostenrijk")))
+    (list "AT13" 'wien "Vienna" 1930000 '(de) "Wien"
+          '((fr . "Vienne") (nl . "Wenen")))
+    (list "AT21" 'karnten "Carinthia" 560000 '(de) "Kärnten"
+          '((fr . "Carinthie") (nl . "Karinthië")))
+    (list "AT22" 'steiermark "Styria" 1250000 '(de) "Steiermark"
+          '((fr . "Styrie") (nl . "Stiermarken")))
+    (list "AT31" 'oberosterreich "Upper Austria" 1480000 '(de) "Oberösterreich"
+          '((fr . "Haute-Autriche") (nl . "Opper-Oostenrijk")))
+    (list "AT32" 'salzburg "Salzburg" 560000 '(de) "Salzburg"
+          '((fr . "Salzbourg") (nl . "Salzburg")))
+    (list "AT33" 'tirol "Tyrol" 760000 '(de) "Tirol"
+          '((fr . "Tyrol") (nl . "Tirol")))
+    (list "AT34" 'vorarlberg "Vorarlberg" 400000 '(de) "Vorarlberg"
+          '((fr . "Vorarlberg") (nl . "Vorarlberg")))))
+
+(define at-cities
+  (list
+    (cons "AT11"
+      (list (city 'gemeinde "Eisenstadt" 15000 'regional-capital)
+            (city 'gemeinde "Neusiedl am See" 8000 'city)
+            (city 'gemeinde "Oberwart" 7000 'city)
+            (city 'gemeinde "Mattersburg" 7000 'city)))
+    (cons "AT12"
+      (list (city 'gemeinde "St. Pölten" 55000 'regional-capital)
+            (city 'gemeinde "Wiener Neustadt" 45000 'city)
+            (city 'gemeinde "Baden" 26000 'city)
+            (city 'gemeinde "Krems an der Donau" 25000 'city)))
+    (cons "AT13"
+      (list (city 'gemeinde "Wien" 1930000 'national-capital)
+            (city 'gemeinde "Favoriten" 210000 'city)
+            (city 'gemeinde "Donaustadt" 195000 'city)
+            (city 'gemeinde "Floridsdorf" 175000 'city)))
+    (cons "AT21"
+      (list (city 'gemeinde "Klagenfurt" 100000 'regional-capital)
+            (city 'gemeinde "Villach" 60000 'city)
+            (city 'gemeinde "Wolfsberg" 25000 'city)
+            (city 'gemeinde "Spittal an der Drau" 16000 'city)))
+    (cons "AT22"
+      (list (city 'gemeinde "Graz" 290000 'regional-capital)
+            (city 'gemeinde "Leoben" 25000 'city)
+            (city 'gemeinde "Kapfenberg" 22000 'city)
+            (city 'gemeinde "Judenburg" 9000 'city)))
+    (cons "AT31"
+      (list (city 'gemeinde "Linz" 206000 'regional-capital)
+            (city 'gemeinde "Wels" 62000 'city)
+            (city 'gemeinde "Steyr" 38000 'city)
+            (city 'gemeinde "Leonding" 28000 'city)))
+    (cons "AT32"
+      (list (city 'gemeinde "Salzburg" 155000 'regional-capital)
+            (city 'gemeinde "Hallein" 21000 'city)
+            (city 'gemeinde "Saalfelden" 16000 'city)
+            (city 'gemeinde "Bischofshofen" 10000 'city)))
+    (cons "AT33"
+      (list (city 'gemeinde "Innsbruck" 132000 'regional-capital)
+            (city 'gemeinde "Kufstein" 19000 'city)
+            (city 'gemeinde "Telfs" 16000 'city)
+            (city 'gemeinde "Reutte" 7000 'city)))
+    (cons "AT34"
+      (list (city 'gemeinde "Bregenz" 29000 'regional-capital)
+            (city 'gemeinde "Dornbirn" 50000 'city)
+            (city 'gemeinde "Feldkirch" 34000 'city)
+            (city 'gemeinde "Bludenz" 15000 'city)))))
+
+(define at-antiquity
+  (list (cons "AT11" (list 'quadi 'germanic 'germanic-pagan 'tribe 'stamm "Quadi"))
+        (cons "AT12" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Carnuntensis"))
+        (cons "AT13" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Vindobonensis"))
+        (cons "AT21" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Virunensis"))
+        (cons "AT22" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Flaviae Solae"))
+        (cons "AT31" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Ovilavensis"))
+        (cons "AT32" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Iuvavensis"))
+        (cons "AT33" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Veldidensis"))
+        (cons "AT34" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Brigantina"))))
+
+(define at-medieval
+  (list (cons "AT11" (list 'kingdom_of_hungary 'hungarian 'catholic 'kingdom 'kiralysag "Kingdom of Hungary"))
+        (cons "AT21" (list 'duchy_of_carinthia 'german 'catholic 'duchy 'herzogtum "Duchy of Carinthia"))
+        (cons "AT22" (list 'duchy_of_styria 'german 'catholic 'duchy 'herzogtum "Duchy of Styria"))
+        (cons "AT33" (list 'county_of_tyrol 'german 'catholic 'county 'grafschaft "County of Tyrol"))
+        (cons "AT34" (list 'county_of_tyrol 'german 'catholic 'county 'grafschaft "County of Tyrol"))))
+
+(define at-early
+  (list (cons "AT11" (list 'habsburg_monarchy 'hungarian 'catholic 'kingdom 'kiralysag "Kingdom of Hungary"))
+        (cons "AT21" (list 'habsburg_monarchy 'german 'catholic 'duchy 'herzogtum "Duchy of Carinthia"))
+        (cons "AT22" (list 'habsburg_monarchy 'german 'catholic 'duchy 'herzogtum "Duchy of Styria"))
+        (cons "AT33" (list 'habsburg_monarchy 'german 'catholic 'county 'grafschaft "County of Tyrol"))
+        (cons "AT34" (list 'habsburg_monarchy 'german 'catholic 'county 'grafschaft "County of Tyrol"))))
+
+(define (austrian-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or at-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Romanorum"))
+                 (table-ref-or at-medieval nuts-id
+                               (list 'duchy_of_austria 'german 'catholic 'duchy 'herzogtum "Duchy of Austria"))
+                 (table-ref-or at-early nuts-id
+                               (list 'habsburg_monarchy 'german 'catholic 'archduchy 'erzherzogtum "Archduchy of Austria"))))
+
+;; --- Czechia ---
+
+(define cz-provinces
+  (list
+    (list "CZ01" 'praha "Prague" 1300000 '(cs) "Praha"
+          '((de . "Prag") (fr . "Prague") (nl . "Praag")))
+    (list "CZ02" 'stredni_cechy "Central Bohemian Region" 1400000 '(cs) "Střední Čechy"
+          '((de . "Mittelböhmen") (fr . "Bohême-Centrale")))
+    (list "CZ03" 'jihozapad "Southwest" 1220000 '(cs) "Jihozápad"
+          '((de . "Südwesten") (fr . "Sud-Ouest")))
+    (list "CZ04" 'severozapad "Northwest" 1120000 '(cs) "Severozápad"
+          '((de . "Nordwesten") (fr . "Nord-Ouest")))
+    (list "CZ05" 'severovychod "Northeast" 1500000 '(cs) "Severovýchod"
+          '((de . "Nordosten") (fr . "Nord-Est")))
+    (list "CZ06" 'jihovychod "Southeast" 1700000 '(cs) "Jihovýchod"
+          '((de . "Südosten") (fr . "Sud-Est")))
+    (list "CZ07" 'stredni_morava "Central Moravia" 1200000 '(cs) "Střední Morava"
+          '((de . "Mittelmähren") (fr . "Moravie centrale")))
+    (list "CZ08" 'moravskoslezsko "Moravian-Silesian Region" 1200000 '(cs)
+          "Moravskoslezsko" '((de . "Mährisch-Schlesien") (fr . "Moravie-Silésie")))))
+
+(define cz-cities
+  (list
+    (cons "CZ01"
+      (list (city 'mesto "Praha" 1300000 'national-capital)
+            (city 'mesto "Smíchov" 60000 'city)
+            (city 'mesto "Žižkov" 58000 'city)
+            (city 'mesto "Dejvice" 22000 'city)))
+    (cons "CZ02"
+      (list (city 'mesto "Kladno" 68000 'regional-capital)
+            (city 'mesto "Mladá Boleslav" 44000 'city)
+            (city 'mesto "Příbram" 32000 'city)
+            (city 'mesto "Kolín" 31000 'city)))
+    (cons "CZ03"
+      (list (city 'mesto "Plzeň" 175000 'regional-capital)
+            (city 'mesto "České Budějovice" 94000 'city)
+            (city 'mesto "Tábor" 34000 'city)
+            (city 'mesto "Písek" 30000 'city)))
+    (cons "CZ04"
+      (list (city 'mesto "Ústí nad Labem" 92000 'regional-capital)
+            (city 'mesto "Most" 66000 'city)
+            (city 'mesto "Teplice" 50000 'city)
+            (city 'mesto "Karlovy Vary" 48000 'city)))
+    (cons "CZ05"
+      (list (city 'mesto "Liberec" 104000 'regional-capital)
+            (city 'mesto "Hradec Králové" 92000 'city)
+            (city 'mesto "Pardubice" 91000 'city)
+            (city 'mesto "Trutnov" 30000 'city)))
+    (cons "CZ06"
+      (list (city 'mesto "Brno" 380000 'regional-capital)
+            (city 'mesto "Jihlava" 51000 'city)
+            (city 'mesto "Třebíč" 35000 'city)
+            (city 'mesto "Znojmo" 34000 'city)))
+    (cons "CZ07"
+      (list (city 'mesto "Olomouc" 100000 'regional-capital)
+            (city 'mesto "Zlín" 75000 'city)
+            (city 'mesto "Přerov" 44000 'city)
+            (city 'mesto "Prostějov" 44000 'city)))
+    (cons "CZ08"
+      (list (city 'mesto "Ostrava" 290000 'regional-capital)
+            (city 'mesto "Opava" 56000 'city)
+            (city 'mesto "Frýdek-Místek" 56000 'city)
+            (city 'mesto "Karviná" 52000 'city)))))
+
+(define cz-antiquity
+  (list (cons "CZ01" (list 'marcomanni 'germanic 'germanic-pagan 'tribe 'stamm "Marcomanni"))
+        (cons "CZ02" (list 'boii 'celtic 'celtic-pagan 'tribe 'tribe "Boii"))
+        (cons "CZ03" (list 'boii 'celtic 'celtic-pagan 'tribe 'tribe "Boii"))
+        (cons "CZ04" (list 'marcomanni 'germanic 'germanic-pagan 'tribe 'stamm "Marcomanni"))
+        (cons "CZ05" (list 'marcomanni 'germanic 'germanic-pagan 'tribe 'stamm "Marcomanni"))
+        (cons "CZ06" (list 'quadi 'germanic 'germanic-pagan 'tribe 'stamm "Quadi"))
+        (cons "CZ07" (list 'quadi 'germanic 'germanic-pagan 'tribe 'stamm "Quadi"))
+        (cons "CZ08" (list 'quadi 'germanic 'germanic-pagan 'tribe 'stamm "Quadi"))))
+
+(define cz-medieval
+  (list (cons "CZ01" (list 'kingdom_of_bohemia 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ02" (list 'kingdom_of_bohemia 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ03" (list 'kingdom_of_bohemia 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ04" (list 'kingdom_of_bohemia 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ05" (list 'kingdom_of_bohemia 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ06" (list 'margraviate_of_moravia 'czech 'catholic 'margraviate 'markrabstvi "Margraviate of Moravia"))
+        (cons "CZ07" (list 'margraviate_of_moravia 'czech 'catholic 'margraviate 'markrabstvi "Margraviate of Moravia"))
+        (cons "CZ08" (list 'margraviate_of_moravia 'czech 'catholic 'margraviate 'markrabstvi "Margraviate of Moravia"))))
+
+(define cz-early
+  (list (cons "CZ01" (list 'habsburg_monarchy 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ02" (list 'habsburg_monarchy 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ03" (list 'habsburg_monarchy 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ04" (list 'habsburg_monarchy 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ05" (list 'habsburg_monarchy 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+        (cons "CZ06" (list 'habsburg_monarchy 'czech 'catholic 'margraviate 'markrabstvi "Margraviate of Moravia"))
+        (cons "CZ07" (list 'habsburg_monarchy 'czech 'catholic 'margraviate 'markrabstvi "Margraviate of Moravia"))
+        (cons "CZ08" (list 'habsburg_monarchy 'czech 'catholic 'margraviate 'markrabstvi "Margraviate of Moravia"))))
+
+(define (czech-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or cz-antiquity nuts-id
+                               (list 'marcomanni 'germanic 'germanic-pagan 'tribe 'stamm "Marcomanni"))
+                 (table-ref-or cz-medieval nuts-id
+                               (list 'kingdom_of_bohemia 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))
+                 (table-ref-or cz-early nuts-id
+                               (list 'habsburg_monarchy 'czech 'catholic 'kingdom 'kralovstvi "Kingdom of Bohemia"))))
+
+;; --- Slovakia ---
+
+(define sk-provinces
+  (list
+    (list "SK01" 'bratislava_region "Bratislava Region" 720000 '(sk)
+          "Bratislavský kraj" '((de . "Region Pressburg") (fr . "Région de Bratislava")))
+    (list "SK02" 'zapadne_slovensko "Western Slovakia" 1850000 '(sk)
+          "Západné Slovensko" '((de . "Westslowakei") (fr . "Slovaquie occidentale")))
+    (list "SK03" 'stredne_slovensko "Central Slovakia" 1350000 '(sk)
+          "Stredné Slovensko" '((de . "Mittelslowakei") (fr . "Slovaquie centrale")))
+    (list "SK04" 'vychodne_slovensko "Eastern Slovakia" 1600000 '(sk)
+          "Východné Slovensko" '((de . "Ostslowakei") (fr . "Slovaquie orientale")))))
+
+(define sk-cities
+  (list
+    (cons "SK01"
+      (list (city 'mesto "Bratislava" 475000 'national-capital)
+            (city 'mesto "Pezinok" 24000 'city)
+            (city 'mesto "Senec" 20000 'city)
+            (city 'mesto "Malacky" 18000 'city)))
+    (cons "SK02"
+      (list (city 'mesto "Trnava" 65000 'regional-capital)
+            (city 'mesto "Nitra" 80000 'city)
+            (city 'mesto "Trenčín" 55000 'city)
+            (city 'mesto "Piešťany" 27000 'city)))
+    (cons "SK03"
+      (list (city 'mesto "Banská Bystrica" 78000 'regional-capital)
+            (city 'mesto "Žilina" 82000 'city)
+            (city 'mesto "Martin" 55000 'city)
+            (city 'mesto "Zvolen" 42000 'city)))
+    (cons "SK04"
+      (list (city 'mesto "Košice" 238000 'regional-capital)
+            (city 'mesto "Prešov" 84000 'city)
+            (city 'mesto "Poprad" 50000 'city)
+            (city 'mesto "Michalovce" 36000 'city)))))
+
+(define sk-antiquity
+  (list (cons "SK01" (list 'boii 'celtic 'celtic-pagan 'tribe 'tribe "Boii"))))
+
+(define sk-medieval
+  (list (cons "SK01" (list 'county_of_pressburg 'hungarian 'catholic 'county 'varmegye "County of Pressburg"))))
+
+(define sk-early
+  (list (cons "SK01" (list 'habsburg_monarchy 'hungarian 'catholic 'county 'varmegye "County of Pressburg"))))
+
+(define (slovak-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or sk-antiquity nuts-id
+                               (list 'quadi 'germanic 'germanic-pagan 'tribe 'stamm "Quadi"))
+                 (table-ref-or sk-medieval nuts-id
+                               (list 'kingdom_of_hungary 'hungarian 'catholic 'kingdom 'kiralysag "Kingdom of Hungary"))
+                 (table-ref-or sk-early nuts-id
+                               (list 'habsburg_monarchy 'hungarian 'catholic 'kingdom 'kiralysag "Kingdom of Hungary"))))
+
+;; --- Hungary ---
+
+(define hu-provinces
+  (list
+    (list "HU11" 'budapest "Budapest" 1750000 '(hu) "Budapest" '())
+    (list "HU12" 'pest "Pest County" 1250000 '(hu) "Pest"
+          '((de . "Pest") (fr . "Pest")))
+    (list "HU21" 'kozep_dunantul "Central Transdanubia" 1060000 '(hu)
+          "Közép-Dunántúl" '((de . "Mitteltransdanubien") (fr . "Transdanubie centrale")))
+    (list "HU22" 'nyugat_dunantul "Western Transdanubia" 990000 '(hu)
+          "Nyugat-Dunántúl" '((de . "Westtransdanubien") (fr . "Transdanubie occidentale")))
+    (list "HU23" 'del_dunantul "Southern Transdanubia" 940000 '(hu)
+          "Dél-Dunántúl" '((de . "Südtransdanubien") (fr . "Transdanubie méridionale")))
+    (list "HU31" 'eszak_magyarorszag "Northern Hungary" 1130000 '(hu)
+          "Észak-Magyarország" '((de . "Nordungarn") (fr . "Hongrie du Nord")))
+    (list "HU32" 'eszak_alfold "Northern Great Plain" 1490000 '(hu) "Észak-Alföld"
+          '((de . "Nördliche Große Tiefebene") (fr . "Grande Plaine septentrionale")))
+    (list "HU33" 'del_alfold "Southern Great Plain" 1270000 '(hu) "Dél-Alföld"
+          '((de . "Südliche Große Tiefebene") (fr . "Grande Plaine méridionale")))))
+
+(define hu-cities
+  (list
+    (cons "HU11"
+      (list (city 'varos "Budapest" 1750000 'national-capital)
+            (city 'varos "Újpest" 95000 'city)
+            (city 'varos "Kispest" 58000 'city)
+            (city 'varos "Budafok" 27000 'city)))
+    (cons "HU12"
+      (list (city 'varos "Érd" 68000 'regional-capital)
+            (city 'varos "Cegléd" 36000 'city)
+            (city 'varos "Vác" 33000 'city)
+            (city 'varos "Gödöllő" 32000 'city)))
+    (cons "HU21"
+      (list (city 'varos "Székesfehérvár" 96000 'regional-capital)
+            (city 'varos "Tatabánya" 65000 'city)
+            (city 'varos "Veszprém" 59000 'city)
+            (city 'varos "Dunaújváros" 43000 'city)))
+    (cons "HU22"
+      (list (city 'varos "Győr" 130000 'regional-capital)
+            (city 'varos "Szombathely" 78000 'city)
+            (city 'varos "Sopron" 62000 'city)
+            (city 'varos "Zalaegerszeg" 58000 'city)))
+    (cons "HU23"
+      (list (city 'varos "Pécs" 145000 'regional-capital)
+            (city 'varos "Kaposvár" 60000 'city)
+            (city 'varos "Nagykanizsa" 46000 'city)
+            (city 'varos "Szekszárd" 32000 'city)))
+    (cons "HU31"
+      (list (city 'varos "Miskolc" 155000 'regional-capital)
+            (city 'varos "Eger" 52000 'city)
+            (city 'varos "Salgótarján" 34000 'city)
+            (city 'varos "Ózd" 33000 'city)))
+    (cons "HU32"
+      (list (city 'varos "Debrecen" 200000 'regional-capital)
+            (city 'varos "Nyíregyháza" 117000 'city)
+            (city 'varos "Szolnok" 71000 'city)
+            (city 'varos "Hajdúböszörmény" 30000 'city)))
+    (cons "HU33"
+      (list (city 'varos "Szeged" 160000 'regional-capital)
+            (city 'varos "Kecskemét" 110000 'city)
+            (city 'varos "Békéscsaba" 60000 'city)
+            (city 'varos "Hódmezővásárhely" 44000 'city)))))
+
+(define hu-antiquity
+  (list (cons "HU11" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Aquincensis"))
+        (cons "HU12" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Aquincensis"))
+        (cons "HU21" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Gorsium"))
+        (cons "HU22" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Savariensis"))
+        (cons "HU23" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Sopianensis"))
+        (cons "HU31" (list 'iaziges 'sarmatian 'pagan 'tribe 'tribe "Iazyges"))
+        (cons "HU32" (list 'iaziges 'sarmatian 'pagan 'tribe 'tribe "Iazyges"))
+        (cons "HU33" (list 'dacians 'dacian 'pagan 'tribe 'tribe "Dacians"))))
+
+(define hu-medieval
+  (list (cons "HU11" (list 'kingdom_of_hungary 'hungarian 'catholic 'kingdom 'kiralysag "Kingdom of Hungary"))
+        (cons "HU22" (list 'kingdom_of_hungary 'hungarian 'catholic 'county 'varmegye "County of Sopron"))
+        (cons "HU33" (list 'kingdom_of_hungary 'hungarian 'catholic 'county 'varmegye "County of Csongrád"))))
+
+(define hu-early
+  (list (cons "HU11" (list 'ottoman_empire 'hungarian 'muslim 'eyalet 'eyalet "Budin Eyalet"))
+        (cons "HU12" (list 'ottoman_empire 'hungarian 'muslim 'eyalet 'eyalet "Budin Eyalet"))
+        (cons "HU21" (list 'ottoman_empire 'hungarian 'muslim 'eyalet 'eyalet "Budin Eyalet"))
+        (cons "HU22" (list 'habsburg_monarchy 'hungarian 'catholic 'kingdom 'kiralysag "Royal Hungary"))
+        (cons "HU23" (list 'ottoman_empire 'hungarian 'muslim 'eyalet 'eyalet "Kanije Eyalet"))
+        (cons "HU31" (list 'habsburg_monarchy 'hungarian 'catholic 'kingdom 'kiralysag "Royal Hungary"))
+        (cons "HU32" (list 'principality_of_transylvania 'hungarian 'reformed 'principality 'fejedelmseg "Principality of Transylvania"))
+        (cons "HU33" (list 'ottoman_empire 'hungarian 'muslim 'eyalet 'eyalet "Temesvar Eyalet"))))
+
+(define (hungarian-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or hu-antiquity nuts-id
+                               (list 'iaziges 'sarmatian 'pagan 'tribe 'tribe "Iazyges"))
+                 (table-ref-or hu-medieval nuts-id
+                               (list 'kingdom_of_hungary 'hungarian 'catholic 'kingdom 'kiralysag "Kingdom of Hungary"))
+                 (table-ref-or hu-early nuts-id
+                               (list 'habsburg_monarchy 'hungarian 'catholic 'kingdom 'kiralysag "Royal Hungary"))))
+
+;; --- Slovenia ---
+
+(define si-provinces
+  (list
+    (list "SI03" 'vzhodna_slovenija "Eastern Slovenia" 1090000 '(sl)
+          "Vzhodna Slovenija" '((de . "Ostslowenien") (fr . "Slovénie orientale")))
+    (list "SI04" 'zahodna_slovenija "Western Slovenia" 930000 '(sl)
+          "Zahodna Slovenija" '((de . "Westslowenien") (fr . "Slovénie occidentale")))))
+
+(define si-cities
+  (list
+    (cons "SI03"
+      (list (city 'mesto "Maribor" 96000 'regional-capital)
+            (city 'mesto "Celje" 38000 'city)
+            (city 'mesto "Novo Mesto" 24000 'city)
+            (city 'mesto "Ptuj" 18000 'city)))
+    (cons "SI04"
+      (list (city 'mesto "Ljubljana" 295000 'national-capital)
+            (city 'mesto "Kranj" 38000 'city)
+            (city 'mesto "Koper" 26000 'city)
+            (city 'mesto "Nova Gorica" 13000 'city)))))
+
+(define si-antiquity
+  (list (cons "SI03" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Celeiensium"))
+        (cons "SI04" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Emonensis"))))
+
+(define si-medieval
+  (list (cons "SI03" (list 'county_of_celje 'german 'catholic 'county 'grafschaft "County of Celje"))))
+
+(define si-early
+  (list (cons "SI03" (list 'habsburg_monarchy 'german 'catholic 'duchy 'herzogtum "Duchy of Styria"))))
+
+(define (slovenian-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or si-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Carnuntensis"))
+                 (table-ref-or si-medieval nuts-id
+                               (list 'duchy_of_carniola 'german 'catholic 'duchy 'herzogtum "Duchy of Carniola"))
+                 (table-ref-or si-early nuts-id
+                               (list 'habsburg_monarchy 'german 'catholic 'duchy 'herzogtum "Duchy of Carniola"))))
+
+;; --- Croatia ---
+
+(define hr-provinces
+  (list
+    (list "HR05" 'grad_zagreb "City of Zagreb" 770000 '(hr) "Grad Zagreb"
+          '((de . "Zagreb") (fr . "Zagreb")))
+    (list "HR06" 'sjeverna_hrvatska "Northern Croatia" 1100000 '(hr)
+          "Sjeverna Hrvatska" '((de . "Nordkroatien") (fr . "Croatie du Nord")))
+    (list "HR02" 'panonska_hrvatska "Pannonian Croatia" 1400000 '(hr)
+          "Panonska Hrvatska" '((de . "Pannonisch-Kroatien") (fr . "Croatie pannonienne")))
+    (list "HR03" 'jadranska_hrvatska "Adriatic Croatia" 1500000 '(hr)
+          "Jadranska Hrvatska" '((de . "Adriakroatien") (fr . "Croatie adriatique")))))
+
+(define hr-cities
+  (list
+    (cons "HR05"
+      (list (city 'grad "Zagreb" 770000 'national-capital)
+            (city 'grad "Sesvete" 70000 'city)
+            (city 'grad "Stenjevec" 55000 'city)
+            (city 'grad "Črnomerec" 38000 'city)))
+    (cons "HR06"
+      (list (city 'grad "Varaždin" 38000 'regional-capital)
+            (city 'grad "Koprivnica" 23000 'city)
+            (city 'grad "Čakovec" 15000 'city)
+            (city 'grad "Virovitica" 14000 'city)))
+    (cons "HR02"
+      (list (city 'grad "Osijek" 96000 'regional-capital)
+            (city 'grad "Slavonski Brod" 45000 'city)
+            (city 'grad "Vinkovci" 32000 'city)
+            (city 'grad "Požega" 19000 'city)))
+    (cons "HR03"
+      (list (city 'grad "Rijeka" 108000 'regional-capital)
+            (city 'grad "Split" 160000 'city)
+            (city 'grad "Zadar" 67000 'city)
+            (city 'grad "Pula" 52000 'city)))))
+
+(define hr-antiquity
+  (list (cons "HR05" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Andautoniensis"))
+        (cons "HR06" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Pannoniae"))
+        (cons "HR02" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Mursensis"))
+        (cons "HR03" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Salonitana"))))
+
+(define hr-medieval
+  (list (cons "HR02" (list 'kingdom_of_hungary 'croatian 'catholic 'kingdom 'kraljevstvo "Kingdom of Slavonia"))))
+
+(define hr-early
+  (list (cons "HR02" (list 'habsburg_monarchy 'croatian 'catholic 'kingdom 'kraljevstvo "Kingdom of Slavonia"))
+        (cons "HR03" (list 'republic_of_venice 'croatian 'catholic 'province 'province "Venetian Dalmatia"))))
+
+(define (croatian-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or hr-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Pannoniae"))
+                 (table-ref-or hr-medieval nuts-id
+                               (list 'kingdom_of_croatia 'croatian 'catholic 'kingdom 'kraljevstvo "Kingdom of Croatia"))
+                 (table-ref-or hr-early nuts-id
+                               (list 'habsburg_monarchy 'croatian 'catholic 'kingdom 'kraljevstvo "Kingdom of Croatia"))))
+
+;; --- Italy ---
+
+(define it-provinces
+  (list
+    (list "ITC1" 'piemonte "Piedmont" 4340000 '(it) "Piemonte"
+          '((de . "Piemont") (fr . "Piémont")))
+    (list "ITC2" 'valle_d_aosta "Aosta Valley" 126000 '(it fr) "Valle d'Aosta"
+          '((fr . "Vallée d'Aoste") (de . "Aostatal")))
+    (list "ITC3" 'liguria "Liguria" 1550000 '(it) "Liguria"
+          '((de . "Ligurien") (fr . "Ligurie")))
+    (list "ITC4" 'lombardia "Lombardy" 10000000 '(it) "Lombardia"
+          '((de . "Lombardei") (fr . "Lombardie")))
+    (list "ITH1" 'bolzano "South Tyrol" 530000 '(it de) "Bolzano"
+          '((de . "Bozen") (fr . "Tyrol du Sud")))
+    (list "ITH2" 'trento "Trentino" 540000 '(it) "Trento"
+          '((de . "Trient") (fr . "Trentin")))
+    (list "ITH3" 'veneto "Veneto" 4900000 '(it) "Veneto"
+          '((de . "Venetien") (fr . "Vénétie")))
+    (list "ITH4" 'friuli_venezia_giulia "Friuli-Venezia Giulia" 1210000 '(it)
+          "Friuli-Venezia Giulia" '((de . "Friaul-Julisch Venetien") (fr . "Frioul-Vénétie Julienne")))
+    (list "ITH5" 'emilia_romagna "Emilia-Romagna" 4460000 '(it) "Emilia-Romagna"
+          '((de . "Emilia-Romagna") (fr . "Émilie-Romagne")))
+    (list "ITI1" 'toscana "Tuscany" 3700000 '(it) "Toscana"
+          '((de . "Toskana") (fr . "Toscane")))
+    (list "ITI2" 'umbria "Umbria" 860000 '(it) "Umbria"
+          '((de . "Umbrien") (fr . "Ombrie")))
+    (list "ITI3" 'marche "Marche" 1500000 '(it) "Marche"
+          '((de . "Marken") (fr . "Marches")))
+    (list "ITI4" 'lazio "Lazio" 5700000 '(it) "Lazio"
+          '((de . "Latium") (fr . "Latium")))
+    (list "ITF1" 'abruzzo "Abruzzo" 1270000 '(it) "Abruzzo"
+          '((de . "Abruzzen") (fr . "Abruzzes")))
+    (list "ITF2" 'molise "Molise" 290000 '(it) "Molise"
+          '((de . "Molise") (fr . "Molise")))
+    (list "ITF3" 'campania "Campania" 5600000 '(it) "Campania"
+          '((de . "Kampanien") (fr . "Campanie")))
+    (list "ITF4" 'puglia "Apulia" 3900000 '(it) "Puglia"
+          '((de . "Apulien") (fr . "Pouilles")))
+    (list "ITF5" 'basilicata "Basilicata" 540000 '(it) "Basilicata"
+          '((de . "Basilikata") (fr . "Basilicate")))
+    (list "ITF6" 'calabria "Calabria" 1850000 '(it) "Calabria"
+          '((de . "Kalabrien") (fr . "Calabre")))
+    (list "ITG1" 'sicilia "Sicily" 4800000 '(it) "Sicilia"
+          '((de . "Sizilien") (fr . "Sicile")))
+    (list "ITG2" 'sardegna "Sardinia" 1600000 '(it) "Sardegna"
+          '((de . "Sardinien") (fr . "Sardaigne")))))
+
+(define it-cities
+  (list
+    (cons "ITC1"
+      (list (city 'comune "Torino" 850000 'regional-capital)
+            (city 'comune "Novara" 104000 'city)
+            (city 'comune "Alessandria" 94000 'city)
+            (city 'comune "Asti" 76000 'city)))
+    (cons "ITC2"
+      (list (city 'comune "Aosta" 34000 'regional-capital)
+            (city 'comune "Châtillon" 5000 'city)
+            (city 'comune "Saint-Vincent" 5000 'city)
+            (city 'comune "Courmayeur" 3000 'city)))
+    (cons "ITC3"
+      (list (city 'comune "Genova" 560000 'regional-capital)
+            (city 'comune "La Spezia" 94000 'city)
+            (city 'comune "Savona" 60000 'city)
+            (city 'comune "Sanremo" 54000 'city)))
+    (cons "ITC4"
+      (list (city 'comune "Milano" 1370000 'regional-capital)
+            (city 'comune "Brescia" 197000 'city)
+            (city 'comune "Monza" 122000 'city)
+            (city 'comune "Bergamo" 120000 'city)))
+    (cons "ITH1"
+      (list (city 'comune "Bolzano" 106000 'regional-capital)
+            (city 'comune "Merano" 41000 'city)
+            (city 'comune "Bressanone" 22000 'city)
+            (city 'comune "Brunico" 16000 'city)))
+    (cons "ITH2"
+      (list (city 'comune "Trento" 118000 'regional-capital)
+            (city 'comune "Rovereto" 40000 'city)
+            (city 'comune "Pergine Valsugana" 21000 'city)
+            (city 'comune "Arco" 17000 'city)))
+    (cons "ITH3"
+      (list (city 'comune "Venezia" 260000 'regional-capital)
+            (city 'comune "Verona" 257000 'city)
+            (city 'comune "Padova" 210000 'city)
+            (city 'comune "Vicenza" 111000 'city)))
+    (cons "ITH4"
+      (list (city 'comune "Trieste" 200000 'regional-capital)
+            (city 'comune "Udine" 100000 'city)
+            (city 'comune "Pordenone" 51000 'city)
+            (city 'comune "Gorizia" 34000 'city)))
+    (cons "ITH5"
+      (list (city 'comune "Bologna" 400000 'regional-capital)
+            (city 'comune "Parma" 197000 'city)
+            (city 'comune "Modena" 186000 'city)
+            (city 'comune "Reggio Emilia" 172000 'city)))
+    (cons "ITI1"
+      (list (city 'comune "Firenze" 380000 'regional-capital)
+            (city 'comune "Livorno" 158000 'city)
+            (city 'comune "Pisa" 90000 'city)
+            (city 'comune "Siena" 54000 'city)))
+    (cons "ITI2"
+      (list (city 'comune "Perugia" 165000 'regional-capital)
+            (city 'comune "Terni" 110000 'city)
+            (city 'comune "Foligno" 57000 'city)
+            (city 'comune "Spoleto" 38000 'city)))
+    (cons "ITI3"
+      (list (city 'comune "Ancona" 100000 'regional-capital)
+            (city 'comune "Pesaro" 94000 'city)
+            (city 'comune "Fano" 61000 'city)
+            (city 'comune "Ascoli Piceno" 48000 'city)))
+    (cons "ITI4"
+      (list (city 'comune "Roma" 2800000 'national-capital)
+            (city 'comune "Latina" 126000 'city)
+            (city 'comune "Rieti" 47000 'city)
+            (city 'comune "Frosinone" 46000 'city)))
+    (cons "ITF1"
+      (list (city 'comune "L'Aquila" 70000 'regional-capital)
+            (city 'comune "Pescara" 120000 'city)
+            (city 'comune "Teramo" 54000 'city)
+            (city 'comune "Chieti" 50000 'city)))
+    (cons "ITF2"
+      (list (city 'comune "Campobasso" 49000 'regional-capital)
+            (city 'comune "Termoli" 33000 'city)
+            (city 'comune "Isernia" 21000 'city)
+            (city 'comune "Larino" 7000 'city)))
+    (cons "ITF3"
+      (list (city 'comune "Napoli" 950000 'regional-capital)
+            (city 'comune "Salerno" 133000 'city)
+            (city 'comune "Caserta" 76000 'city)
+            (city 'comune "Benevento" 60000 'city)))
+    (cons "ITF4"
+      (list (city 'comune "Bari" 320000 'regional-capital)
+            (city 'comune "Taranto" 195000 'city)
+            (city 'comune "Foggia" 150000 'city)
+            (city 'comune "Lecce" 95000 'city)))
+    (cons "ITF5"
+      (list (city 'comune "Potenza" 66000 'regional-capital)
+            (city 'comune "Matera" 60000 'city)
+            (city 'comune "Melfi" 17000 'city)
+            (city 'comune "Pisticci" 17000 'city)))
+    (cons "ITF6"
+      (list (city 'comune "Catanzaro" 86000 'regional-capital)
+            (city 'comune "Reggio Calabria" 172000 'city)
+            (city 'comune "Cosenza" 66000 'city)
+            (city 'comune "Crotone" 62000 'city)))
+    (cons "ITG1"
+      (list (city 'comune "Palermo" 640000 'regional-capital)
+            (city 'comune "Catania" 300000 'city)
+            (city 'comune "Messina" 220000 'city)
+            (city 'comune "Siracusa" 120000 'city)))
+    (cons "ITG2"
+      (list (city 'comune "Cagliari" 150000 'regional-capital)
+            (city 'comune "Sassari" 127000 'city)
+            (city 'comune "Nuoro" 36000 'city)
+            (city 'comune "Oristano" 32000 'city)))))
+
+(define it-antiquity
+  (list (cons "ITC1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Taurinorum"))
+        (cons "ITC2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Augustae Praetoriae"))
+        (cons "ITC3" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Genuensium"))
+        (cons "ITC4" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Mediolanensis"))
+        (cons "ITH1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Bauzanensis"))
+        (cons "ITH2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Tridentina"))
+        (cons "ITH3" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Veronensis"))
+        (cons "ITH4" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Tergestina"))
+        (cons "ITH5" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Bononiensis"))
+        (cons "ITI1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Florentina"))
+        (cons "ITI2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Perusina"))
+        (cons "ITI3" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Anconitana"))
+        (cons "ITI4" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Romana"))
+        (cons "ITF1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Teatina"))
+        (cons "ITF2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Saepinensis"))
+        (cons "ITF3" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Neapolitana"))
+        (cons "ITF4" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Barensis"))
+        (cons "ITF5" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Potentina"))
+        (cons "ITF6" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Consentina"))
+        (cons "ITG1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Panormitana"))
+        (cons "ITG2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Calaritana"))))
+
+(define it-medieval
+  (list (cons "ITC1" (list 'duchy_of_savoy 'italian 'catholic 'duchy 'ducato "Duchy of Savoy"))
+        (cons "ITC2" (list 'duchy_of_savoy 'italian 'catholic 'duchy 'ducato "Duchy of Savoy"))
+        (cons "ITC3" (list 'republic_of_genoa 'italian 'catholic 'republic 'repubblica "Republic of Genoa"))
+        (cons "ITC4" (list 'duchy_of_milan 'italian 'catholic 'duchy 'ducato "Duchy of Milan"))
+        (cons "ITH1" (list 'county_of_tyrol 'german 'catholic 'county 'grafschaft "County of Tyrol"))
+        (cons "ITH2" (list 'prince_bishopric_of_trent 'italian 'catholic 'prince-bishopric 'hochstift "Prince-Bishopric of Trent"))
+        (cons "ITH3" (list 'republic_of_venice 'italian 'catholic 'republic 'repubblica "Republic of Venice"))
+        (cons "ITH4" (list 'patriarchate_of_aquileia 'italian 'catholic 'patriarchate 'patriarcato "Patriarchate of Aquileia"))
+        (cons "ITI1" (list 'republic_of_florence 'italian 'catholic 'republic 'repubblica "Republic of Florence"))
+        (cons "ITI2" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal States"))
+        (cons "ITI3" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal States"))
+        (cons "ITI4" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal States"))
+        (cons "ITF1" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF2" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF3" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF4" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF5" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF6" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITG1" (list 'kingdom_of_sicily 'italian 'catholic 'kingdom 'regno "Kingdom of Sicily"))
+        (cons "ITG2" (list 'crown_of_aragon 'italian 'catholic 'kingdom 'regno "Kingdom of Sardinia"))))
+
+(define it-early
+  (list (cons "ITC1" (list 'kingdom_of_sardinia 'italian 'catholic 'kingdom 'regno "Kingdom of Sardinia"))
+        (cons "ITC2" (list 'kingdom_of_sardinia 'italian 'catholic 'kingdom 'regno "Kingdom of Sardinia"))
+        (cons "ITC3" (list 'republic_of_genoa 'italian 'catholic 'republic 'repubblica "Republic of Genoa"))
+        (cons "ITC4" (list 'habsburg_monarchy 'italian 'catholic 'duchy 'ducato "Duchy of Milan"))
+        (cons "ITH1" (list 'habsburg_monarchy 'german 'catholic 'county 'grafschaft "County of Tyrol"))
+        (cons "ITH2" (list 'prince_bishopric_of_trent 'italian 'catholic 'prince-bishopric 'hochstift "Prince-Bishopric of Trent"))
+        (cons "ITH3" (list 'republic_of_venice 'italian 'catholic 'republic 'repubblica "Republic of Venice"))
+        (cons "ITH4" (list 'habsburg_monarchy 'italian 'catholic 'province 'province "Trieste"))
+        (cons "ITH5" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal Legations"))
+        (cons "ITI1" (list 'grand_duchy_of_tuscany 'italian 'catholic 'grand_duchy 'granducato "Grand Duchy of Tuscany"))
+        (cons "ITI2" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal States"))
+        (cons "ITI3" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal States"))
+        (cons "ITI4" (list 'papal_states 'italian 'catholic 'theocracy 'stato "Papal States"))
+        (cons "ITF1" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF2" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF3" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF4" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF5" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITF6" (list 'kingdom_of_naples 'italian 'catholic 'kingdom 'regno "Kingdom of Naples"))
+        (cons "ITG1" (list 'kingdom_of_sicily 'italian 'catholic 'kingdom 'regno "Kingdom of Sicily"))
+        (cons "ITG2" (list 'kingdom_of_sardinia 'italian 'catholic 'kingdom 'regno "Kingdom of Sardinia"))))
+
+(define (italian-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or it-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Italiae"))
+                 (table-ref-or it-medieval nuts-id
+                               (list 'holy_roman_empire 'italian 'catholic 'kingdom 'regno "Kingdom of Italy"))
+                 (table-ref-or it-early nuts-id
+                               (list 'holy_roman_empire 'italian 'catholic 'state 'stato "Imperial Italy"))))
+
+;; --- Spain ---
+
+(define es-provinces
+  (list
+    (list "ES11" 'galicia "Galicia" 2700000 '(es gl) "Galicia"
+          '((gl . "Galiza") (de . "Galicien") (fr . "Galice")))
+    (list "ES12" 'asturias "Asturias" 1010000 '(es ast) "Asturias"
+          '((ast . "Asturies") (de . "Asturien") (fr . "Asturies")))
+    (list "ES13" 'cantabria "Cantabria" 590000 '(es) "Cantabria"
+          '((de . "Kantabrien") (fr . "Cantabrie")))
+    (list "ES21" 'pais_vasco "Basque Country" 2200000 '(es eu) "País Vasco"
+          '((eu . "Euskadi") (de . "Baskenland") (fr . "Pays basque")))
+    (list "ES22" 'navarra "Navarre" 660000 '(es eu) "Comunidad Foral de Navarra"
+          '((eu . "Nafarroa") (de . "Navarra") (fr . "Navarre")))
+    (list "ES23" 'la_rioja "La Rioja" 320000 '(es) "La Rioja"
+          '((de . "La Rioja") (fr . "La Rioja")))
+    (list "ES24" 'aragon "Aragon" 1330000 '(es) "Aragón"
+          '((de . "Aragonien") (fr . "Aragon")))
+    (list "ES30" 'madrid "Community of Madrid" 6700000 '(es)
+          "Comunidad de Madrid" '((de . "Autonome Gemeinschaft Madrid") (fr . "Communauté de Madrid")))
+    (list "ES41" 'castilla_y_leon "Castile and León" 2400000 '(es) "Castilla y León"
+          '((de . "Kastilien und León") (fr . "Castille-et-León")))
+    (list "ES42" 'castilla_la_mancha "Castilla–La Mancha" 2050000 '(es)
+          "Castilla-La Mancha" '((de . "Kastilien-La Mancha") (fr . "Castille-La Manche")))
+    (list "ES43" 'extremadura "Extremadura" 1050000 '(es) "Extremadura"
+          '((de . "Extremadura") (fr . "Estrémadure")))
+    (list "ES51" 'cataluna "Catalonia" 7680000 '(es ca) "Cataluña"
+          '((ca . "Catalunya") (de . "Katalonien") (fr . "Catalogne")))
+    (list "ES52" 'comunitat_valenciana "Valencian Community" 5000000 '(ca es)
+          "Comunitat Valenciana" '((es . "Comunidad Valenciana") (de . "Valencianische Gemeinschaft") (fr . "Communauté valencienne")))
+    (list "ES53" 'illes_balears "Balearic Islands" 1190000 '(ca es) "Illes Balears"
+          '((es . "Islas Baleares") (de . "Balearische Inseln") (fr . "Îles Baléares")))
+    (list "ES61" 'andalucia "Andalusia" 8500000 '(es) "Andalucía"
+          '((de . "Andalusien") (fr . "Andalousie")))
+    (list "ES62" 'region_de_murcia "Region of Murcia" 1500000 '(es)
+          "Región de Murcia" '((de . "Region Murcia") (fr . "Région de Murcie")))))
+
+(define es-cities
+  (list
+    (cons "ES11"
+      (list (city 'municipio "A Coruña" 245000 'regional-capital)
+            (city 'municipio "Vigo" 295000 'city)
+            (city 'municipio "Santiago de Compostela" 98000 'city)
+            (city 'municipio "Lugo" 98000 'city)))
+    (cons "ES12"
+      (list (city 'municipio "Oviedo" 220000 'regional-capital)
+            (city 'municipio "Gijón" 271000 'city)
+            (city 'municipio "Avilés" 78000 'city)
+            (city 'municipio "Mieres" 40000 'city)))
+    (cons "ES13"
+      (list (city 'municipio "Santander" 172000 'regional-capital)
+            (city 'municipio "Torrelavega" 52000 'city)
+            (city 'municipio "Castro Urdiales" 32000 'city)
+            (city 'municipio "Camargo" 30000 'city)))
+    (cons "ES21"
+      (list (city 'municipio "Bilbao" 345000 'regional-capital)
+            (city 'municipio "Vitoria-Gasteiz" 253000 'city)
+            (city 'municipio "Donostia" 188000 'city)
+            (city 'municipio "Barakaldo" 100000 'city)))
+    (cons "ES22"
+      (list (city 'municipio "Pamplona" 200000 'regional-capital)
+            (city 'municipio "Tudela" 37000 'city)
+            (city 'municipio "Barañáin" 20000 'city)
+            (city 'municipio "Estella" 14000 'city)))
+    (cons "ES23"
+      (list (city 'municipio "Logroño" 150000 'regional-capital)
+            (city 'municipio "Calahorra" 24000 'city)
+            (city 'municipio "Arnedo" 15000 'city)
+            (city 'municipio "Haro" 11000 'city)))
+    (cons "ES24"
+      (list (city 'municipio "Zaragoza" 675000 'regional-capital)
+            (city 'municipio "Huesca" 53000 'city)
+            (city 'municipio "Teruel" 36000 'city)
+            (city 'municipio "Calatayud" 20000 'city)))
+    (cons "ES30"
+      (list (city 'municipio "Madrid" 3300000 'national-capital)
+            (city 'municipio "Móstoles" 210000 'city)
+            (city 'municipio "Alcalá de Henares" 195000 'city)
+            (city 'municipio "Fuenlabrada" 195000 'city)))
+    (cons "ES41"
+      (list (city 'municipio "Valladolid" 300000 'regional-capital)
+            (city 'municipio "Burgos" 175000 'city)
+            (city 'municipio "Salamanca" 145000 'city)
+            (city 'municipio "León" 125000 'city)))
+    (cons "ES42"
+      (list (city 'municipio "Toledo" 85000 'regional-capital)
+            (city 'municipio "Albacete" 175000 'city)
+            (city 'municipio "Ciudad Real" 75000 'city)
+            (city 'municipio "Cuenca" 55000 'city)))
+    (cons "ES43"
+      (list (city 'municipio "Mérida" 60000 'regional-capital)
+            (city 'municipio "Badajoz" 150000 'city)
+            (city 'municipio "Cáceres" 95000 'city)
+            (city 'municipio "Plasencia" 40000 'city)))
+    (cons "ES51"
+      (list (city 'municipio "Barcelona" 1660000 'regional-capital)
+            (city 'municipio "L'Hospitalet de Llobregat" 265000 'city)
+            (city 'municipio "Tarragona" 135000 'city)
+            (city 'municipio "Girona" 105000 'city)))
+    (cons "ES52"
+      (list (city 'municipio "València" 800000 'regional-capital)
+            (city 'municipio "Alacant" 340000 'city)
+            (city 'municipio "Elx" 235000 'city)
+            (city 'municipio "Castelló de la Plana" 175000 'city)))
+    (cons "ES53"
+      (list (city 'municipio "Palma" 420000 'regional-capital)
+            (city 'municipio "Calvià" 52000 'city)
+            (city 'municipio "Eivissa" 50000 'city)
+            (city 'municipio "Manacor" 43000 'city)))
+    (cons "ES61"
+      (list (city 'municipio "Sevilla" 690000 'regional-capital)
+            (city 'municipio "Málaga" 580000 'city)
+            (city 'municipio "Córdoba" 325000 'city)
+            (city 'municipio "Granada" 230000 'city)))
+    (cons "ES62"
+      (list (city 'municipio "Murcia" 460000 'regional-capital)
+            (city 'municipio "Cartagena" 215000 'city)
+            (city 'municipio "Lorca" 95000 'city)
+            (city 'municipio "Molina de Segura" 70000 'city)))))
+
+(define es-antiquity
+  (list (cons "ES11" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Lucensis"))
+        (cons "ES12" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Asturicensis"))
+        (cons "ES13" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Portus Victoriae"))
+        (cons "ES21" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Flaviobriga"))
+        (cons "ES22" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Pompaelonensis"))
+        (cons "ES23" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Calagurris"))
+        (cons "ES24" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Caesaraugustana"))
+        (cons "ES30" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Complutensis"))
+        (cons "ES41" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Numantina"))
+        (cons "ES42" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Toletana"))
+        (cons "ES43" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Emeritensis"))
+        (cons "ES51" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Barcinonensis"))
+        (cons "ES52" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Valentina"))
+        (cons "ES53" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Palmensis"))
+        (cons "ES61" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Hispalensis"))
+        (cons "ES62" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Carthaginis Novae"))))
+
+(define es-medieval
+  (list (cons "ES11" (list 'kingdom_of_galicia 'galician 'catholic 'kingdom 'reino "Kingdom of Galicia"))
+        (cons "ES12" (list 'kingdom_of_asturias 'asturian 'catholic 'kingdom 'reino "Kingdom of Asturias"))
+        (cons "ES21" (list 'lordship_of_biscay 'basque 'catholic 'lordship 'senorio "Lordship of Biscay"))
+        (cons "ES22" (list 'kingdom_of_navarre 'basque 'catholic 'kingdom 'reino "Kingdom of Navarre"))
+        (cons "ES24" (list 'crown_of_aragon 'aragonese 'catholic 'kingdom 'corona "Crown of Aragon"))
+        (cons "ES51" (list 'crown_of_aragon 'catalan 'catholic 'kingdom 'corona "Crown of Aragon"))
+        (cons "ES52" (list 'crown_of_aragon 'catalan 'catholic 'kingdom 'corona "Crown of Aragon"))
+        (cons "ES53" (list 'crown_of_aragon 'catalan 'catholic 'kingdom 'corona "Crown of Aragon"))))
+
+(define es-early
+  (list (cons "ES11" (list 'crown_of_spain 'galician 'catholic 'kingdom 'corona "Crown of Spain"))
+        (cons "ES21" (list 'crown_of_spain 'basque 'catholic 'kingdom 'corona "Crown of Spain"))
+        (cons "ES22" (list 'crown_of_spain 'basque 'catholic 'kingdom 'corona "Crown of Spain"))
+        (cons "ES51" (list 'crown_of_spain 'catalan 'catholic 'kingdom 'corona "Crown of Spain"))
+        (cons "ES52" (list 'crown_of_spain 'catalan 'catholic 'kingdom 'corona "Crown of Spain"))
+        (cons "ES53" (list 'crown_of_spain 'catalan 'catholic 'kingdom 'corona "Crown of Spain"))))
+
+(define (spanish-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or es-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Hispaniae"))
+                 (table-ref-or es-medieval nuts-id
+                               (list 'crown_of_castile 'spanish 'catholic 'kingdom 'corona "Crown of Castile"))
+                 (table-ref-or es-early nuts-id
+                               (list 'crown_of_spain 'spanish 'catholic 'kingdom 'corona "Crown of Spain"))))
+
+;; --- Portugal ---
+
+(define pt-provinces
+  (list
+    (list "PT11" 'norte "North" 3600000 '(pt) "Norte"
+          '((de . "Nordportugal") (fr . "Nord")))
+    (list "PT16" 'centro "Centre" 2200000 '(pt) "Centro"
+          '((de . "Mittelportugal") (fr . "Centre")))
+    (list "PT17" 'lisboa "Lisbon Metropolitan Area" 2900000 '(pt)
+          "Área Metropolitana de Lisboa" '((de . "Großraum Lissabon") (fr . "Aire métropolitaine de Lisbonne")))
+    (list "PT18" 'alentejo "Alentejo" 700000 '(pt) "Alentejo"
+          '((de . "Alentejo") (fr . "Alentejo")))
+    (list "PT15" 'algarve "Algarve" 470000 '(pt) "Algarve"
+          '((de . "Algarve") (fr . "Algarve")))))
+
+(define pt-cities
+  (list
+    (cons "PT11"
+      (list (city 'concelho "Porto" 230000 'regional-capital)
+            (city 'concelho "Vila Nova de Gaia" 300000 'city)
+            (city 'concelho "Braga" 195000 'city)
+            (city 'concelho "Guimarães" 155000 'city)))
+    (cons "PT16"
+      (list (city 'concelho "Coimbra" 105000 'regional-capital)
+            (city 'concelho "Leiria" 130000 'city)
+            (city 'concelho "Viseu" 100000 'city)
+            (city 'concelho "Aveiro" 80000 'city)))
+    (cons "PT17"
+      (list (city 'concelho "Lisboa" 550000 'national-capital)
+            (city 'concelho "Sintra" 380000 'city)
+            (city 'concelho "Cascais" 210000 'city)
+            (city 'concelho "Almada" 175000 'city)))
+    (cons "PT18"
+      (list (city 'concelho "Évora" 55000 'regional-capital)
+            (city 'concelho "Beja" 35000 'city)
+            (city 'concelho "Elvas" 23000 'city)
+            (city 'concelho "Sines" 14000 'city)))
+    (cons "PT15"
+      (list (city 'concelho "Faro" 65000 'regional-capital)
+            (city 'concelho "Portimão" 55000 'city)
+            (city 'concelho "Olhão" 45000 'city)
+            (city 'concelho "Lagos" 31000 'city)))))
+
+(define pt-antiquity
+  (list (cons "PT11" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Bracarensis"))
+        (cons "PT16" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Conimbrigensis"))
+        (cons "PT17" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Olisiponensis"))
+        (cons "PT18" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Eborensis"))
+        (cons "PT15" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Ossonobensis"))))
+
+(define pt-medieval
+  (list (cons "PT11" (list 'county_of_portugal 'portuguese 'catholic 'county 'condado "County of Portugal"))))
+
+(define (portuguese-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or pt-antiquity nuts-id
+                               (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Lusitaniae"))
+                 (table-ref-or pt-medieval nuts-id
+                               (list 'kingdom_of_portugal 'portuguese 'catholic 'kingdom 'reino "Kingdom of Portugal"))
+                 (list 'kingdom_of_portugal 'portuguese 'catholic 'kingdom 'reino "Kingdom of Portugal")))
+
+;; --- Sweden ---
+
+(define se-provinces
+  (list
+    (list "SE11" 'stockholm "Stockholm" 2400000 '(sv) "Stockholm"
+          '((de . "Stockholm") (fr . "Stockholm")))
+    (list "SE12" 'ostra_mellansverige "East Middle Sweden" 1750000 '(sv)
+          "Östra Mellansverige" '((de . "Ostmittelschweden") (fr . "Suède de l'Est central")))
+    (list "SE21" 'smaland_med_oarna "Småland and the islands" 850000 '(sv)
+          "Småland med öarna" '((de . "Småland mit den Inseln") (fr . "Småland et les îles")))
+    (list "SE22" 'sydsverige "South Sweden" 1400000 '(sv) "Sydsverige"
+          '((de . "Südschweden") (fr . "Suède du Sud")))
+    (list "SE23" 'vastsverige "West Sweden" 2100000 '(sv) "Västsverige"
+          '((de . "Westschweden") (fr . "Suède de l'Ouest")))
+    (list "SE31" 'norra_mellansverige "North Middle Sweden" 850000 '(sv)
+          "Norra Mellansverige" '((de . "Nordmittelschweden") (fr . "Suède du Nord central")))
+    (list "SE32" 'mellersta_norrland "Central Norrland" 380000 '(sv)
+          "Mellersta Norrland" '((de . "Mittleres Norrland") (fr . "Norrland central")))
+    (list "SE33" 'ovre_norrland "Upper Norrland" 530000 '(sv) "Övre Norrland"
+          '((de . "Oberes Norrland") (fr . "Norrland supérieur")))))
+
+(define se-cities
+  (list
+    (cons "SE11"
+      (list (city 'kommun "Stockholm" 980000 'national-capital)
+            (city 'kommun "Södertälje" 100000 'city)
+            (city 'kommun "Solna" 85000 'city)
+            (city 'kommun "Täby" 75000 'city)))
+    (cons "SE12"
+      (list (city 'kommun "Uppsala" 175000 'regional-capital)
+            (city 'kommun "Linköping" 165000 'city)
+            (city 'kommun "Västerås" 130000 'city)
+            (city 'kommun "Örebro" 125000 'city)))
+    (cons "SE21"
+      (list (city 'kommun "Växjö" 95000 'regional-capital)
+            (city 'kommun "Jönköping" 145000 'city)
+            (city 'kommun "Kalmar" 70000 'city)
+            (city 'kommun "Visby" 25000 'city)))
+    (cons "SE22"
+      (list (city 'kommun "Malmö" 355000 'regional-capital)
+            (city 'kommun "Helsingborg" 150000 'city)
+            (city 'kommun "Lund" 95000 'city)
+            (city 'kommun "Kristianstad" 45000 'city)))
+    (cons "SE23"
+      (list (city 'kommun "Göteborg" 600000 'regional-capital)
+            (city 'kommun "Borås" 115000 'city)
+            (city 'kommun "Halmstad" 105000 'city)
+            (city 'kommun "Varberg" 65000 'city)))
+    (cons "SE31"
+      (list (city 'kommun "Gävle" 105000 'regional-capital)
+            (city 'kommun "Karlstad" 95000 'city)
+            (city 'kommun "Falun" 60000 'city)
+            (city 'kommun "Borlänge" 50000 'city)))
+    (cons "SE32"
+      (list (city 'kommun "Sundsvall" 100000 'regional-capital)
+            (city 'kommun "Östersund" 65000 'city)
+            (city 'kommun "Örnsköldsvik" 55000 'city)
+            (city 'kommun "Härnösand" 25000 'city)))
+    (cons "SE33"
+      (list (city 'kommun "Umeå" 130000 'regional-capital)
+            (city 'kommun "Luleå" 80000 'city)
+            (city 'kommun "Skellefteå" 75000 'city)
+            (city 'kommun "Kiruna" 23000 'city)))))
+
+(define se-antiquity
+  (list (cons "SE11" (list 'svear 'norse 'norse-pagan 'tribe 'stam "Svear"))
+        (cons "SE12" (list 'svear 'norse 'norse-pagan 'tribe 'stam "Svear"))
+        (cons "SE21" (list 'gotar 'norse 'norse-pagan 'tribe 'stam "Götar"))
+        (cons "SE22" (list 'gotar 'norse 'norse-pagan 'tribe 'stam "Götar"))
+        (cons "SE23" (list 'gotar 'norse 'norse-pagan 'tribe 'stam "Götar"))
+        (cons "SE31" (list 'svear 'norse 'norse-pagan 'tribe 'stam "Svear"))
+        (cons "SE32" (list 'sami 'sami 'pagan 'tribe 'tribe "Sámi"))
+        (cons "SE33" (list 'sami 'sami 'pagan 'tribe 'tribe "Sámi"))))
+
+(define se-medieval
+  (list (cons "SE22" (list 'kingdom_of_denmark 'danish 'catholic 'kingdom 'kongerige "Kingdom of Denmark"))))
+
+(define (swedish-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or se-antiquity nuts-id
+                               (list 'svear 'norse 'norse-pagan 'tribe 'stam "Svear"))
+                 (table-ref-or se-medieval nuts-id
+                               (list 'kingdom_of_sweden 'swedish 'catholic 'kingdom 'kungarike "Kingdom of Sweden"))
+                 (list 'swedish_empire 'swedish 'lutheran 'kingdom 'kungarike "Swedish Empire")))
+
+;; --- Norway ---
+
+(define no-provinces
+  (list
+    (list "NO08" 'oslo_og_viken "Oslo and Viken" 2500000 '(no) "Oslo og Viken"
+          '((de . "Oslo und Viken") (fr . "Oslo et Viken")))
+    (list "NO02" 'innlandet "Innlandet" 370000 '(no) "Innlandet"
+          '((de . "Innlandet") (fr . "Innlandet")))
+    (list "NO09" 'agder "Agder and South-Eastern Norway" 1400000 '(no)
+          "Agder og Sør-Østlandet" '((de . "Agder und Südostnorwegen") (fr . "Agder et Norvège du Sud-Est")))
+    (list "NO0A" 'vestlandet "Western Norway" 1500000 '(no) "Vestlandet"
+          '((de . "Westnorwegen") (fr . "Norvège occidentale")))
+    (list "NO06" 'trondelag "Trøndelag" 480000 '(no) "Trøndelag"
+          '((de . "Trøndelag") (fr . "Trøndelag")))
+    (list "NO07" 'nord_norge "Northern Norway" 490000 '(no) "Nord-Norge"
+          '((de . "Nordnorwegen") (fr . "Norvège du Nord")))))
+
+(define no-cities
+  (list
+    (cons "NO08"
+      (list (city 'kommune "Oslo" 700000 'national-capital)
+            (city 'kommune "Drammen" 105000 'city)
+            (city 'kommune "Fredrikstad" 85000 'city)
+            (city 'kommune "Sarpsborg" 60000 'city)))
+    (cons "NO02"
+      (list (city 'kommune "Hamar" 32000 'regional-capital)
+            (city 'kommune "Gjøvik" 30000 'city)
+            (city 'kommune "Lillehammer" 28000 'city)
+            (city 'kommune "Kongsvinger" 18000 'city)))
+    (cons "NO09"
+      (list (city 'kommune "Kristiansand" 115000 'regional-capital)
+            (city 'kommune "Tønsberg" 55000 'city)
+            (city 'kommune "Skien" 55000 'city)
+            (city 'kommune "Arendal" 45000 'city)))
+    (cons "NO0A"
+      (list (city 'kommune "Bergen" 290000 'regional-capital)
+            (city 'kommune "Stavanger" 145000 'city)
+            (city 'kommune "Haugesund" 45000 'city)
+            (city 'kommune "Molde" 32000 'city)))
+    (cons "NO06"
+      (list (city 'kommune "Trondheim" 210000 'regional-capital)
+            (city 'kommune "Steinkjer" 25000 'city)
+            (city 'kommune "Namsos" 15000 'city)
+            (city 'kommune "Orkanger" 12000 'city)))
+    (cons "NO07"
+      (list (city 'kommune "Tromsø" 78000 'regional-capital)
+            (city 'kommune "Bodø" 55000 'city)
+            (city 'kommune "Narvik" 22000 'city)
+            (city 'kommune "Hammerfest" 11000 'city)))))
+
+(define no-antiquity
+  (list (cons "NO08" (list 'raumarici 'norse 'norse-pagan 'tribe 'tribe "Raumarici"))
+        (cons "NO02" (list 'raumarici 'norse 'norse-pagan 'tribe 'tribe "Raumarici"))
+        (cons "NO09" (list 'agdir 'norse 'norse-pagan 'tribe 'tribe "Agdir"))
+        (cons "NO0A" (list 'horder 'norse 'norse-pagan 'tribe 'tribe "Horder"))
+        (cons "NO06" (list 'tronders 'norse 'norse-pagan 'tribe 'tribe "Trønder"))
+        (cons "NO07" (list 'sami 'sami 'pagan 'tribe 'tribe "Sámi"))))
+
+(define (norwegian-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or no-antiquity nuts-id
+                               (list 'norse 'norse 'norse-pagan 'tribe 'tribe "Norse"))
+                 (list 'kingdom_of_norway 'norwegian 'catholic 'kingdom 'kongerike "Kingdom of Norway")
+                 (list 'denmark_norway 'norwegian 'lutheran 'kingdom 'kongerike "Denmark-Norway")))
+
+;; --- Finland ---
+
+(define fi-provinces
+  (list
+    (list "FI1B" 'helsinki_uusimaa "Helsinki-Uusimaa" 1700000 '(fi sv)
+          "Helsinki-Uusimaa" '((sv . "Helsingfors-Nyland") (de . "Helsinki-Uusimaa") (fr . "Helsinki-Uusimaa")))
+    (list "FI19" 'lansi_suomi "West Finland" 1400000 '(fi) "Länsi-Suomi"
+          '((sv . "Västra Finland") (de . "Westfinnland") (fr . "Finlande de l'Ouest")))
+    (list "FI1C" 'etela_suomi "South Finland" 1200000 '(fi) "Etelä-Suomi"
+          '((sv . "Södra Finland") (de . "Südfinnland") (fr . "Finlande du Sud")))
+    (list "FI1D" 'pohjois_ja_ita_suomi "North and East Finland" 1300000 '(fi)
+          "Pohjois- ja Itä-Suomi" '((sv . "Norra och Östra Finland") (de . "Nord- und Ostfinnland") (fr . "Finlande du Nord et de l'Est")))))
+
+(define fi-cities
+  (list
+    (cons "FI1B"
+      (list (city 'kunta "Helsinki" 660000 'national-capital)
+            (city 'kunta "Espoo" 300000 'city)
+            (city 'kunta "Vantaa" 240000 'city)
+            (city 'kunta "Porvoo" 50000 'city)))
+    (cons "FI19"
+      (list (city 'kunta "Turku" 200000 'regional-capital)
+            (city 'kunta "Tampere" 245000 'city)
+            (city 'kunta "Jyväskylä" 145000 'city)
+            (city 'kunta "Pori" 85000 'city)))
+    (cons "FI1C"
+      (list (city 'kunta "Hämeenlinna" 68000 'regional-capital)
+            (city 'kunta "Lahti" 120000 'city)
+            (city 'kunta "Kouvola" 80000 'city)
+            (city 'kunta "Lappeenranta" 73000 'city)))
+    (cons "FI1D"
+      (list (city 'kunta "Oulu" 210000 'regional-capital)
+            (city 'kunta "Kuopio" 120000 'city)
+            (city 'kunta "Joensuu" 77000 'city)
+            (city 'kunta "Rovaniemi" 63000 'city)))))
+
+(define fi-antiquity
+  (list (cons "FI1B" (list 'finns 'finnish 'pagan 'tribe 'heimo "Finns"))
+        (cons "FI19" (list 'finns 'finnish 'pagan 'tribe 'heimo "Finns"))
+        (cons "FI1C" (list 'tavastians 'finnish 'pagan 'tribe 'heimo "Tavastians"))
+        (cons "FI1D" (list 'sami 'sami 'pagan 'tribe 'tribe "Sámi"))))
+
+(define (finnish-history nuts-id pop)
+  (build-history pop
+                 (table-ref-or fi-antiquity nuts-id
+                               (list 'finns 'finnish 'pagan 'tribe 'heimo "Finns"))
+                 (list 'kingdom_of_sweden 'finnish 'catholic 'duchy 'hertigdome "Duchy of Finland")
+                 (list 'kingdom_of_sweden 'finnish 'lutheran 'duchy 'hertigdome "Duchy of Finland")))
 
 ;; --- helpers written into the generated map program ---
 ;; Helpers use keyword arguments (#:name style) so each map definition reads
@@ -2386,6 +3814,22 @@
         1000
         (* (inexact->exact (round (/ value 1000.0))) 1000))))
 
+(define (history-era from to pop fraction tuple)
+  ;; One era from a (country culture religion kind local-kind name) tuple.
+  (match tuple
+    ((country culture religion kind local-kind name)
+     (make-era #:from from #:to to #:country country #:culture culture
+               #:religion religion
+               #:inhabitants (rounded-population pop fraction)
+               #:division (make-division #:kind kind #:local-kind local-kind
+                                         #:name name)))))
+
+(define (build-history pop antiquity medieval early)
+  ;; The three dated eras of a province from the three polity tuples.
+  (list (history-era -57 475 pop 0.005 antiquity)
+        (history-era 476 1499 pop 0.02 medieval)
+        (history-era 1500 1829 pop 0.10 early)))
+
 (define (german-history nuts-id pop)
   (let* ((nuts-symbol (string->symbol nuts-id))
          (state (table-ref de-state nuts-id 'de-state))
@@ -2508,6 +3952,29 @@
 
 ;;; --- metadata for all land provinces ---
 
+(define* (country-provinces table cities history
+                            #:key country culture religion)
+  ;; The provinces of one country from its region table: the English name is
+  ;; the default, the endonym is listed for the region's own languages and the
+  ;; rest of the names are co-official endonyms and exonyms.
+  (map (lambda (row)
+         (match row
+           ((nuts key english population own-languages endonym exonyms)
+            (make-province
+             #:key key
+             #:nuts nuts
+             #:name english
+             #:kind 'land
+             #:own-languages own-languages
+             #:names (cons (cons (car own-languages) endonym) exonyms)
+             #:country country
+             #:culture culture
+             #:religion religion
+             #:inhabitants population
+             #:divisions (table-ref cities nuts 'cities)
+             #:history (history nuts population)))))
+       table))
+
 (define (build-metadata)
   (append
    ;; Keep the 0.7.0 order for the Dutch and Belgian provinces so the existing
@@ -2581,7 +4048,38 @@
               #:inhabitants pop
               #:divisions (table-ref pl-cities nuts-id 'pl-cities)
               #:history (polish-history nuts-id pop)))))
-        pl-provinces)))
+        pl-provinces)
+   ;; France, Switzerland, Austria, Czechia, Slovakia, Hungary, Slovenia,
+   ;; Croatia, Italy, Spain, Portugal, Sweden, Norway and Finland, westward
+   ;; and then north through the rest of the map.
+   (country-provinces fr-provinces fr-cities france-history
+                      #:country 'france #:culture 'french #:religion 'secular)
+   (country-provinces ch-provinces ch-cities swiss-history
+                      #:country 'switzerland #:culture 'swiss #:religion 'secular)
+   (country-provinces at-provinces at-cities austrian-history
+                      #:country 'austria #:culture 'austrian #:religion 'secular)
+   (country-provinces cz-provinces cz-cities czech-history
+                      #:country 'czechia #:culture 'czech #:religion 'secular)
+   (country-provinces sk-provinces sk-cities slovak-history
+                      #:country 'slovakia #:culture 'slovak #:religion 'secular)
+   (country-provinces hu-provinces hu-cities hungarian-history
+                      #:country 'hungary #:culture 'hungarian #:religion 'secular)
+   (country-provinces si-provinces si-cities slovenian-history
+                      #:country 'slovenia #:culture 'slovenian #:religion 'secular)
+   (country-provinces hr-provinces hr-cities croatian-history
+                      #:country 'croatia #:culture 'croatian #:religion 'secular)
+   (country-provinces it-provinces it-cities italian-history
+                      #:country 'italy #:culture 'italian #:religion 'secular)
+   (country-provinces es-provinces es-cities spanish-history
+                      #:country 'spain #:culture 'spanish #:religion 'secular)
+   (country-provinces pt-provinces pt-cities portuguese-history
+                      #:country 'portugal #:culture 'portuguese #:religion 'secular)
+   (country-provinces se-provinces se-cities swedish-history
+                      #:country 'sweden #:culture 'swedish #:religion 'secular)
+   (country-provinces no-provinces no-cities norwegian-history
+                      #:country 'norway #:culture 'norwegian #:religion 'secular)
+   (country-provinces fi-provinces fi-cities finnish-history
+                      #:country 'finland #:culture 'finnish #:religion 'secular)))
 
 (define (build-provinces features provinces)
   ;; Attach the NUTS 2021 geometry to every land province.
@@ -2672,81 +4170,119 @@
 
 ;;; --- sea zones: a partition of the whole canvas, with land painted on top ---
 
+(define (sea-zone key name names x0 y0 x1 y1)
+  ;; One rectangular sea zone of the partition, named after the water it
+  ;; shows where no land covers it.
+  (make-province
+   #:key key
+   #:name name
+   #:kind 'sea
+   #:names names
+   #:polygons (list (list (list x0 y0) (list x1 y0) (list x1 y1) (list x0 y1)))))
+
 (define (sea-zones)
-  ;; The west strip is the North Sea.  A rectangle along the Dutch/German coast
-  ;; is the Wadden Sea; the east is Skagerrak, Kattegat and the Baltic Sea.
+  ;; The canvas is cut into eight rectangles that tile it: the Atlantic in the
+  ;; west, the Norwegian Sea and the North Sea in the north-west, the Baltic Sea
+  ;; in the north-east, the Barents Sea and the Black Sea in the east, and the
+  ;; Mediterranean and Aegean Seas along the south.
   (list
-   (make-province
-    #:key 'north_sea
-    #:name "The North Sea"
-    #:kind 'sea
-    #:names '((nl . "De Noordzee") (fr . "La Mer du Nord") (de . "Die Nordsee")
-              (fy . "De Noardsee") (da . "Nordsøen"))
-    #:polygons
-    (list '((0 0) (1050 0) (1050 430) (1050 700) (1050 1050) (650 1050) (650 1300)
-            (1050 1300) (1050 2880) (0 2880))))
-   (make-province
-    #:key 'wadden_sea
-    #:name "The Wadden Sea"
-    #:kind 'sea
-    #:names '((nl . "De Waddenzee") (fr . "La Mer des Wadden")
-              (de . "Das Wattenmeer") (fy . "De Waadsee") (da . "Vadehavet"))
-    #:polygons
-    (list '((650 1050) (1050 1050) (1050 1300) (650 1300))))
-   (make-province
-    #:key 'skagerrak
-    #:name "Skagerrak"
-    #:kind 'sea
-    #:names '((nl . "Skagerrak") (fr . "Skagerrak") (de . "Skagerrak")
-              (da . "Skagerrak"))
-    #:polygons
-    (list '((1050 0) (3600 0) (3600 430) (1050 430))))
-   (make-province
-    #:key 'kattegat
-    #:name "Kattegat"
-    #:kind 'sea
-    #:names '((nl . "Kattegat") (fr . "Kattegat") (de . "Kattegat")
-              (da . "Kattegat"))
-    #:polygons
-    (list '((1050 430) (3600 430) (3600 700) (1050 700))))
-   (make-province
-    #:key 'baltic_sea
-    #:name "The Baltic Sea"
-    #:kind 'sea
-    #:names '((nl . "De Oostzee") (fr . "La Mer Baltique") (de . "Die Ostsee")
-              (da . "Østersøen") (fy . "De Eastsee"))
-    #:polygons
-    (list '((1050 700) (3600 700) (3600 2880) (1050 2880))))))
+   (sea-zone 'atlantic_sea "The Atlantic Ocean"
+             '((nl . "De Atlantische Oceaan") (fr . "L'océan Atlantique")
+               (de . "Der Atlantik") (fy . "De Atlantyske Oseaan")
+               (da . "Atlanterhavet") (pl . "Ocean Atlantycki")
+               (es . "El océano Atlántico") (pt . "O Oceano Atlântico")
+               (it . "L'oceano Atlantico") (sv . "Atlanten") (no . "Atlanterhavet"))
+             0 0 1500 map-height)
+   (sea-zone 'norwegian_sea "The Norwegian Sea"
+             '((nl . "De Noorse Zee") (fr . "La mer de Norvège")
+               (de . "Das Europäische Nordmeer") (da . "Norskehavet")
+               (no . "Norskehavet") (sv . "Norska havet") (pl . "Morze Norweskie"))
+             1500 0 2900 1900)
+   (sea-zone 'north_sea "The North Sea"
+             '((nl . "De Noordzee") (fr . "La Mer du Nord") (de . "Die Nordsee")
+               (fy . "De Noardsee") (da . "Nordsøen") (pl . "Morze Północne")
+               (no . "Nordsjøen") (sv . "Nordsjön"))
+             1500 1900 2900 6900)
+   (sea-zone 'baltic_sea "The Baltic Sea"
+             '((nl . "De Oostzee") (fr . "La Mer Baltique") (de . "Die Ostsee")
+               (da . "Østersøen") (fy . "De Eastsee") (pl . "Morze Bałtyckie")
+               (sv . "Östersjön") (fi . "Itämeri"))
+             2900 0 5400 6900)
+   (sea-zone 'barents_sea "The Barents Sea"
+             '((nl . "De Barentszzee") (fr . "La mer de Barents")
+               (de . "Die Barentssee") (pl . "Morze Barentsa")
+               (no . "Barentshavet") (fi . "Barentsinmeri"))
+             5400 0 map-width 1900)
+   (sea-zone 'black_sea "The Black Sea"
+             '((nl . "De Zwarte Zee") (fr . "La mer Noire")
+               (de . "Das Schwarze Meer") (pl . "Morze Czarne")
+               (sv . "Svarta havet"))
+             5400 1900 map-width 6900)
+   (sea-zone 'mediterranean_sea "The Mediterranean Sea"
+             '((nl . "De Middellandse Zee") (fr . "La mer Méditerranée")
+               (de . "Das Mittelmeer") (da . "Middelhavet")
+               (pl . "Morze Śródziemne") (es . "El mar Mediterráneo")
+               (pt . "O mar Mediterrâneo") (it . "Il mar Mediterraneo")
+               (sv . "Medelhavet"))
+             1500 6900 5400 map-height)
+   (sea-zone 'aegean_sea "The Aegean Sea"
+             '((nl . "De Egeïsche Zee") (fr . "La mer Égée")
+               (de . "Die Ägäis") (pl . "Morze Egejskie"))
+             5400 6900 map-width map-height)))
 
 (define links
   '(
     ;; Sea zones bordering each other.
-    (north_sea . wadden_sea)
-    (north_sea . skagerrak)
-    (north_sea . kattegat)
+    (atlantic_sea . norwegian_sea)
+    (atlantic_sea . north_sea)
+    (atlantic_sea . mediterranean_sea)
+    (norwegian_sea . north_sea)
+    (norwegian_sea . barents_sea)
     (north_sea . baltic_sea)
-    (wadden_sea . baltic_sea)
-    (skagerrak . kattegat)
-    (kattegat . baltic_sea)
-    ;; North Sea and Wadden Sea coast.
+    (mediterranean_sea . aegean_sea)
+    (aegean_sea . black_sea)
+    ;; Atlantic and North Sea coast.
+    (atlantic_sea . norte)
+    (atlantic_sea . centro)
+    (atlantic_sea . lisboa)
+    (atlantic_sea . alentejo)
+    (atlantic_sea . algarve)
+    (atlantic_sea . galicia)
+    (atlantic_sea . asturias)
+    (atlantic_sea . cantabria)
+    (atlantic_sea . pais_vasco)
+    (atlantic_sea . andalucia)
+    (atlantic_sea . aquitaine)
+    (atlantic_sea . poitou_charentes)
+    (atlantic_sea . pays_de_la_loire)
+    (atlantic_sea . brittany)
+    (atlantic_sea . basse_normandie)
+    (atlantic_sea . haute_normandie)
+    (north_sea . groningen)
+    (north_sea . friesland)
     (north_sea . noord_holland)
     (north_sea . zuid_holland)
     (north_sea . zeeland)
     (north_sea . west_vlaanderen)
+    (north_sea . nord_pas_de_calais)
+    (north_sea . picardie)
+    (north_sea . haute_normandie)
+    (north_sea . weser_ems)
+    (north_sea . schleswig_holstein)
+    (north_sea . lueneburg)
     (north_sea . nordjylland)
     (north_sea . midtjylland)
     (north_sea . syddanmark)
-    (wadden_sea . groningen)
-    (wadden_sea . friesland)
-    (wadden_sea . noord_holland)
-    (wadden_sea . weser_ems)
-    (wadden_sea . schleswig_holstein)
-    ;; Skagerrak, Kattegat and Baltic coast.
-    (skagerrak . nordjylland)
-    (kattegat . nordjylland)
-    (kattegat . midtjylland)
-    (kattegat . sjaelland)
-    (kattegat . hovedstaden)
+    (north_sea . sjaelland)
+    (north_sea . hovedstaden)
+    (north_sea . agder)
+    (north_sea . oslo_og_viken)
+    (north_sea . vestlandet)
+    ;; Norwegian Sea, Barents Sea and Baltic coast.
+    (norwegian_sea . trondelag)
+    (norwegian_sea . nord_norge)
+    (barents_sea . nord_norge)
+    (barents_sea . pohjois_ja_ita_suomi)
     (baltic_sea . schleswig_holstein)
     (baltic_sea . mecklenburg_vorpommern)
     (baltic_sea . hovedstaden)
@@ -2755,11 +4291,55 @@
     (baltic_sea . west_pomerania)
     (baltic_sea . pomerania)
     (baltic_sea . warmia_masuria)
-    ;; Danish straits: Bornholm and the islands belong to the listed regions,
-    ;; while the Great Belt connects Zealand and Funen/Jutland.
+    (baltic_sea . stockholm)
+    (baltic_sea . ostra_mellansverige)
+    (baltic_sea . smaland_med_oarna)
+    (baltic_sea . sydsverige)
+    (baltic_sea . vastsverige)
+    (baltic_sea . norra_mellansverige)
+    (baltic_sea . mellersta_norrland)
+    (baltic_sea . ovre_norrland)
+    (baltic_sea . helsinki_uusimaa)
+    (baltic_sea . lansi_suomi)
+    (baltic_sea . etela_suomi)
+    (baltic_sea . pohjois_ja_ita_suomi)
+    ;; Mediterranean and Adriatic coast.
+    (mediterranean_sea . cataluna)
+    (mediterranean_sea . comunitat_valenciana)
+    (mediterranean_sea . illes_balears)
+    (mediterranean_sea . region_de_murcia)
+    (mediterranean_sea . andalucia)
+    (mediterranean_sea . languedoc_roussillon)
+    (mediterranean_sea . provence_alpes_cote_d_azur)
+    (mediterranean_sea . corse)
+    (mediterranean_sea . liguria)
+    (mediterranean_sea . toscana)
+    (mediterranean_sea . lazio)
+    (mediterranean_sea . campania)
+    (mediterranean_sea . basilicata)
+    (mediterranean_sea . calabria)
+    (mediterranean_sea . sicilia)
+    (mediterranean_sea . sardegna)
+    (mediterranean_sea . puglia)
+    (mediterranean_sea . molise)
+    (mediterranean_sea . abruzzo)
+    (mediterranean_sea . marche)
+    (mediterranean_sea . emilia_romagna)
+    (mediterranean_sea . veneto)
+    (mediterranean_sea . friuli_venezia_giulia)
+    (mediterranean_sea . zahodna_slovenija)
+    (mediterranean_sea . jadranska_hrvatska)
+    ;; Straits and island crossings: the Danish belts, the Øresund crossing
+    ;; between Zealand and Scania, the Strait of Bonifacio between Sardinia and
+    ;; Corsica, the Strait of Messina, and the Balearic Sea crossing to the
+    ;; Valencian coast.
     (sjaelland . syddanmark)
-    (hovedstaden . sjaelland)))
-
+    (hovedstaden . sjaelland)
+    (hovedstaden . sydsverige)
+    (sardegna . corse)
+    (corse . provence_alpes_cote_d_azur)
+    (sicilia . calabria)
+    (illes_balears . comunitat_valenciana)))
 
 ;;; --- writing the map program ---
 
@@ -2913,7 +4493,7 @@
   (string-append
    (string-join
     (list
-     ";;; The Low Countries -- Kortr's example map as a sandboxed Scheme program."
+     ";;; Europe -- Kortr's example map as a sandboxed Scheme program."
      ";;;"
      ";;; `map.scm` is evaluated in a fresh `(ice-9 sandbox)` module with pure"
      ";;; Guile bindings, SRFI-1 and `(ice-9 match)`: no file, network, process,"
@@ -2925,8 +4505,11 @@
      ";;; A pure quoted `'(map ...)` datum is still accepted by the fast static"
      ";;; data parser (with 1-based line numbers), but this demo is a program."
      ";;;"
-     ";;; The map covers the Netherlands, Belgium, Luxembourg, Denmark, Germany"
-     ";;; and Poland: 84 land provinces (NUTS 2021 level 2) and five sea zones."
+     ";;; The map covers 20 countries of western, central and northern Europe:"
+     ";;; the Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland,"
+     ";;; with France, Switzerland, Austria, Czechia, Slovakia, Hungary,"
+     ";;; Slovenia, Croatia, Italy, Spain, Portugal, Sweden, Norway and"
+     ";;; Finland: 208 land provinces (NUTS 2021 level 2) and eight sea zones."
      ";;; Sea zones come first and partition the canvas; land polygons paint"
      ";;; over them.  Two provinces are neighbours when they share a complete"
      ";;; polygon edge, so the international borders come from the shapes."
@@ -2937,7 +4520,10 @@
      ";;; boundary edges.  The Warsaw Capital Region is cut out of Mazovia."
      ";;; Islands are extra rings of the same province, including Texel, the"
      ";;; Wadden islands, Zeeland's delta, Rügen, Sylt, Fehmarn, Bornholm,"
-     ";;; Funen, Zealand, Lolland, Falster, Møn and the Hel peninsula."
+     ";;; Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula, the"
+     ";;; Croatian archipelago, the Swedish skerries and the Norwegian fjord"
+     ";;; coast.  Corsica, Sardinia, Sicily and the Balearic Islands are"
+     ";;; single-province islands joined to the mainland by strait links."
      ";;;"
      ";;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions"
      ";;; (1:3 million generalisation), projected with an equirectangular"
@@ -2973,18 +4559,24 @@
           (string-append
            "(cons 'map\n"
            "  (append\n"
-           "    (list '(name \"The Low Countries\")\n"
+           "    (list '(name \"Europe\")\n"
            "          '(language en)\n"
            "          '(size " (number->string map-width) " "
            (number->string map-height) ")\n"
            "          '(year 2024)\n"
            "          '(names\n"
-           "             (nl \"De Lage Landen\")\n"
-           "             (fr \"Les Pays-Bas\")\n"
-           "             (de \"Die Niederen Lande\")\n"
-           "             (fy \"De Lege Lannen\")\n"
-           "             (da \"Lavlandene\")\n"
-           "             (pl \"Niderlandy\")))\n"
+           "             (nl \"Europa\")\n"
+           "             (fr \"Europe\")\n"
+           "             (de \"Europa\")\n"
+           "             (fy \"Jeropa\")\n"
+           "             (da \"Europa\")\n"
+           "             (pl \"Europa\")\n"
+           "             (es \"Europa\")\n"
+           "             (it \"Europa\")\n"
+           "             (pt \"Europa\")\n"
+           "             (sv \"Europa\")\n"
+           "             (no \"Europa\")\n"
+           "             (fi \"Eurooppa\")))\n"
            "    provinces\n"
            "    links))\n")))
    "\n"))

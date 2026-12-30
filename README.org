@@ -23,24 +23,29 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 650 :alt Animated demo of Kortr rendering the map of the Low Countries — the Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, 84 land provinces and five sea zones — while Guile Scheme rules run setup and 35 ticks, spreading three realm colours from the Dutch provinces across Belgium, Luxembourg, Denmark, Germany and Poland
+#+attr_html: :width 668 :alt Animated demo of Kortr rendering a map of Europe — 20 countries from Portugal to Finland, 208 land provinces and eight sea zones — while Guile Scheme rules run setup and 84 ticks, spreading three realm colours from the Dutch provinces across France, the Alps, Italy, the Balkans, Scandinavia, Iberia and Finland
 [[file:docs/demo.gif]]
 
-*The Low Countries demo.*  Setup and ticks 1–35, drawn by the software renderer
-with no GPU.  The map covers the whole of the Netherlands, Belgium, Luxembourg,
-Denmark, Germany and Poland: 84 land provinces from Eurostat GISCO NUTS 2021
-level 2 (twelve Dutch, eleven Belgian, one Luxembourg, five Danish, 38 German
-and 17 Polish), islands and enclave holes, and five sea zones around the coast.
-The rules play Frisia, Holland and Brabant over the Dutch provinces; ticks 1–2
-fill the Netherlands while Frisia crosses into Germany, tick 3 claims Antwerp,
-Belgian Limburg and Lüneburg, tick 4 takes East Flanders, Flemish Brabant and
-Schleswig-Holstein, and later ticks spread through Flanders, Wallonia,
-Luxembourg, Denmark, Germany and Poland.  Frisia reaches West Pomerania on tick
-19 and claims Polish regions while Brabant continues through Germany until all
-84 land provinces are owned on tick 35.  The map frames are actual BMP files
-written by =kortr examples/demo --out ...= at ticks 0 through 35; the captions
-were added when the GIF was assembled.  The tick-35 still frame lives at
-=docs/demo.png=.
+*The Europe demo.*  Setup and ticks 1–84, drawn by the software renderer with no
+GPU.  The map covers 20 countries of western, central and northern Europe: 208
+land provinces from Eurostat GISCO NUTS 2021 level 2 (twelve Dutch, eleven
+Belgian, one Luxembourg, five Danish, 38 German, 17 Polish, 22 French, seven
+Swiss, nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian,
+four Croatian, 21 Italian, 16 Spanish, five Portuguese, eight Swedish, six
+Norwegian and four Finnish), islands, lakes and enclave holes, and eight sea
+zones around the coast.  The rules play Frisia, Holland and Brabant over the
+Dutch provinces; ticks 1–2 fill the Netherlands while Frisia crosses into
+Germany, tick 3 claims Antwerp, Belgian Limburg and Lüneburg, tick 4 takes East
+Flanders, Flemish Brabant and Schleswig-Holstein, and later ticks spread
+through Flanders, Wallonia, Luxembourg, Denmark, Germany and Poland.  Frisia
+reaches West Pomerania on tick 19, Brittany falls on tick 28, Vienna on tick
+31, Prague on tick 38, Budapest on tick 45 and Stockholm across the Øresund on
+tick 54; Sicily and Sardinia follow across their straits, Helsinki-Uusimaa
+falls on tick 68, Madrid on tick 72, Catalonia on tick 75 and Lisbon on tick
+82, until all 208 land provinces are owned on tick 84.  The map frames are
+actual BMP files written by =kortr examples/demo --out ...= at setup and ticks
+1 through 84; the captions were added when the GIF was assembled.  The tick-84
+still frame lives at =docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
@@ -78,19 +83,17 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.9.0 rewrites the demo map generator as a Guile program:
-=tools/build_demo_map.scm= reads the bundled NUTS 2021 subset and rebuilds
-=examples/demo/map.scm= with the same tools Kortr already needs, so the
-repository has no Python left, and CI checks that the map stays current.
-The 0.8.0 map adds the whole of Poland to the
-worked example: 89 provinces (84 land and five sea zones) across the
-Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, with localised
-names, cities, date-aware data, historical eras, island rings and enclave
-holes.  The README demo GIF is remade for the wider map.  The engine also
-includes a shared scanline helper for the map checker and software renderer
-and an RAII guard for checker key capture.  Command logs and replay from
-0.6.0 still work without changes.  It is still a vertical slice, not a
-finished engine.
+Version 0.10.0 widens the worked example to a map of Europe: 216 provinces
+(208 land and eight sea zones) across 20 countries, from Portugal and Ireland's
+neighbouring seas to Finland, with the same localised names, cities,
+date-aware data and historical eras the six-country map had.  The demo GIF is
+remade for the wider map and tells an 84-tick story.  The 0.9.0 generator
+rewrite stands: =tools/build_demo_map.scm= reads the bundled NUTS 2021 subset
+and rebuilds =examples/demo/map.scm= with the same tools Kortr already needs,
+so the repository has no Python.  The engine also includes a shared scanline
+helper for the map checker and software renderer and an RAII guard for checker
+key capture.  Command logs and replay from 0.6.0 still work without changes.
+It is still a vertical slice, not a finished engine.
 
 ** Works now
 
@@ -111,11 +114,11 @@ finished engine.
   explicit links; up to 65,535 provinces (16-bit IDs).
 - *Demo map generator*: =tools/build_demo_map.scm= rebuilds
   =examples/demo/map.scm= from the bundled =tools/nuts2-2021-level2.geojson=
-  (the 84 NUTS 2021 level-2 regions of the six countries) and the metadata in
-  the script.  It is a Guile 3 program that needs only modules shipped with
-  Guile, including its own small JSON reader, checks that the GeoJSON and
-  metadata NUTS IDs match, and needs no files outside the repository; CI
-  rebuilds the map and fails if the committed file differs.
+  (the 208 NUTS 2021 level-2 regions of the 20 countries, without overseas
+  regions) and the metadata in the script.  It is a Guile 3 program that needs
+  only modules shipped with Guile, including its own small JSON reader, checks
+  that the GeoJSON and metadata NUTS IDs match, and needs no files outside the
+  repository; CI rebuilds the map and fails if the committed file differs.
 - *Map checker*: =kortr DIR --check= checks a scenario without a normal run
   and prints =check: ok= or an issue list.  It reports geometry gaps, every
   pair of overlapping provinces, provinces unreachable from the largest
@@ -277,7 +280,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.8.1
+kortr --version        # kortr 0.10.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -286,11 +289,14 @@ with =cargo run --release -- ...=.
 
 * Quick start: your first map in under a minute
 
-The worked example is [[file:examples/demo/map.scm][The Low Countries]], an
-89-province map (84 land, five sea): the twelve Dutch provinces, the eleven
+The worked example is [[file:examples/demo/map.scm][Europe]], an
+216-province map (208 land, eight sea): the twelve Dutch provinces, the eleven
 Belgian NUTS 2021 regions, Luxembourg, the five Danish regions, the 38 German
-NUTS 2021 regions and the 17 Polish NUTS 2021 regions, with three realms and 35
-ticks that claim every land province:
+NUTS 2021 regions, the 17 Polish NUTS 2021 regions, and the 22 French, seven
+Swiss, nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian,
+four Croatian, 21 Italian, 16 Spanish, five Portuguese, eight Swedish, six
+Norwegian and four Finnish regions, with three realms and 84 ticks that claim
+every land province:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -300,11 +306,11 @@ You will see a summary like this (timing from a release build on an AMD
 Ryzen 5 7640U):
 
 #+begin_example
-scenario: The Low Countries
-provinces: 89
+scenario: Europe
+provinces: 216
 realms: 3 (13 owned provinces)
 ticks: 2
-state: 12d88484f38cf3fa
+state: cda59f798dcb09b4
 map-mode: political
 renderer: software
 wrote: /tmp/kortr-demo.bmp (1280x720, 12.1 ms)
@@ -316,21 +322,26 @@ take Guile keyword arguments (=#:name= style), quasiquote and list processing
 build a =(map ...)= datum that Rust then validates.  A static quoted datum is still read without Guile for fast,
 line-numbered schema errors.
 The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions for
-all six countries, projected with the same equirectangular transform so every
+all 20 countries, projected with the same equirectangular transform so every
 international border shares complete edges; extra rings cover Texel, the
 Wadden islands, the separate Zeeland land rings, Rügen, Sylt, Fehmarn,
-Bornholm, Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula and other
-coastal features.  Brussels is cut out of Flemish Brabant, the Antwerp exclave
-ring out of Noord-Brabant, Berlin out of Brandenburg, a small Bremen exclave
-ring out of Lüneburg, and the Warsaw Capital Region and Mazovia share hole and
-exclave rings; small NUTS exclave rings also fill holes in Kuyavia-Pomerania
-(from Mazovia) and Lesser Poland (from Silesia).  Each enclave or exclave ring
-is filled by a later province with the same ring, so the shared hole edges
-make the neighbours without a link.  =tools/build_demo_map.scm= rebuilds this
-map from the bundled NUTS 2021 subset and the metadata tables in the script;
-see [[file:docs/contributing.org][Contributing]] for the recipe.  The output
-is a 24-bit BMP that any image viewer opens.  To convert it to PNG (ImageMagick
-7; use =convert= on ImageMagick 6):
+Bornholm, Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula, the
+Croatian archipelago, the Swedish skerries and the Norwegian fjord coast.
+Brussels is cut out of Flemish Brabant, the Antwerp exclave ring out of
+Noord-Brabant, Berlin out of Brandenburg, a small Bremen exclave ring out of
+Lüneburg, Budapest out of Pest, and the Warsaw Capital Region and Mazovia share
+hole and exclave rings; small NUTS exclave rings also fill holes in
+Kuyavia-Pomerania (from Mazovia) and Lesser Poland (from Silesia).  Each
+enclave or exclave ring is filled by a later province with the same ring, so
+the shared hole edges make the neighbours without a link.  Islands that are
+regions of their own — Corsica, Sardinia, Sicily and the Balearic Islands — are
+joined to the mainland by strait links, as Zealand is joined to Scania across
+the Øresund.  Lakes and microstates that the NUTS outline cuts out but no
+province fills show the sea zone underneath.  =tools/build_demo_map.scm=
+rebuilds this map from the bundled NUTS 2021 subset and the metadata tables in
+the script; see [[file:docs/contributing.org][Contributing]] for the recipe.
+The output is a 24-bit BMP that any image viewer opens.  To convert it to PNG
+(ImageMagick 7; use =convert= on ImageMagick 6):
 
 #+begin_src sh
 magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png
@@ -354,49 +365,72 @@ Belgian Limburg and Lüneburg (16 owned).  Tick 4 adds East Flanders, Flemish
 Brabant and Schleswig-Holstein (19 owned).  Later ticks fill Flanders, Wallonia,
 Luxembourg, Denmark, Germany and Poland: Frisia takes Denmark, northern and
 eastern Germany and from tick 19 Poland, while Brabant takes Luxembourg and
-central, western and southern Germany, and all 84 land provinces are owned on
-tick 35 while the five sea zones stay unowned.
+central, western and southern Germany.  France is entered on tick 8 through
+Nord-Pas-de-Calais, Austria on tick 28, Switzerland and Czechia on tick 36,
+Slovakia and Italy on tick 41, Hungary on tick 44, Slovenia and Croatia on
+ticks 48 and 49, Sweden across the Øresund on tick 51, Norway on tick 59, Spain
+on tick 64, Finland on tick 65 and Portugal on tick 80, and all 208 land
+provinces are owned on tick 84 while the eight sea zones stay unowned.
 
 The demo provinces also carry dated data.  Each has default 2024 country,
 culture, religion, inhabitants and major municipalities/cities (=gemeente= in
 the Netherlands and Flanders, =commune= in Wallonia and Luxembourg, bilingual
-=gemeente/commune= in Brussels, =kommune= in Denmark, =stadt= in Germany and
-=miasto= in Poland), plus historical eras.  For example, Liege is Roman with
-=latin= culture and =roman-pagan= religion in year 100, Cologne is an
+=gemeente/commune= in Brussels, =kommune= in Denmark, =stadt= in Germany,
+=miasto= in Poland, =commune= in France, =comune= in Italy, =municipio= in
+Spain, =concelho= in Portugal, =obec= in Czechia and Slovakia, =varos= in
+Hungary, =grad= in Croatia, =mesto= in Slovenia, =kommun= in Sweden and Norway
+and =kunta= in Finland), plus historical eras.  For example, Liege is Roman
+with =latin= culture and =roman-pagan= religion in year 100, Cologne is an
 electorate in 1200, the Danish Capital Region is Danish and Lutheran in 1600,
-and Lesser Poland is part of the Kingdom of Poland in 1200:
+Lesser Poland is part of the Kingdom of Poland in 1200, Brittany is the Celtic
+Armorica in year 100 and the Duchy of Brittany in 1200, Lombardy is Roman
+Mediolanum in year 100, and Budapest is the Ottoman Budin Eyalet in 1600:
 
 #+begin_src scheme
 (province-data-at "liege" 100)        ; country rome, culture latin, religion roman-pagan
 (province-data-at "cologne" 1200)     ; country electorate_of_cologne, culture germanic, religion catholic
 (province-data-at "hovedstaden" 1600) ; country denmark_norway, culture danish, religion lutheran
 (province-data-at "lesser_poland" 1200) ; country kingdom_of_poland, culture slavic, religion catholic
+(province-data-at "brittany" 1200)    ; country duchy_of_brittany, culture breton, religion catholic
+(province-data-at "lombardia" 100)    ; country rome, division Civitas Mediolanensis
+(province-data-at "budapest" 1600)    ; country ottoman_empire, religion muslim, division Budin Eyalet
 (province-data "upper_bavaria")       ; country germany, culture german, 4,720,000 inhabitants
 #+end_src
 
 The demo map is localised: default names are English (=language en=), with
-Dutch, French, German, Frisian, Danish and Polish translations; Brussels is
-bilingual (Dutch and French), Luxembourg declares Luxembourgish, French and
-German, Friesland's Frisian endonym is =Fryslân=, and Polish regions declare
-Polish endonyms such as =Małopolskie= for Lesser Poland.  The rules give each
+Dutch, French, German, Frisian, Danish and Polish translations for the six core
+countries; Brussels is bilingual (Dutch and French), Luxembourg declares
+Luxembourgish, French and German, Friesland's Frisian endonym is =Fryslân=,
+and Polish regions declare Polish endonyms such as =Małopolskie= for Lesser
+Poland.  The countries added in 0.10.0 carry their own endonyms — French,
+Italian, Spanish, Catalan, Basque, Galician, Asturian, Portuguese, German,
+Czech, Slovak, Hungarian, Slovenian, Croatian, Swedish, Norwegian, Finnish,
+Breton and Corsican — with German and French exonyms, so a viewer reading a
+language without an entry falls back to the English name.  The rules give each
 realm a language, so the summary follows the viewer:
 
 #+begin_src sh
-cargo run --release -- examples/demo --ticks 0 --language nl      # scenario: De Lage Landen
-cargo run --release -- examples/demo --ticks 0 --as-realm frisia  # scenario: De Lege Lannen
-cargo run --release -- examples/demo --ticks 0 --language de      # scenario: Die Niederen Lande
-cargo run --release -- examples/demo --ticks 0 --language pl      # scenario: Niderlandy
+cargo run --release -- examples/demo --ticks 0 --language nl      # scenario: Europa
+cargo run --release -- examples/demo --ticks 0 --as-realm frisia  # scenario: Jeropa
+cargo run --release -- examples/demo --ticks 0 --language de      # scenario: Europa
+cargo run --release -- examples/demo --ticks 0 --language fi      # scenario: Eurooppa
 #+end_src
 
 #+begin_src scheme
 (province-endonym "lesser_poland")        ; Małopolskie
 (province-exonym "warsaw_capital" "de")   ; Hauptstadtregion Warschau
+(province-endonym "brittany")             ; Bretagne
+(province-name-in "brittany" "br")        ; Breizh
+(province-exonym "alsace" "de")           ; Elsass
+(province-name-in "bolzano" "de")         ; Bozen
+(province-name-in "cataluna" "ca")        ; Catalunya
+(province-name-in "pais_vasco" "eu")      ; Euskadi
 #+end_src
 
 Recolour the same map in other modes.  =culture= shows Frisian Friesland apart
-from the Dutch and Belgian provinces; =country= separates the Netherlands,
-Belgium, Luxembourg, Denmark, Germany and Poland; =religion= and =terrain=
-colour the same province ID map:
+from the Dutch and Belgian provinces; =country= separates all 20 countries,
+from Portugal to Finland; =religion= and =terrain= colour the same province ID
+map:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
@@ -408,8 +442,8 @@ resume, the saved clock continues at tick 3, and the state hash matches a fresh
 three-tick run:
 
 #+begin_src sh
-cargo run --release -- examples/demo --ticks 2 --save /tmp/low-countries.save
-cargo run --release -- examples/demo --load /tmp/low-countries.save --ticks 1
+cargo run --release -- examples/demo --ticks 2 --save /tmp/europe.save
+cargo run --release -- examples/demo --load /tmp/europe.save --ticks 1
 #+end_src
 
 Record a command log and replay it on a fresh campaign without loading the
@@ -417,8 +451,8 @@ rules or running ticks.  The replayed state hash, save and image match the
 original run:
 
 #+begin_src sh
-cargo run --release -- examples/demo --ticks 3 --log /tmp/low-countries.log
-cargo run --release -- examples/demo --replay /tmp/low-countries.log --out /tmp/replayed.bmp
+cargo run --release -- examples/demo --ticks 3 --log /tmp/europe.log
+cargo run --release -- examples/demo --replay /tmp/europe.log --out /tmp/replayed.bmp
 #+end_src
 
 Check a scenario before a run.  The checker reports gaps, overlaps,
@@ -475,7 +509,7 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.8.1=. |
+| =-V=, =--version= | Print =kortr 0.10.0=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -486,7 +520,7 @@ kortr: scenario does not define the (kortr scenario) module
 kortr: native renderer was requested, but no native backend is available in this build
 kortr: --size 8192x8192 is too large (maximum 16777216 pixels)
 kortr: viewer realm `missing` does not exist in this campaign
-kortr: line 2: save is for map `Other`, but this map is `The Low Countries`
+kortr: line 2: save is for map `Other`, but this map is `Europe`
 kortr: could not write /tmp: Is a directory (os error 21)
 #+end_example
 
@@ -513,8 +547,8 @@ path that keeps 1-based line numbers.
 ** Map format at a glance
 
 A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
-89 provinces: 12 Dutch, 11 Belgian, 1 Luxembourg, 5 Danish, 38 German, 17
-Polish and 5 sea zones, with detailed outlines):
+216 provinces: the 20 countries' NUTS 2021 level-2 regions from Portugal to
+Finland and 8 sea zones, with detailed outlines):
 
 #+begin_src scheme
 ; The final value of map.scm is a (map ...) datum.  A static quoted datum is
@@ -768,7 +802,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.8.1.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.10.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -857,7 +891,7 @@ src/render/plan.rs      tiers, fallback ladder, quality profiles
 src/render/software.rs  software renderer through src/scanline.rs, per-mode palette and border groups, picking
 src/scenario.rs         run one scenario directory (run_with_host), load, save, log, replay
 src/main.rs             command line
-examples/demo/          the Low Countries map.scm and its rules
+examples/demo/          the Europe map.scm and its rules
 tests/script.rs         end-to-end rules, names and callback check with libguile
 tests/scenario.rs       scenario run through a stub Compatibility host
 tests/resume.rs         end-to-end save, resume, clock, event and viewer check

@@ -10,6 +10,91 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.10.0 — 2026-12-30
+
+The worked example is now a map of Europe: 20 countries, from Portugal to
+Finland, 208 land provinces and eight sea zones, with an 84-tick story that
+claims every land province.  The README demo GIF and still are remade for the
+wider map.
+
+** Added
+
+- *Twenty countries*: the demo map gains France (22 regions), Switzerland (7),
+  Austria (9), Czechia (8), Slovakia (4), Hungary (8), Slovenia (2), Croatia
+  (4), Italy (21), Spain (16), Portugal (5), Sweden (8), Norway (6) and Finland
+  (4) next to the twelve Dutch, eleven Belgian, one Luxembourg, five Danish, 38
+  German and 17 Polish regions: 208 land provinces from Eurostat GISCO NUTS
+  2021 level 2 and eight sea zones (Atlantic Ocean, Norwegian Sea, North Sea,
+  Baltic Sea, Barents Sea, Black Sea, Mediterranean Sea and Aegean Sea) that
+  tile the new 6680×9340 canvas.  The canvas spans longitude -10.3 to 32.6 and
+  latitude 35.0 to 71.7 in the same equirectangular projection, so the six
+  original countries keep their shapes.
+- *Metadata for the new countries*: English default names, endonyms in 21
+  languages (French, Breton, Corsican, Occitan, German, Italian, Spanish,
+  Catalan, Basque, Galician, Asturian, Portuguese, Czech, Slovak, Hungarian,
+  Slovenian, Croatian, Swedish, Norwegian, Finnish and Swedish-Finnish) with
+  German and French exonyms, four modern divisions per region, and three dated
+  eras each: Roman Gaul, Italy and Iberia, Germania Libera and the tribes east
+  of the Rhine, the duchies and counties of France, the Holy Roman Empire, the
+  medieval crowns of Hungary, Croatia and Sicily, the Ottoman eyalets of
+  Hungary, and early-modern states from the Kingdom of Sardinia to the Swedish
+  Empire.
+- *Islands, straits and lakes*: Corsica, Sardinia, Sicily and the Balearic
+  Islands are provinces of their own joined to the mainland by strait links;
+  Zealand is joined to Scania across the Øresund, and the islands of Sweden,
+  Finland, Croatia and Norway keep their skerries as extra rings.  Budapest is
+  now a hole cut out of Pest, and the Alpine, Nordic and Central European lakes
+  that the NUTS outlines cut out show the sea zone underneath.
+- *Demo map generator*: =tools/build_demo_map.scm= carries the 14 new region,
+  city and history tables, a =sea-zone= helper for the rectangular partition
+  and the new =dx=, =dy=, =map-width= and =map-height= constants.  The bundled
+  =tools/nuts2-2021-level2.geojson= grows to 208 features in the same
+  one-feature-per-line format, without the overseas regions (Guadeloupe,
+  Martinique, Guyane, La Réunion, Mayotte, Ceuta, Melilla, the Canary Islands,
+  the Azores, Madeira, Jan Mayen and Svalbard, and Åland).
+- *Demo GIF and still*: =docs/demo.gif= is remade at 668×978 with 85 frames
+  (setup and ticks 1–84) and per-tick captions; =docs/demo.png= is the tick-84
+  still at 1670×2335.
+
+** Changed
+
+- The map is named =Europe= (Dutch =Europa=, Frisian =Jeropa=, Finnish
+  =Eurooppa=); the GeoJSON header names the 20 countries and the map header
+  comment describes the wider canvas, the strait crossings and the islands.
+- =examples/demo/rules.scm= keeps its policy; the story now ends on tick 84
+  with all 208 land provinces owned (Frisia 71, Holland 87, Brabant 50).
+- =tests/script.rs= and =tests/check.rs= lock the new name, size and counts,
+  the whole neighbour graph of 216 provinces, the ring counts, the tick story
+  to tick 84, the new localisation and province data, and the wider render.
+- The crate version is 0.10.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged.
+
+** Limits
+
+- 20 countries of western, central and northern Europe: the British Isles, the
+  Baltic states, the eastern Balkans, Greece, Turkey, Belarus, Ukraine and
+  Russia are not modelled, and the sea zones cover their area.
+- Lakes and microstates cut out of the NUTS outlines but filled by no province
+  (San Marino, the Vatican, Andorra, Liechtenstein, Monaco, Lake Geneva and the
+  Nordic and Alpine lakes) show the sea zone underneath.
+- The countries added in 0.10.0 carry German and French exonyms; a viewer
+  reading another language falls back to the English name.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
+  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (216 provinces, 8 sea zones, 1.09 MB).
+- =kortr examples/demo --check= reports 216 provinces and =check: ok=.
+- The demo at tick 2 reports 13 owned provinces and state
+  =cda59f798dcb09b4=; at tick 84 it reports 208 owned provinces and state
+  =a6116708f2e3b1ce=.
+
 * 0.9.0 — 2026-12-30
 
 The demo map generator is a Guile program now.  =tools/build_demo_map.scm=

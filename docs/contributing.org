@@ -91,15 +91,16 @@ instead.
   5,000-province case, BMP encoding, CLI parsing (including =--check=),
   static map loading without starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
-  drives the real Guile runtime against the Low Countries demo (Netherlands,
-  Belgium, Luxembourg, Denmark, Germany and Poland): bad callback arguments,
-  setup-only scenarios, setup and all 35 ticks that claim every land province,
-  island and exclave ring counts for the Dutch, Belgian, Danish, German and
-  Polish coasts, the Brussels, Antwerp, Berlin and Bremen holes plus the Polish
-  NUTS exclave holes and hole counts, shared-edge and linked neighbours,
-  localized names (Frisian, Luxembourg and Polish endonyms, bilingual Brussels,
-  Dutch/French/German/Danish/Polish exonyms), dated province data and
-  divisions, Scheme data
+  drives the real Guile runtime against the Europe demo (20 countries, from
+  Portugal to Finland): bad callback arguments, setup-only scenarios, setup and
+  all 84 ticks that claim every land province, island and exclave ring counts
+  for every coast from the Dutch Wadden islands to the Norwegian fjords, the
+  Brussels, Antwerp, Berlin, Bremen and Budapest holes plus the Polish NUTS
+  exclave holes and hole counts, shared-edge and linked neighbours (including
+  the island straits), localized names (Frisian, Luxembourg, Breton, Catalan,
+  Basque, Swedish-Finnish and Polish endonyms, bilingual Brussels and South
+  Tyrol, Dutch/French/German/Danish/Polish exonyms), dated province data and
+  divisions in all 20 countries, Scheme data
   callbacks, module reset with a full-then-setup-only reload, a missing =tick=,
   a missing scenario module, a captured Scheme exception, picking (including
   Texel and Brussels), colours, data-mode map rendering (culture, religion,
@@ -181,8 +182,8 @@ green run.
 | =src/render/software.rs= | Software backend: viewport, polygon fills through =src/scanline.rs=, per-mode palette and border groups, picking frame |
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
 | =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
-| =examples/demo/= | The Low Countries =map.scm= (Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland: 84 land provinces and 5 sea zones), rules and walkthrough |
-| =tools/= | Demo map generator =build_demo_map.scm= (Guile 3, bundled modules only) and the bundled six-country NUTS 2021 level-2 GeoJSON subset it reads |
+| =examples/demo/= | The Europe =map.scm= (20 countries, Portugal to Finland: 208 land provinces and 8 sea zones), rules and walkthrough |
+| =tools/= | Demo map generator =build_demo_map.scm= (Guile 3, bundled modules only) and the bundled 20-country NUTS 2021 level-2 GeoJSON subset it reads |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
@@ -202,15 +203,19 @@ The script is a Guile 3 program that uses only modules shipped with Guile,
 including its own small JSON reader, so the toolchain is the same one Kortr
 already needs: no Python and no extra Guile libraries.  It reads
 =tools/nuts2-2021-level2.geojson= and writes =examples/demo/map.scm=.  The
-GeoJSON holds the 84 NUTS 2021 level-2 regions of the six demo countries
-(Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland).  It is a
-subset of the Eurostat GISCO file =NUTS_RG_03M_2021_4326_LEVL_2.geojson=
-(1:3 million, EPSG:4326) from
+GeoJSON holds the 208 NUTS 2021 level-2 regions of the 20 demo countries: the
+Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, with France,
+Switzerland, Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy,
+Spain, Portugal, Sweden, Norway and Finland.  It is a subset of the Eurostat
+GISCO file =NUTS_RG_03M_2021_4326_LEVL_2.geojson= (1:3 million, EPSG:4326)
+from
 [[https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics][Eurostat GISCO NUTS]]
-(© European Union, Eurostat).  The script holds the province metadata
-(including the Dutch and Belgian data carried over from the 0.7.0 map), the
-projection (equirectangular at standard parallel 52.15 degrees, 255 units per
-degree of latitude), the five sea zones and the links.
+(© European Union, Eurostat), without the overseas regions (Guadeloupe,
+Martinique, Guyane, La Réunion, Mayotte, Ceuta, Melilla, the Canary Islands,
+the Azores, Madeira, Jan Mayen and Svalbard, and Åland).  The script holds the
+province metadata (including the Dutch and Belgian data carried over from the
+0.7.0 map), the projection (equirectangular at standard parallel 52.15 degrees,
+255 units per degree of latitude), the eight sea zones and the links.
 
 The output is deterministic.  On a clean checkout the command leaves
 =examples/demo/map.scm= unchanged.  Check the rebuild and the map with:
@@ -226,9 +231,20 @@ a change to the metadata tables, sea zones or links, update the tests that
 count provinces, rings, holes and neighbours (=tests/script.rs= and
 =tests/check.rs=).  To add a country, add each region as one feature line in
 =tools/nuts2-2021-level2.geojson= (each feature needs a =NUTS_ID= property),
-add its metadata in =build-metadata= plus its sea zones and links, and
-rebuild.  The script checks that the GeoJSON and the script metadata list the
-same NUTS IDs and names any missing, extra or duplicate ID.
+add its region, city and history tables in =tools/build_demo_map.scm=, wire
+them into =build-metadata= with =country-provinces=, extend the sea zones and
+links, and rebuild.  The script checks that the GeoJSON and the script
+metadata list the same NUTS IDs and names any missing, extra or duplicate ID.
+
+Each country's table is a list of =(NUTS key English population own-languages
+endonym exonyms)= rows, a city table of =(city local-kind name inhabitants
+role)= entries and a history builder over three polity tuples: antiquity
+(-57..475), medieval (476..1499) and early modern (1500..1829).  Regions that
+differ from the country default get an entry in that country's override
+alist, and the demo links island regions and straits with =link= forms.  The
+canvas is anchored by =dx=, =dy=, =map-width= and =map-height=; the sea zones
+tile the canvas exactly, because the checker reports any uncovered area as a
+gap.
 
 ** Add or change a map
 
@@ -347,7 +363,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1 and 0.9.0 follow the same steps.
+0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0 and 0.10.0 follow the same steps.
 
 * Commit messages and style
 

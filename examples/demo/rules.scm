@@ -1,4 +1,4 @@
-;;; The Low Countries -- example game rules for Kortr.
+;;; Europe -- example game rules for Kortr.
 ;;;
 ;;; Rust calls (setup) once after loading this file, then (tick n) once for
 ;;; every campaign tick.  The engine owns provinces and ownership storage;
@@ -54,7 +54,11 @@
 
 ;; Each tick, every realm takes the first unowned land province it can reach.
 ;; Ticks 1-2 fill the Dutch provinces while Frisia crosses into Germany.
-;; Later ticks spread through Belgium, Luxembourg, Denmark, Germany and Poland
-;; until all 84 land provinces are claimed on tick 35.
+;; Later ticks spread through Belgium, Luxembourg, Denmark, Germany and Poland,
+;; then through France, the Alps, Italy, the Balkans, Scandinavia, Iberia and
+;; Finland until all 208 land provinces are claimed on tick 84.  Islands and
+;; coasts joined by the map's strait links (Zealand to Scania, Corsica to
+;; Provence, Sardinia to Corsica, Sicily to Calabria, the Balearic Islands to
+;; Valencia) are reached like any other neighbour.
 (define (tick _tick)
   (for-each claim-one! realms))

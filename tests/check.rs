@@ -239,8 +239,8 @@ fn run_checks(root: &Path) -> Result<(), String> {
     check_eq(clean.status.code(), Some(0), "CLI clean exit status")?;
     let clean_stdout = String::from_utf8_lossy(&clean.stdout);
     check(
-        clean_stdout.contains("scenario: The Low Countries")
-            && clean_stdout.contains("provinces: 89")
+        clean_stdout.contains("scenario: Europe")
+            && clean_stdout.contains("provinces: 216")
             && clean_stdout.contains("check: ok"),
         format!("unexpected CLI clean output: {clean_stdout}"),
     )?;
