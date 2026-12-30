@@ -9,31 +9,46 @@
   #:use-module (srfi srfi-1)
   #:export (setup tick))
 
-(define realms '("frisia" "holland" "brabant"))
+;; One entry per realm: its key, colour, the language its player reads the
+;; map in, and its starting provinces.  Every province key is stable, never an
+;; array index, so reordering provinces in map.scm cannot break the rules.
+(define realms
+  '(("frisia"   "#3f7fd1" "fy" "groningen" "friesland" "drenthe")
+    ("holland"  "#cb5946" "nl" "noord_holland" "zuid_holland" "utrecht")
+    ("brabant"  "#4b9a68" "nl" "noord_brabant")
+    ("denmark"  "#b0577f" "da" "hovedstaden" "sjaelland" "syddanmark")
+    ("sweden"   "#4aa3df" "sv" "stockholm" "ostra_mellansverige")
+    ("prussia"  "#6f6a8f" "de" "berlin" "brandenburg")
+    ("bavaria"  "#d9a13b" "de" "upper_bavaria" "lower_bavaria")
+    ("austria"  "#b5632f" "de" "wien" "niederosterreich")
+    ("bohemia"  "#2f9e9e" "cs" "praha" "stredni_cechy")
+    ("poland"   "#8fbf3f" "pl" "lesser_poland" "mazovia")
+    ("hungary"  "#918c2f" "hu" "budapest" "pest")
+    ("venice"   "#9b6bd6" "it" "veneto" "friuli_venezia_giulia")
+    ("france"   "#d1495b" "fr" "ile_de_france" "centre_val_de_loire")
+    ("castile"  "#8c6239" "es" "madrid" "castilla_la_mancha")
+    ("portugal" "#b8860b" "pt" "lisboa" "centro")))
+
+(define (realm-key realm) (first realm))
 
 (define (setup)
-  ;; A realm's colour can be set before or after its first province.
-  (set-realm-color! "frisia" "#3f7fd1")
-  (set-realm-color! "holland" "#cb5946")
-  (set-realm-color! "brabant" "#4b9a68")
-
-  ;; Each realm's player reads the map in their own language: Frisia in
-  ;; Frisian, Holland and Brabant in Dutch.
-  (set-realm-language! "frisia" "fy")
-  (set-realm-language! "holland" "nl")
-  (set-realm-language! "brabant" "nl")
-
-  ;; Starting holdings.  Every argument is a stable province key, never an
-  ;; array index, so reordering provinces in map.scm cannot break the rules.
-  (for-each (lambda (province)
-              (set-province-owner! province "frisia"))
-            '("groningen" "friesland" "drenthe"))
-
-  (for-each (lambda (province)
-              (set-province-owner! province "holland"))
-            '("noord_holland" "zuid_holland" "utrecht"))
-
-  (set-province-owner! "noord_brabant" "brabant"))
+  ;; A realm's colour can be set before or after its first province.  Each
+  ;; realm's player reads the map in its own language: Frisia in Frisian,
+  ;; Holland and Brabant in Dutch, Denmark in Danish, Sweden in Swedish,
+  ;; Prussia, Bavaria and Austria in German, Bohemia in Czech, Poland in
+  ;; Polish, Hungary in Hungarian, Venice in Italian, France in French,
+  ;; Castile in Spanish and Portugal in Portuguese.
+  (for-each
+   (lambda (realm)
+     (let ((key (first realm))
+           (colour (second realm))
+           (language (third realm)))
+       (set-realm-color! key colour)
+       (set-realm-language! key language)
+       (for-each (lambda (province)
+                   (set-province-owner! province key))
+                 (drop realm 3))))
+   realms))
 
 ;; An unowned land province with at least one land neighbour in `realm`.
 (define (frontier? province realm)
@@ -53,12 +68,13 @@
       (else (loop (cdr keys))))))
 
 ;; Each tick, every realm takes the first unowned land province it can reach.
-;; Ticks 1-2 fill the Dutch provinces while Frisia crosses into Germany.
-;; Later ticks spread through Belgium, Luxembourg, Denmark, Germany and Poland,
-;; then through France, the Alps, Italy, the Balkans, Scandinavia, Iberia and
-;; Finland until all 208 land provinces are claimed on tick 84.  Islands and
-;; coasts joined by the map's strait links (Zealand to Scania, Corsica to
-;; Provence, Sardinia to Corsica, Sicily to Calabria, the Balearic Islands to
-;; Valencia) are reached like any other neighbour.
+;; Fifteen realms start across Europe: the three Dutch realms (Frisia,
+;; Holland, Brabant), Denmark and Sweden in the north, Prussia, Bavaria,
+;; Austria, Bohemia, Poland and Hungary in the centre, Venice in Italy,
+;; France in the west, and Castile and Portugal in Iberia.  They meet in
+;; Germany, the Alps and the Balkans, and every land province is claimed on
+;; tick 26.  Islands and coasts joined by the map's strait links (Zealand to
+;; Scania, Corsica to Provence, Sardinia to Corsica, Sicily to Calabria, the
+;; Balearic Islands to Valencia) are reached like any other neighbour.
 (define (tick _tick)
-  (for-each claim-one! realms))
+  (for-each claim-one! (map realm-key realms)))

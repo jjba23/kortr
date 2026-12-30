@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.10.0 release provides.
+documents every file, callback and option the 0.11.0 release provides.
 
 * 1. Install and build
 
@@ -51,7 +51,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.10.0
+kortr --version                         # kortr 0.11.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -71,7 +71,7 @@ out of Flemish Brabant by a hole), the Antwerp exclave ring (a hole in
 Noord-Brabant filled by a later ring of Antwerpen), Berlin (a hole in
 Brandenburg), Bremen's small exclave ring (a hole in Lüneburg), Budapest (a
 hole in Pest) and the Warsaw Capital Region (cut out of Mazovia, with small
-NUTS exclave rings), three realms and 84 ticks that claim every land province.
+NUTS exclave rings), fifteen realms and 26 ticks that claim every land province.
 Four island regions — Corsica, Sardinia, Sicily and the Balearic Islands — are
 joined to the mainland by strait links, and Zealand is joined to Scania across
 the Øresund.  Lakes and microstates that the NUTS outlines cut out but no
@@ -89,9 +89,9 @@ cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 #+begin_example
 scenario: Europe
 provinces: 216
-realms: 3 (13 owned provinces)
+realms: 15 (62 owned provinces)
 ticks: 2
-state: cda59f798dcb09b4
+state: 99c13cf3ceee94a8
 map-mode: political
 renderer: software
 wrote: /tmp/kortr-demo.bmp (1280x720, 12.1 ms)
@@ -124,27 +124,32 @@ magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png    # ImageMagick 7
 
 Watch the story tick by tick by changing =--ticks=:
 
-- =--ticks 0=: only =setup= runs.  Frisia holds Groningen, Friesland and
-  Drenthe; Holland holds Noord-Holland, Zuid-Holland and Utrecht; Brabant holds
-  Noord-Brabant.  The other European provinces and the eight sea zones are
-  neutral.
-- =--ticks 1=: each realm claims its first frontier province: Frisia takes
-  Overijssel, Holland takes Flevoland and Brabant takes Gelderland.
+- =--ticks 0=: only =setup= runs.  Fifteen realms hold 32 provinces: Frisia
+  (Groningen, Friesland, Drenthe), Holland (Noord-Holland, Zuid-Holland,
+  Utrecht), Brabant (Noord-Brabant), Denmark (Hovedstaden, Sjælland,
+  Syddanmark), Sweden (Stockholm, Östra Mellansverige), Prussia (Berlin,
+  Brandenburg), Bavaria (Upper and Lower Bavaria), Austria (Wien,
+  Niederösterreich), Bohemia (Praha, Střední Čechy), Poland (Lesser Poland,
+  Mazovia), Hungary (Budapest, Pest), Venice (Veneto, Friuli-Venezia Giulia),
+  France (Île-de-France, Centre-Val de Loire), Castile (Madrid,
+  Castilla-La Mancha) and Portugal (Lisboa, Centro).  The rest of the map and
+  the eight sea zones are neutral.
+- =--ticks 1=: every realm claims its first frontier province.  In the Low
+  Countries Frisia takes Overijssel, Holland takes Flevoland and Brabant takes
+  Gelderland; further east Prussia takes Lüneburg, Bavaria Swabia, Austria
+  Burgenland, Bohemia Southwest, Poland Kuyavia-Pomerania, Hungary Western
+  Slovakia, Venice Carinthia, France Burgundy, Castile Aragon and Portugal
+  Castile and León, with Denmark and Sweden taking Central Denmark and Småland
+  (47 owned).
 - =--ticks 2=: Holland takes Zeeland, Brabant takes Dutch Limburg and Frisia
   crosses into Germany at Weser-Ems; all twelve Dutch land provinces are
-  claimed (13 owned), while the sea stays free.
+  claimed (62 owned), while the sea stays free.
 - =--ticks 3=: Holland claims Antwerp, Brabant claims Belgian Limburg and Frisia
-  claims Lüneburg (16 owned).
+  claims Hanover (76 owned).
 - =--ticks 4=: Holland takes East Flanders, Brabant takes Flemish Brabant and
-  Frisia takes Schleswig-Holstein (19 owned); later ticks fill Flanders,
-  Wallonia, Luxembourg, Denmark, Germany and Poland.  Frisia reaches West
-  Pomerania on tick 19 and claims Polish regions while Brabant continues
-  through Germany.  France is entered on tick 8 (Nord-Pas-de-Calais), Austria
-  on tick 28, Switzerland and Czechia on tick 36, Slovakia and Italy on tick
-  41, Hungary on tick 44, Slovenia and Croatia on ticks 48 and 49, Sweden
-  across the Øresund on tick 51, Norway on tick 59, Spain on tick 64, Finland
-  on tick 65 and Portugal on tick 80; all 208 land provinces are owned on tick
-  84 while the eight sea zones stay neutral.
+  Frisia takes Brunswick (90 owned).  The realms then meet in Germany, the
+  Alps, Italy and the Balkans, and all 208 land provinces are owned on tick 26
+  while the eight sea zones stay neutral.
 
 The demo map also carries dated province data.  Each land province has default
 2024 country, culture, religion, inhabitants and major municipalities/cities
@@ -184,7 +189,15 @@ kortr examples/demo --ticks 0 --language nl       # scenario: Europa
 kortr examples/demo --ticks 0 --as-realm frisia   # scenario: Jeropa
 kortr examples/demo --ticks 0 --language de       # scenario: Europa
 kortr examples/demo --ticks 0 --language fi       # scenario: Eurooppa
+kortr examples/demo --ticks 0 --as-realm bohemia  # scenario: Europe
 #+end_src
+
+Every one of the fifteen realms has its own language, so =--as-realm= picks the
+player's perspective: Frisia reads Frisian, Holland and Brabant Dutch, Denmark
+Danish, Sweden Swedish, Prussia, Bavaria and Austria German, Bohemia Czech,
+Poland Polish, Hungary Hungarian, Venice Italian, France French, Castile
+Spanish and Portugal Portuguese.  Czech has no map translation,
+so Bohemia falls back to the default English name.
 
 The same map can be coloured in five modes.  =--map-mode political= (the
 default) shows realm colours; =terrain= shows land and sea; =culture=,
@@ -821,7 +834,7 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.10.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.11.0= and exits with status 0. |
 
 Exit status is 0 on success (or a clean =--check=), 1 when =--check= finds
 issues, and 2 for errors.  Errors are printed to standard error as
@@ -1107,7 +1120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.10.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.11.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
 | =--check cannot be used with run options= | Check mode only checks; it does not run, save, log or render | Remove =--ticks=, =--load=, =--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=, =--map-mode=, =--language= and =--as-realm= |
 | =check: N issue(s)= and exit status 1 | The checker found geometry or rule-key problems | Read the issue lines above; run =kortr DIR --check= again after the fix |

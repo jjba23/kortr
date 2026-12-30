@@ -1,4 +1,4 @@
-;;; build_demo_map.scm -- build examples/demo/map.scm, the Low Countries demo map.
+;;; build_demo_map.scm -- build examples/demo/map.scm, the Europe demo map.
 ;;;
 ;;; Reads tools/nuts2-2021-level2.geojson, the bundled six-country subset of the
 ;;; Eurostat GISCO NUTS 2021 level-2 regions (1:3 million, EPSG:4326), and

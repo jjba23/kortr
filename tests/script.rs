@@ -3490,12 +3490,7 @@ fn run() -> Result<(), String> {
     let vlaams_brabant_id = province(campaign.map(), "vlaams_brabant")?;
     let brussels_id = province(campaign.map(), "brussels")?;
     let weser_ems_id = province(campaign.map(), "weser_ems")?;
-    let lueneburg_id = province(campaign.map(), "lueneburg")?;
     let schleswig_holstein_id = province(campaign.map(), "schleswig_holstein")?;
-    let hovedstaden_id = province(campaign.map(), "hovedstaden")?;
-    let luxembourg_id = province(campaign.map(), "luxembourg")?;
-    let berlin_id = province(campaign.map(), "berlin")?;
-    let upper_bavaria_id = province(campaign.map(), "upper_bavaria")?;
 
     let engine = ScriptEngine::new().map_err(|error| error.to_string())?;
 
@@ -3870,9 +3865,12 @@ fn run() -> Result<(), String> {
         Some("nl"),
         "holland language",
     )?;
-    check_eq(campaign.owned_count(), 7, "owned after setup")?;
+    check_eq(campaign.owned_count(), 32, "owned after setup")?;
+    check_eq(campaign.realm_count(), 15, "realm count after setup")?;
 
     // Tick 1: each realm claims the first frontier province it can reach.
+    // The three Dutch realms keep the first three provinces of the map order;
+    // the twelve realms further east, north, west and south claim one each.
     engine
         .run_tick(&mut campaign, 1)
         .map_err(|error| error.to_string())?;
@@ -3891,7 +3889,51 @@ fn run() -> Result<(), String> {
         Some("brabant"),
         "gelderland owner after tick 1",
     )?;
-    check_eq(campaign.owned_count(), 10, "owned after tick 1")?;
+    for (key, realm, label) in [
+        (
+            "midtjylland",
+            "denmark",
+            "denmark claims Central Denmark on tick 1",
+        ),
+        (
+            "smaland_med_oarna",
+            "sweden",
+            "sweden claims Småland on tick 1",
+        ),
+        ("lueneburg", "prussia", "prussia claims Lüneburg on tick 1"),
+        ("swabia", "bavaria", "bavaria claims Swabia on tick 1"),
+        (
+            "burgenland",
+            "austria",
+            "austria claims Burgenland on tick 1",
+        ),
+        ("jihozapad", "bohemia", "bohemia claims Southwest on tick 1"),
+        (
+            "kuyavia_pomerania",
+            "poland",
+            "poland claims Kuyavia-Pomerania on tick 1",
+        ),
+        (
+            "zapadne_slovensko",
+            "hungary",
+            "hungary claims Western Slovakia on tick 1",
+        ),
+        ("karnten", "venice", "venice claims Carinthia on tick 1"),
+        ("bourgogne", "france", "france claims Burgundy on tick 1"),
+        ("aragon", "castile", "castile claims Aragon on tick 1"),
+        (
+            "castilla_y_leon",
+            "portugal",
+            "portugal claims Castile and León on tick 1",
+        ),
+    ] {
+        check_eq(
+            campaign.owner_key(province(campaign.map(), key)?),
+            Some(realm),
+            label,
+        )?;
+    }
+    check_eq(campaign.owned_count(), 47, "owned after tick 1")?;
 
     // Reloading a setup-only file must drop the old `tick` export.  If the
     // persistent scenario module kept it, tick 2 would claim Zeeland and
@@ -3910,7 +3952,7 @@ fn run() -> Result<(), String> {
     engine
         .run_tick(&mut campaign, 2)
         .map_err(|error| format!("tick after setup-only reload failed: {error}"))?;
-    check_eq(campaign.owned_count(), 10, "owned after stale-hook check")?;
+    check_eq(campaign.owned_count(), 47, "owned after stale-hook check")?;
     check_eq(
         campaign.owner_key(zeeland_id),
         None,
@@ -3924,7 +3966,8 @@ fn run() -> Result<(), String> {
 
     // Reload the full scenario, then run tick 2: Holland claims Zeeland,
     // Brabant claims Limburg, and Frisia crosses into Germany at Weser-Ems.
-    // All twelve Dutch land provinces are owned.
+    // All twelve Dutch land provinces are owned while the other realms
+    // continue in their own countries.
     engine
         .load_scenario(&mut campaign, &directory.join("rules.scm"))
         .map_err(|error| format!("demo reload failed: {error}"))?;
@@ -3946,13 +3989,23 @@ fn run() -> Result<(), String> {
         Some("frisia"),
         "frisia claims Weser-Ems on tick 2",
     )?;
-    check_eq(campaign.owned_count(), 13, "owned provinces after tick 2")?;
+    check_eq(
+        campaign.owner_key(schleswig_holstein_id),
+        Some("prussia"),
+        "prussia claims Schleswig-Holstein on tick 2",
+    )?;
+    check_eq(
+        campaign.owner_key(province(campaign.map(), "aquitaine")?),
+        Some("castile"),
+        "castile claims Aquitaine on tick 2",
+    )?;
+    check_eq(campaign.owned_count(), 62, "owned provinces after tick 2")?;
     check_eq(
         campaign.owner_key(north_sea_id),
         None,
         "north_sea stays unowned",
     )?;
-    check_eq(campaign.realm_count(), 3, "realm count")?;
+    check_eq(campaign.realm_count(), 15, "realm count")?;
     check_eq(
         campaign.owner_key(antwerpen_id),
         None,
@@ -3966,7 +4019,7 @@ fn run() -> Result<(), String> {
 
     // Tick 3 crosses into Belgium: Holland reaches Antwerpen through Zeeland
     // and Brabant reaches Belgian Limburg through Noord-Brabant and Limburg;
-    // Frisia continues into Lower Saxony at Lüneburg.
+    // Frisia continues into Lower Saxony at Hanover.
     let mut expanded = campaign.clone();
     engine
         .run_tick(&mut expanded, 3)
@@ -3982,11 +4035,11 @@ fn run() -> Result<(), String> {
         "brabant claims Belgian Limburg on tick 3",
     )?;
     check_eq(
-        expanded.owner_key(lueneburg_id),
+        expanded.owner_key(province(expanded.map(), "hanover")?),
         Some("frisia"),
-        "frisia claims Lüneburg on tick 3",
+        "frisia claims Hanover on tick 3",
     )?;
-    check_eq(expanded.owned_count(), 16, "owned provinces after tick 3")?;
+    check_eq(expanded.owned_count(), 76, "owned provinces after tick 3")?;
     check_eq(
         expanded.owner_key(brussels_id),
         None,
@@ -3994,7 +4047,7 @@ fn run() -> Result<(), String> {
     )?;
 
     // Tick 4 continues through Flanders: Holland claims Oost-Vlaanderen,
-    // Brabant claims Vlaams-Brabant and Frisia claims Schleswig-Holstein.
+    // Brabant claims Vlaams-Brabant and Frisia claims Brunswick.
     engine
         .run_tick(&mut expanded, 4)
         .map_err(|error| format!("tick 4 failed: {error}"))?;
@@ -4009,103 +4062,86 @@ fn run() -> Result<(), String> {
         "brabant claims Vlaams-Brabant on tick 4",
     )?;
     check_eq(
-        expanded.owner_key(schleswig_holstein_id),
+        expanded.owner_key(province(expanded.map(), "brunswick")?),
         Some("frisia"),
-        "frisia claims Schleswig-Holstein on tick 4",
+        "frisia claims Brunswick on tick 4",
     )?;
-    check_eq(expanded.owned_count(), 19, "owned provinces after tick 4")?;
+    check_eq(expanded.owned_count(), 90, "owned provinces after tick 4")?;
 
-    // Later ticks spread through Denmark, Luxembourg, Germany and Poland, and
-    // then through France, the Alps, Italy, the Balkans, Scandinavia, Iberia
-    // and Finland.  The full eighty-four tick run claims every land province
-    // and leaves the sea alone.
+    // Later ticks fill the spaces between the fifteen realms: the Dutch and
+    // German lands, Luxembourg, France, the Alps, Italy, the Balkans,
+    // Scandinavia, Iberia and Finland.  The full twenty-six tick run claims
+    // every land province and leaves the sea alone.
     let mut finished = expanded.clone();
-    for tick in 5..=84 {
+    for tick in 5..=26 {
         engine
             .run_tick(&mut finished, tick)
             .map_err(|error| format!("tick {tick} failed: {error}"))?;
     }
-    check_eq(finished.owned_count(), 208, "owned provinces after tick 84")?;
+    check_eq(finished.owned_count(), 208, "owned provinces after tick 26")?;
     check_eq(finished.owner_key(north_sea_id), None, "sea stays unowned")?;
-    check_eq(
-        finished.owner_key(hovedstaden_id),
-        Some("frisia"),
-        "frisia holds the Danish Capital Region",
-    )?;
-    check_eq(
-        finished.owner_key(luxembourg_id),
-        Some("brabant"),
-        "brabant holds Luxembourg",
-    )?;
-    check_eq(
-        finished.owner_key(berlin_id),
-        Some("frisia"),
-        "frisia holds Berlin",
-    )?;
-    check_eq(
-        finished.owner_key(upper_bavaria_id),
-        Some("brabant"),
-        "brabant holds Upper Bavaria",
-    )?;
-    check_eq(
-        finished.owner_key(province(finished.map(), "west_pomerania")?),
-        Some("frisia"),
-        "frisia holds West Pomerania",
-    )?;
-    check_eq(
-        finished.owner_key(province(finished.map(), "subcarpathia")?),
-        Some("frisia"),
-        "frisia holds Subcarpathia",
-    )?;
-    // The rest of Europe falls in turn: France and the Alpine regions, Italy
-    // with its islands, the Balkans, Scandinavia across the Øresund, Iberia,
-    // and Finland last.
+    // Each realm ends where its neighbours left room: Denmark keeps its
+    // islands, Prussia holds Berlin, Bavaria keeps Upper Bavaria, Poland holds
+    // West Pomerania, Austria reaches Subcarpathia and the fifteen realms
+    // share the rest of the continent.
     for (key, realm, label) in [
-        ("brittany", "holland", "holland holds Brittany"),
+        (
+            "hovedstaden",
+            "denmark",
+            "denmark holds the Danish Capital Region",
+        ),
+        ("luxembourg", "brabant", "brabant holds Luxembourg"),
+        ("berlin", "prussia", "prussia holds Berlin"),
+        ("upper_bavaria", "bavaria", "bavaria holds Upper Bavaria"),
+        ("west_pomerania", "poland", "poland holds West Pomerania"),
+        ("subcarpathia", "austria", "austria holds Subcarpathia"),
+        ("brittany", "castile", "castile holds Brittany"),
         (
             "corse",
-            "holland",
-            "holland holds Corsica across the strait",
+            "castile",
+            "castile holds Corsica across the strait",
         ),
-        ("wien", "brabant", "brabant holds Vienna"),
-        ("praha", "frisia", "frisia holds Prague"),
-        ("budapest", "brabant", "brabant holds Budapest"),
-        ("grad_zagreb", "frisia", "frisia holds Zagreb"),
+        ("wien", "austria", "austria holds Vienna"),
+        ("praha", "bohemia", "bohemia holds Prague"),
+        ("budapest", "hungary", "hungary holds Budapest"),
+        ("grad_zagreb", "austria", "austria holds Zagreb"),
         (
             "zahodna_slovenija",
-            "holland",
-            "holland holds Western Slovenia",
+            "venice",
+            "venice holds Western Slovenia",
         ),
         (
             "stockholm",
-            "frisia",
-            "frisia holds Stockholm across the Øresund",
+            "sweden",
+            "sweden holds Stockholm across the Øresund",
         ),
-        ("oslo_og_viken", "frisia", "frisia holds Oslo and Viken"),
+        ("oslo_og_viken", "sweden", "sweden holds Oslo and Viken"),
         (
             "sicilia",
-            "holland",
-            "holland holds Sicily across the strait",
+            "castile",
+            "castile holds Sicily across the strait",
         ),
-        ("sardegna", "holland", "holland holds Sardinia"),
-        ("cataluna", "holland", "holland holds Catalonia"),
+        ("sardegna", "castile", "castile holds Sardinia"),
+        ("cataluna", "portugal", "portugal holds Catalonia"),
         (
             "illes_balears",
-            "holland",
-            "holland holds the Balearic Islands",
+            "portugal",
+            "portugal holds the Balearic Islands",
         ),
-        ("madrid", "holland", "holland holds Madrid"),
-        ("lisboa", "holland", "holland holds Lisbon"),
+        ("madrid", "castile", "castile holds Madrid"),
+        ("lisboa", "portugal", "portugal holds Lisbon"),
         (
             "helsinki_uusimaa",
-            "frisia",
-            "frisia holds Helsinki-Uusimaa",
+            "sweden",
+            "sweden holds Helsinki-Uusimaa",
         ),
         (
             "pohjois_ja_ita_suomi",
-            "frisia",
-            "frisia holds North and East Finland",
+            "sweden",
+            "sweden holds North and East Finland",
         ),
+        ("veneto", "venice", "venice holds Veneto"),
+        ("ile_de_france", "france", "france holds Île-de-France"),
     ] {
         check_eq(
             finished.owner_key(province(finished.map(), key)?),
@@ -4140,8 +4176,8 @@ fn run() -> Result<(), String> {
         "save round-trip state hash",
     )?;
     check_eq(resumed.tick(), 2, "resumed tick")?;
-    check_eq(resumed.realm_count(), 3, "resumed realm count")?;
-    check_eq(resumed.owned_count(), 13, "resumed owned count")?;
+    check_eq(resumed.realm_count(), 15, "resumed realm count")?;
+    check_eq(resumed.owned_count(), 62, "resumed owned count")?;
     check_eq(
         resumed.owner_key(zeeland_id),
         Some("holland"),
@@ -4183,7 +4219,7 @@ fn run() -> Result<(), String> {
     let _ = std::fs::remove_file(&resume_rules);
     check_eq(
         resumed.owned_count(),
-        13,
+        62,
         "owned after load_rules without setup",
     )?;
     check_eq(

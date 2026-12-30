@@ -10,6 +10,75 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.11.0 — 2026-12-30
+
+The Europe demo is played by fifteen realms instead of three, the demo GIF is
+built by a Guile script, and the map keeps the name =Europe= it took in 0.10.0.
+
+** Added
+
+- *Fifteen realms*: =examples/demo/rules.scm= now starts Frisia, Holland and
+  Brabant in the Low Countries; Denmark and Sweden in the north; Prussia,
+  Bavaria, Austria, Bohemia, Poland and Hungary in the centre; Venice in
+  Italy; France in the west; and Castile and Portugal in Iberia.  Each realm
+  has its own colour, its own language (Frisian, Dutch, Danish, Swedish,
+  German, Czech, Polish, Hungarian, Italian, French, Spanish and Portuguese)
+  and two or three starting provinces, 32 in all.  The frontier policy is
+  unchanged: every tick each realm claims the first unowned land province it
+  can reach, so the map fills from fifteen directions at once and all 208
+  land provinces are owned on tick 26 instead of tick 84.
+- *Demo GIF in Guile*: =tools/build_demo_gif.scm= rebuilds =docs/demo.gif= and
+  =docs/demo.png=.  It renders setup and every tick with =kortr=, reads the
+  tick count, the realms and the claims from the command log, draws the
+  caption band of each frame with ImageMagick, shares one palette across the
+  frames and assembles the delta-encoded animation with gifsicle.  Captions
+  name the claims in realm order and drop trailing ones for "+N more" when the
+  band would overflow, so all fifteen realms fit.
+- *GIF recipe*: [[file:docs/contributing.org][Contributing]] has a "Remake the
+  demo GIF" section with the command, what the script needs and why CI does
+  not run it.
+
+** Changed
+
+- *Demo GIF and still*: =docs/demo.gif= is remade at 668×978 with 27 frames
+  (setup and ticks 1–26) and =docs/demo.png= is the tick-26 still at
+  1670×2335.
+- *Tests*: =tests/script.rs= locks the fifteen-realm setup, the owned counts
+  (32 at setup, 47, 62, 76 and 90 after ticks 1 to 4, 208 after tick 26), the
+  claims of every realm on ticks 1 to 4, the final owner of every country's
+  capital region and the island crossings.
+- *Map name*: the map is =Europe= (Dutch =Europa=, Frisian =Jeropa=, Finnish
+  =Eurooppa=), and the generator header says so.  Nothing in the demo calls it
+  the Low Countries any more.
+- The crate version is 0.11.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
+  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (216 provinces, 8 sea zones, 1.09 MB).
+- =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (27 frames,
+  668×978) and =docs/demo.png= (1670×2335) from the current rules.
+- =kortr examples/demo --check= reports 216 provinces and =check: ok=.
+- The demo at setup holds 32 provinces in 15 realms; tick 2 reports 62 owned
+  provinces and state =99c13cf3ceee94a8=; tick 26 reports 208 owned provinces
+  and state =af6323acb371f34b=.
+
+** Limits
+
+- The map geometry is the Eurostat NUTS 2021 level-2 data as published.  The
+  Dutch NUTS regions include their inland water, so Flevoland carries the
+  Markermeer and the other Dutch coasts carry their share of the IJsselmeer and
+  Waddenzee; the demo shows the source data rather than redrawing it.
+- The fifteen realms are a demo story, not a historical scenario: they start
+  in 2024 provinces with 2024 names.
+
 * 0.10.0 — 2026-12-30
 
 The worked example is now a map of Europe: 20 countries, from Portugal to

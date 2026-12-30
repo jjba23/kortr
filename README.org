@@ -23,29 +23,28 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 668 :alt Animated demo of Kortr rendering a map of Europe — 20 countries from Portugal to Finland, 208 land provinces and eight sea zones — while Guile Scheme rules run setup and 84 ticks, spreading three realm colours from the Dutch provinces across France, the Alps, Italy, the Balkans, Scandinavia, Iberia and Finland
+#+attr_html: :width 668 :alt Animated demo of Kortr rendering a map of Europe — 20 countries from Portugal to Finland, 208 land provinces and eight sea zones — while Guile Scheme rules play fifteen realms, from Frisia and Castile to Sweden and Venice, for 26 ticks until every province is claimed
 [[file:docs/demo.gif]]
 
-*The Europe demo.*  Setup and ticks 1–84, drawn by the software renderer with no
+*The Europe demo.*  Setup and ticks 1–26, drawn by the software renderer with no
 GPU.  The map covers 20 countries of western, central and northern Europe: 208
 land provinces from Eurostat GISCO NUTS 2021 level 2 (twelve Dutch, eleven
 Belgian, one Luxembourg, five Danish, 38 German, 17 Polish, 22 French, seven
 Swiss, nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian,
 four Croatian, 21 Italian, 16 Spanish, five Portuguese, eight Swedish, six
 Norwegian and four Finnish), islands, lakes and enclave holes, and eight sea
-zones around the coast.  The rules play Frisia, Holland and Brabant over the
-Dutch provinces; ticks 1–2 fill the Netherlands while Frisia crosses into
-Germany, tick 3 claims Antwerp, Belgian Limburg and Lüneburg, tick 4 takes East
-Flanders, Flemish Brabant and Schleswig-Holstein, and later ticks spread
-through Flanders, Wallonia, Luxembourg, Denmark, Germany and Poland.  Frisia
-reaches West Pomerania on tick 19, Brittany falls on tick 28, Vienna on tick
-31, Prague on tick 38, Budapest on tick 45 and Stockholm across the Øresund on
-tick 54; Sicily and Sardinia follow across their straits, Helsinki-Uusimaa
-falls on tick 68, Madrid on tick 72, Catalonia on tick 75 and Lisbon on tick
-82, until all 208 land provinces are owned on tick 84.  The map frames are
-actual BMP files written by =kortr examples/demo --out ...= at setup and ticks
-1 through 84; the captions were added when the GIF was assembled.  The tick-84
-still frame lives at =docs/demo.png=.
+zones around the coast.  The rules play *fifteen realms*: Frisia, Holland and
+Brabant in the Low Countries; Denmark and Sweden in the north; Prussia,
+Bavaria, Austria, Bohemia, Poland and Hungary in the centre; Venice in Italy;
+France in the west; and Castile and Portugal in Iberia.  Each holds two or
+three provinces at setup and claims the first reachable province every tick,
+so the map fills from fifteen directions at once: the Dutch and German lands
+fill first, France and the Alps follow, and the fifteen realms meet in
+Germany, the Balkans and Italy until all 208 land provinces are owned on tick
+26.  The map frames are actual BMP files written by =kortr examples/demo
+--out ...= at setup and ticks 1 through 26; =tools/build_demo_gif.scm= renders
+them, draws the captions with ImageMagick and assembles the GIF with gifsicle.
+The tick-26 still frame lives at =docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
@@ -83,17 +82,19 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.10.0 widens the worked example to a map of Europe: 216 provinces
-(208 land and eight sea zones) across 20 countries, from Portugal and Ireland's
-neighbouring seas to Finland, with the same localised names, cities,
-date-aware data and historical eras the six-country map had.  The demo GIF is
-remade for the wider map and tells an 84-tick story.  The 0.9.0 generator
-rewrite stands: =tools/build_demo_map.scm= reads the bundled NUTS 2021 subset
-and rebuilds =examples/demo/map.scm= with the same tools Kortr already needs,
-so the repository has no Python.  The engine also includes a shared scanline
-helper for the map checker and software renderer and an RAII guard for checker
-key capture.  Command logs and replay from 0.6.0 still work without changes.
-It is still a vertical slice, not a finished engine.
+Version 0.11.0 gives the Europe demo fifteen realms instead of three: Frisia,
+Holland and Brabant in the Low Countries, Denmark and Sweden in the north,
+Prussia, Bavaria, Austria, Bohemia, Poland and Hungary in the centre, Venice
+in Italy, France in the west, and Castile and Portugal in Iberia.  The story
+now fills all 208 land provinces from fifteen directions in 26 ticks, and the
+demo GIF is rebuilt by a Guile script, =tools/build_demo_gif.scm=, that renders
+every frame with =kortr=, draws the captions with ImageMagick and assembles
+the animation with gifsicle.  The 0.10.0 map still covers 216 provinces (208
+land and eight sea zones) across 20 countries, and the 0.9.0 generator rewrite
+stands: =tools/build_demo_map.scm= reads the bundled NUTS 2021 subset and
+rebuilds =examples/demo/map.scm= with the same tools Kortr already needs, so
+the repository has no Python.  Command logs and replay from 0.6.0 still work
+without changes.  It is still a vertical slice, not a finished engine.
 
 ** Works now
 
@@ -280,7 +281,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.10.0
+kortr --version        # kortr 0.11.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -295,7 +296,7 @@ Belgian NUTS 2021 regions, Luxembourg, the five Danish regions, the 38 German
 NUTS 2021 regions, the 17 Polish NUTS 2021 regions, and the 22 French, seven
 Swiss, nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian,
 four Croatian, 21 Italian, 16 Spanish, five Portuguese, eight Swedish, six
-Norwegian and four Finnish regions, with three realms and 84 ticks that claim
+Norwegian and four Finnish regions, with fifteen realms and 26 ticks that claim
 every land province:
 
 #+begin_src sh
@@ -308,9 +309,9 @@ Ryzen 5 7640U):
 #+begin_example
 scenario: Europe
 provinces: 216
-realms: 3 (13 owned provinces)
+realms: 15 (62 owned provinces)
 ticks: 2
-state: cda59f798dcb09b4
+state: 99c13cf3ceee94a8
 map-mode: political
 renderer: software
 wrote: /tmp/kortr-demo.bmp (1280x720, 12.1 ms)
@@ -355,22 +356,25 @@ cargo run --release -- examples/demo --ticks 1 --out /tmp/tick1.bmp
 cargo run --release -- examples/demo --ticks 2 --out /tmp/tick2.bmp
 #+end_src
 
-At setup, Frisia holds Groningen, Friesland and Drenthe; Holland holds
-Noord-Holland, Zuid-Holland and Utrecht; and Brabant holds Noord-Brabant.  On
-tick 1 each realm claims its first frontier province: Overijssel, Flevoland and
-Gelderland.  On tick 2 Holland takes Zeeland, Brabant takes Dutch Limburg and
-Frisia crosses into Germany at Weser-Ems (13 owned), so all twelve Dutch land
-provinces are claimed while the sea stays unowned.  Tick 3 adds Antwerp,
-Belgian Limburg and Lüneburg (16 owned).  Tick 4 adds East Flanders, Flemish
-Brabant and Schleswig-Holstein (19 owned).  Later ticks fill Flanders, Wallonia,
-Luxembourg, Denmark, Germany and Poland: Frisia takes Denmark, northern and
-eastern Germany and from tick 19 Poland, while Brabant takes Luxembourg and
-central, western and southern Germany.  France is entered on tick 8 through
-Nord-Pas-de-Calais, Austria on tick 28, Switzerland and Czechia on tick 36,
-Slovakia and Italy on tick 41, Hungary on tick 44, Slovenia and Croatia on
-ticks 48 and 49, Sweden across the Øresund on tick 51, Norway on tick 59, Spain
-on tick 64, Finland on tick 65 and Portugal on tick 80, and all 208 land
-provinces are owned on tick 84 while the eight sea zones stay unowned.
+At setup fifteen realms hold 32 provinces: Frisia (Groningen, Friesland and
+Drenthe), Holland (Noord-Holland, Zuid-Holland and Utrecht), Brabant
+(Noord-Brabant), Denmark (Hovedstaden, Sjælland and Syddanmark), Sweden
+(Stockholm and Östra Mellansverige), Prussia (Berlin and Brandenburg), Bavaria
+(Upper and Lower Bavaria), Austria (Wien and Niederösterreich), Bohemia (Praha
+and Střední Čechy), Poland (Lesser Poland and Mazovia), Hungary (Budapest and
+Pest), Venice (Veneto and Friuli-Venezia Giulia), France (Île-de-France and
+Centre-Val de Loire), Castile (Madrid and Castilla-La Mancha) and Portugal
+(Lisboa and Centro).  On tick 1 every realm claims its first frontier province:
+Overijssel, Flevoland and Gelderland in the Low Countries, Lüneburg for
+Prussia, Swabia for Bavaria, Carinthia for Venice, Burgundy for France, Aragon
+for Castile and ten more across the continent (47 owned).  On tick 2 Holland
+takes Zeeland, Brabant takes Dutch Limburg and Frisia crosses into Germany at
+Weser-Ems (62 owned), so all twelve Dutch land provinces are claimed while the
+sea stays unowned.  Tick 3 adds Antwerp, Belgian Limburg and Hanover (76
+owned), tick 4 adds East Flanders, Flemish Brabant and Brunswick (90 owned),
+and the fifteen realms then meet in Germany, the Alps, Italy and the Balkans
+until all 208 land provinces are owned on tick 26 while the eight sea zones
+stay unowned.
 
 The demo provinces also carry dated data.  Each has default 2024 country,
 culture, religion, inhabitants and major municipalities/cities (=gemeente= in
@@ -509,7 +513,7 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.10.0=. |
+| =-V=, =--version= | Print =kortr 0.11.0=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -802,7 +806,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.10.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.11.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to

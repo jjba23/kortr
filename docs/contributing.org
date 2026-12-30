@@ -92,8 +92,9 @@ instead.
   static map loading without starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime against the Europe demo (20 countries, from
-  Portugal to Finland): bad callback arguments, setup-only scenarios, setup and
-  all 84 ticks that claim every land province, island and exclave ring counts
+  Portugal to Finland, played by 15 realms): bad callback arguments,
+  setup-only scenarios, setup and all 26 ticks that claim every land province,
+  island and exclave ring counts
   for every coast from the Dutch Wadden islands to the Norwegian fjords, the
   Brussels, Antwerp, Berlin, Bremen and Budapest holes plus the Polish NUTS
   exclave holes and hole counts, shared-edge and linked neighbours (including
@@ -183,7 +184,7 @@ green run.
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
 | =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
 | =examples/demo/= | The Europe =map.scm= (20 countries, Portugal to Finland: 208 land provinces and 8 sea zones), rules and walkthrough |
-| =tools/= | Demo map generator =build_demo_map.scm= (Guile 3, bundled modules only) and the bundled 20-country NUTS 2021 level-2 GeoJSON subset it reads |
+| =tools/= | Demo map generator =build_demo_map.scm= and demo GIF builder =build_demo_gif.scm= (both Guile 3, bundled modules only), and the bundled 20-country NUTS 2021 level-2 GeoJSON subset the map generator reads |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
@@ -245,6 +246,30 @@ alist, and the demo links island regions and straits with =link= forms.  The
 canvas is anchored by =dx=, =dy=, =map-width= and =map-height=; the sea zones
 tile the canvas exactly, because the checker reports any uncovered area as a
 gap.
+
+** Remake the demo GIF
+
+=docs/demo.gif= and =docs/demo.png= are generated too.  Rebuild them with:
+
+#+begin_src sh
+cargo build --release
+guile tools/build_demo_gif.scm
+#+end_src
+
+The script renders =examples/demo= with =target/release/kortr= at setup and
+after every tick, and reads the tick count, the realms and each tick's claims
+from the command log =kortr --log= writes, so the animation always follows
+what =rules.scm= does.  Each frame is the map area (one tenth of the map
+canvas, rendered at twice the size and scaled down) with a 44-pixel caption
+band underneath, drawn with ImageMagick 7 (=magick=); the frames share one
+64-colour palette, so =gifsicle= can store each tick as a small delta.  The
+script writes the last tick's map, without a caption, to =docs/demo.png=.
+
+It needs ImageMagick 7 (=magick=) and =gifsicle= in addition to the tools the
+map recipe needs.  Set =KORTR= to point at another binary if the release build
+lives elsewhere.  When the map canvas or the realm story changes, rerun the
+script and commit both files; nothing checks the GIF in CI because it needs
+font rendering and gifsicle.
 
 ** Add or change a map
 
@@ -363,7 +388,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0 and 0.10.0 follow the same steps.
+0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0 and 0.11.0 follow the same steps.
 
 * Commit messages and style
 
