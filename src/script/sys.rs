@@ -72,6 +72,7 @@ mod raw {
         pub fn scm_from_uint64(value: u64) -> Scm;
         pub fn scm_from_int32(value: i32) -> Scm;
         pub fn scm_to_int32(value: Scm) -> i32;
+        pub fn scm_to_double(value: Scm) -> f64;
         pub fn scm_is_string(value: Scm) -> c_int;
         pub fn scm_is_integer(value: Scm) -> c_int;
         pub fn scm_cons(head: Scm, tail: Scm) -> Scm;
@@ -187,14 +188,27 @@ pub fn from_symbol(text: &str) -> Scm {
 }
 
 /// Convert an exact integer argument to an `i32`.  Returns `None` for a
-/// non-integer; conversion of an integer uses Guile's checked `scm_to_int32`.
+/// non-integer and for an integer outside the `i32` range, without raising a
+/// Scheme exception (callbacks promise to answer `#f` on bad input).
+///
+/// `scm_to_int32` raises on bignums that do not fit, so the range is checked
+/// first through `scm_to_double`, which never raises for an exact integer:
+/// every `i32` boundary is exactly representable as an `f64`, and any integer
+/// outside the range is at least 2^31 away from zero (or becomes infinity for
+/// huge bignums), so a rounded double can never land inside the range by
+/// accident.  Only then is the checked conversion called.
 pub fn to_i32(value: Scm) -> Option<i32> {
     // SAFETY: the predicate only inspects the tagged value.
     if unsafe { raw::scm_is_integer(value) } == 0 {
         return None;
     }
-    // SAFETY: the value is an integer.  `scm_to_int32` raises on out-of-range
-    // bignums; callers pass years, which are small in practice.
+    // SAFETY: the value is an exact integer; converting it to a double is
+    // total and may answer an infinity for very large bignums.
+    let approximate = unsafe { raw::scm_to_double(value) };
+    if !(f64::from(i32::MIN)..=f64::from(i32::MAX)).contains(&approximate) {
+        return None;
+    }
+    // SAFETY: the range check above proves the integer fits in `i32`.
     let converted = unsafe { raw::scm_to_int32(value) };
     Some(converted)
 }

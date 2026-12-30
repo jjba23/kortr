@@ -74,12 +74,13 @@ instead.
 
 `cargo test` builds and runs:
 
-- *48 library unit tests and 3 binary unit tests* in =src/= covering the
+- *54 library unit tests and 3 binary unit tests* in =src/= covering the
   Scheme/Lisp S-expression reader, map schema, topology, links, language forms,
-  province data and historical eras, line errors, the campaign clock and state
-  hash, saves, renderer policy, the host seam, the software renderer, the
-  5,000-province case, BMP encoding, CLI parsing, static map loading without
-  starting Guile and a pointer ABI check.
+  province data and historical eras, line errors, the campaign clock, event
+  queue and state hash, save version 1 loading and version 2 events, map mode
+  names and shared palette and border-group builders, renderer policy, the host seam,
+  the software renderer, the 5,000-province case, BMP encoding, CLI parsing,
+  static map loading without starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime against the Low Countries demo (Netherlands and
   Belgium): bad callback arguments, setup-only scenarios, setup and ticks
@@ -88,8 +89,9 @@ instead.
   bilingual Brussels), dated province data and divisions, Scheme data
   callbacks, module reset with a full-then-setup-only reload, a missing =tick=,
   a missing scenario module, a captured Scheme exception, picking (including
-  Texel and Brussels), colours, renderer-host selection, and sandboxed map
-  programs: helpers/macros/SRFI-1/match, static line-numbered errors, blocked
+  Texel and Brussels), colours, data-mode map rendering (culture, religion,
+  country, terrain), renderer-host selection, and sandboxed map programs:
+  helpers/macros/SRFI-1/match, static line-numbered errors, blocked
   file/process/clock bindings, allocation/time limits and recovery after a
   rejected program.
 - *=tests/scenario.rs=*: another custom-main process that runs a real scenario
@@ -97,16 +99,25 @@ instead.
   integrated adapter, checks the quality plan, output BMP and backend call,
   checks the save written by the run, and checks that an unavailable explicit
   Native request fails at renderer selection before Scheme runs.
-- *=tests/resume.rs=*: a third custom-main process that resumes a saved campaign
-  through `Scenario::run`, proving that =setup= is not called, the clock and
-  realm languages continue from the save, and the written save matches the
-  report's state hash.
+- *=tests/resume.rs=*: a custom-main process that resumes a saved campaign
+  through `Scenario::run`, proving that =setup= is not called, the clock, realm
+  languages and pending events continue from the save, the event scheduled for
+  the resumed tick fires before the tick hook, the later event stays pending,
+  and the written save matches the report's state hash.
+- *=tests/events.rs=*: a custom-main process that runs a scenario with
+  scheduled events: firing order (tick, then scheduling order), =scheduled-events=,
+  =schedule-event!= and =cancel-event!= good and bad arguments, a handler
+  scheduling a later event and being refused the current tick, the missing
+  =event= hook error leaving events pending, a raising handler leaving its
+event and later events pending, module reset dropping the old =event= hook,
+out-of-range exact integers answering =#f=, and saving fired and pending
+events.
 
-The three integration binaries use `harness = false` in =Cargo.toml= because
+The four integration binaries use `harness = false` in =Cargo.toml= because
 libguile is global and thread-affine; libtest's worker threads cannot own it.
-Run them directly with `cargo test --test script`, `cargo test --test scenario`
-or `cargo test --test resume`.  Do not start two =ScriptEngine= instances in
-one process.
+Run them directly with `cargo test --test script`, `cargo test --test scenario`,
+`cargo test --test resume` or `cargo test --test events`.  Do not start two
+=ScriptEngine= instances in one process.
 
 Regression tests are expected for behaviour changes: make the test fail for the
 right reason first, then fix the cause.  Never weaken or skip a test to get a
@@ -118,20 +129,21 @@ green run.
 |------+----------------|
 | =src/sexp.rs= | Deterministic Scheme/Lisp data reader for =map.scm=: lists, symbols, strings, integers, quotes, =;= and =#|= comments, line numbers |
 | =src/map.rs= | Static Scheme map reader and schema, keys, polygons, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
-| =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, tick clock, deterministic state hash |
-| =src/save.rs= | =kortr-save 1= text saves, validation, atomic load, save tokenizer |
+| =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, scheduled event queue, tick clock, deterministic state hash |
+| =src/save.rs= | =kortr-save 2= text saves (version 1 still loads), validation, atomic load, save tokenizer |
 | =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
-| =src/script/callbacks.rs= | The eighteen =(kortr engine)= callbacks, argument validation, panic boundary, campaign borrow |
-| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, rules-only load for resume, exception catching |
+| =src/script/callbacks.rs= | The twenty-one =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow |
+| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, =dispatch_events= for the =event= hook, rules-only load for resume, exception catching |
 | =src/render/frame.rs= | =Frame= (colours + 16-bit province IDs), =FrameError=, BMP encoder/writer, frame limits |
+| =src/render/mode.rs= | =MapMode=: political, terrain, culture, religion and country modes, shared palette and border-group builders |
 | =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
-| =src/render/mod.rs= | =MapRenderer= trait, =RendererHost=, =SelectedRenderer=, factories, host tests |
-| =src/render/software.rs= | Software backend: viewport, scanline rasteriser, palette, borders, picking frame |
+| =src/render/mod.rs= | =MapRenderer= trait (receives a =MapMode=), =RendererHost=, =SelectedRenderer=, factories, host tests |
+| =src/render/software.rs= | Software backend: viewport, scanline rasteriser, per-mode palette and border groups, picking frame |
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks, resolve viewer, save, render, report |
 | =src/main.rs= | Command line parsing, summary printing, exit codes |
 | =examples/demo/= | The Low Countries =map.scm= (Netherlands and Belgium, 23 land provinces and 3 sea zones), rules and walkthrough |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
-| =tests/= | The three Guile integration tests (=script=, =scenario=, =resume=) |
+| =tests/= | The four Guile integration tests (=script=, =scenario=, =resume=, =events=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
 
 * Recipes
@@ -236,8 +248,8 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    account's conventions (default branch =trunk=, issues on, wiki off, secret
    scanning on, squash/rebase merges, delete branch on merge).
 
-The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0 and
-0.4.0 follow the same steps.
+The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
+0.4.0 and 0.5.0 follow the same steps.
 
 * Commit messages and style
 

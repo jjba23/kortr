@@ -13,7 +13,7 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.4.0
+* Status in 0.5.0
 
 - The *software* tier is implemented and registered.
 - The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /
@@ -154,18 +154,26 @@ such as its bounding-box centre or pole of inaccessibility.
    background bars where the aspect ratios differ.
 2. Rasterise every outer ring into a 16-bit province ID buffer with a scanline
    even-odd fill at pixel centres.
-3. Build a palette from the campaign: realm colour, fallback colour, sea colour
-   or unclaimed-land colour.
-4. Fill pixels from the ID buffer and palette.
-5. Darken borders by comparing each filled pixel's province ID with its four
-   neighbours: coast, map edge and realm borders are strong; same-realm
-   province borders are subtle.  Both sides of a border darken.
-6. Return a =Frame= holding the colours and the ID buffer, then encode it as a
+3. Build a palette for the selected map mode: realm colour, fallback colour,
+   sea colour or unclaimed-land colour in political mode; one land colour and
+   sea colours in terrain mode; a stable colour per culture, religion or
+   country value in the data modes (with unclaimed-land colour for a land
+   province that has no value in that field).
+4. Build the mode's border group per province: owner realm, land/sea, or the
+   selected data value.
+5. Fill pixels from the ID buffer and palette.
+6. Darken borders by comparing each filled pixel's province ID with its four
+   neighbours: coast, map edge and borders between different groups are
+   strong; borders inside one group are subtle.  Both sides of a border darken.
+7. Return a =Frame= holding the colours and the ID buffer, then encode it as a
    24-bit Windows BMP in =src/render/frame.rs=.
 
 Frame limits are 8,192 pixels per side and 16,777,216 pixels total.  A 5,000
 province test renders a 100×50 grid at 1280×640, checks that every province
 appears in the ID buffer and checks picking at the first and last province.
+Tests also render a four-province row in all five map modes and check that the
+ID buffer is unchanged, that shared cultures, religions or countries share a
+colour, and that group borders are strong while same-group borders are subtle.
 
 The current software renderer does O(frame pixels + polygon edge crossings) per
 render.  Its ID buffer is 2 bytes per pixel (1.8 MB at 1280×720); palette and
@@ -179,7 +187,8 @@ current viewport and repaint only when colours or the view change.
 Policy and drawing meet at two types in =src/render/mod.rs=:
 
 - =MapRenderer= is the backend contract: =tier()= and
-  =render(campaign, width, height)=.  A backend never changes campaign state.
+  =render(campaign, width, height, mode)=.  A backend never changes campaign
+  state; the =MapMode= selects the palette and border groups.
 - =RendererHost= stores the adapter class and a factory per registered tier.
   =select(request)= runs =RenderPlan::select= against the registered tiers,
   then calls that tier's =RendererFactory= with the chosen =RenderPlan=.  The

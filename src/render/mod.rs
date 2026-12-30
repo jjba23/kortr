@@ -22,6 +22,7 @@
 //! delivery without needing a GPU.
 
 pub mod frame;
+pub mod mode;
 pub mod plan;
 pub mod software;
 
@@ -30,6 +31,7 @@ use std::collections::BTreeMap;
 use crate::campaign::Campaign;
 
 pub use frame::{Frame, FrameError, MAX_FRAME_PIXELS, MAX_FRAME_SIDE, encode_bmp, write_bmp};
+pub use mode::MapMode;
 pub use plan::{
     AdapterClass, AntiAliasing, PlanError, Quality, RenderPlan, RenderTier, RendererRequest,
 };
@@ -42,10 +44,17 @@ pub trait MapRenderer {
     fn tier(&self) -> RenderTier;
 
     /// Draw the current campaign into a CPU-readable [`Frame`] at the
-    /// requested size.  Backends receive their [`RenderPlan`] when they are
-    /// created, so they use the quality settings chosen for them.  Offscreen
-    /// export and picking read this frame regardless of the backend tier.
-    fn render(&self, campaign: &Campaign, width: u32, height: u32) -> Result<Frame, FrameError>;
+    /// requested size and with the requested [`MapMode`].  Backends receive
+    /// their [`RenderPlan`] when they are created, so they use the quality
+    /// settings chosen for them.  Offscreen export and picking read this
+    /// frame regardless of the backend tier.
+    fn render(
+        &self,
+        campaign: &Campaign,
+        width: u32,
+        height: u32,
+        mode: MapMode,
+    ) -> Result<Frame, FrameError>;
 }
 
 /// Builds a backend for the selected tier after policy has chosen its plan.
@@ -141,8 +150,9 @@ impl SelectedRenderer {
         campaign: &Campaign,
         width: u32,
         height: u32,
+        mode: MapMode,
     ) -> Result<Frame, FrameError> {
-        self.renderer.render(campaign, width, height)
+        self.renderer.render(campaign, width, height, mode)
     }
 }
 
@@ -168,6 +178,7 @@ mod tests {
             _campaign: &Campaign,
             width: u32,
             height: u32,
+            _mode: MapMode,
         ) -> Result<Frame, FrameError> {
             Ok(Frame::solid(width, height, Rgb::new(1, 2, 3)))
         }
@@ -205,7 +216,9 @@ mod tests {
         assert!(!selected.plan().quality.post_processing);
         assert_eq!(selected.plan().quality.anti_aliasing, AntiAliasing::Off);
 
-        let frame = selected.render(&tiny_campaign(), 4, 3).unwrap();
+        let frame = selected
+            .render(&tiny_campaign(), 4, 3, MapMode::Political)
+            .unwrap();
         assert_eq!((frame.width, frame.height), (4, 3));
         assert_eq!(frame.pixel(0, 0), Some(Rgb::new(1, 2, 3)));
 

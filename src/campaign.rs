@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2026 Josep Bigorra <jjbigorra@gmail.com>
 
-//! Campaign state over a map: realms, owners and colours.
+//! Campaign state over a map: realms, owners, colours and scheduled events.
 //!
 //! Province geometry and keys stay in [`Map`].  A campaign adds the small,
-//! changeable layer: which realm owns each province and which colour a realm
-//! uses.  Realm IDs and owner slots are dense integers so a tick, a save or a
-//! palette upload never needs string hashing per province.
+//! changeable layer: which realm owns each province, which colour a realm
+//! uses and which events wait for a future tick.  Realm IDs and owner slots
+//! are dense integers so a tick, a save or a palette upload never needs
+//! string hashing per province.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -72,12 +73,23 @@ pub struct Realm {
     pub language: Option<String>,
 }
 
+/// One event waiting for a future tick.  The scenario runner delivers the
+/// event's name to the scenario's `event` procedure when the clock reaches
+/// `tick`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduledEvent {
+    pub tick: u32,
+    pub name: String,
+}
+
 /// A campaign that does not fit its map or the key rules.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CampaignError {
     InvalidProvince(ProvinceId),
     InvalidRealmKey(String),
     InvalidLanguageTag(String),
+    InvalidEventName(String),
+    PastEvent { tick: u32, current: u32 },
     TooManyRealms,
 }
 
@@ -93,6 +105,14 @@ impl fmt::Display for CampaignError {
                 formatter,
                 "invalid language tag `{tag}` (use 1-64 ASCII letters, digits, `-` or `_`)"
             ),
+            Self::InvalidEventName(name) => write!(
+                formatter,
+                "invalid event name `{name}` (use 1-64 ASCII letters, digits, `_` or `-`)"
+            ),
+            Self::PastEvent { tick, current } => write!(
+                formatter,
+                "event tick {tick} is not after the current tick {current}"
+            ),
             Self::TooManyRealms => formatter.write_str("campaign has too many realms"),
         }
     }
@@ -105,7 +125,7 @@ impl std::error::Error for CampaignError {}
 /// on Rust's randomly seeded hasher or on map lookup order.
 const STATE_HASH_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const STATE_HASH_PRIME: u64 = 0x0000_0100_0000_01b3;
-const STATE_HASH_TAG: &[u8] = b"kortr-state-1";
+const STATE_HASH_TAG: &[u8] = b"kortr-state-2";
 
 /// Mutable campaign state for one map.
 #[derive(Debug, Clone)]
@@ -114,11 +134,13 @@ pub struct Campaign {
     owners: Vec<Option<RealmId>>,
     realms: Vec<Realm>,
     realm_by_key: HashMap<String, RealmId>,
+    events: Vec<ScheduledEvent>,
     tick: u32,
 }
 
 impl Campaign {
-    /// Start a campaign with every province unowned, no realms and tick 0.
+    /// Start a campaign with every province unowned, no realms, no pending
+    /// events and tick 0.
     pub fn new(map: Map) -> Self {
         let owners = vec![None; map.len()];
         Self {
@@ -126,6 +148,7 @@ impl Campaign {
             owners,
             realms: Vec::new(),
             realm_by_key: HashMap::new(),
+            events: Vec::new(),
             tick: 0,
         }
     }
@@ -176,22 +199,109 @@ impl Campaign {
         self.tick = tick;
     }
 
-    /// Remove every owner, realm and colour and reset the tick to 0, keeping
-    /// the map.  Loading a save file into an existing campaign starts here.
+    /// Remove every owner, realm, colour and pending event and reset the tick
+    /// to 0, keeping the map.  Loading a save file into an existing campaign
+    /// starts here.
     pub fn clear(&mut self) {
         self.owners.fill(None);
         self.realms.clear();
         self.realm_by_key.clear();
+        self.events.clear();
         self.tick = 0;
+    }
+
+    /// Pending events in firing order: by tick, and by scheduling order for
+    /// events on the same tick.
+    pub fn events(&self) -> &[ScheduledEvent] {
+        &self.events
+    }
+
+    /// Schedule `name` for a future `tick`.  The tick must be after the
+    /// current campaign clock; scheduling for the current or a past tick is
+    /// an error.  Events on the same tick fire in the order they were
+    /// scheduled.  Scheduling the same name twice adds two events.
+    pub fn schedule_event(&mut self, tick: u32, name: &str) -> Result<(), CampaignError> {
+        if !is_valid_key(name) {
+            return Err(CampaignError::InvalidEventName(name.to_owned()));
+        }
+        if tick <= self.tick {
+            return Err(CampaignError::PastEvent {
+                tick,
+                current: self.tick,
+            });
+        }
+
+        // Keep the queue in firing order: insert after every event whose tick
+        // is not later than the new event's tick.
+        let position = self.events.partition_point(|queued| queued.tick <= tick);
+        self.events.insert(
+            position,
+            ScheduledEvent {
+                tick,
+                name: name.to_owned(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Remove every pending event named `name` and answer how many were
+    /// removed.  An unknown or invalid name removes nothing.
+    pub fn cancel_events(&mut self, name: &str) -> usize {
+        let before = self.events.len();
+        self.events.retain(|event| event.name != name);
+        before - self.events.len()
+    }
+
+    /// The names of every event scheduled for `tick`, in firing order,
+    /// without changing the queue.
+    pub fn due_events(&self, tick: u32) -> Vec<String> {
+        self.events
+            .iter()
+            .filter(|event| event.tick == tick)
+            .map(|event| event.name.clone())
+            .collect()
+    }
+
+    /// Remove the first pending event with this `tick` and `name`, answering
+    /// whether one was removed.  The event dispatcher calls this once per
+    /// delivered event, so a failing handler leaves its event and every later
+    /// event in the queue.
+    pub fn remove_event(&mut self, tick: u32, name: &str) -> bool {
+        let Some(position) = self
+            .events
+            .iter()
+            .position(|event| event.tick == tick && event.name == name)
+        else {
+            return false;
+        };
+        self.events.remove(position);
+        true
+    }
+
+    /// Remove and return, in firing order, the names of every event
+    /// scheduled for `tick`.  Useful for runners and tests that consume a
+    /// whole tick's events at once.
+    pub fn take_due_events(&mut self, tick: u32) -> Vec<String> {
+        let mut due = Vec::new();
+        self.events.retain(|event| {
+            if event.tick == tick {
+                due.push(event.name.clone());
+                false
+            } else {
+                true
+            }
+        });
+        due
     }
 
     /// A deterministic 64-bit hash of the changeable campaign state.
     ///
     /// The hash covers the map identity, the tick, every realm with its
-    /// colour, and every province's owner.  Realms are hashed in sorted key
-    /// order and provinces in map order, so the same logical state hashes the
-    /// same no matter which realm was interned first.  Same commands therefore
-    /// produce the same hash on every machine.
+    /// colour and language, every pending event in firing order, and every
+    /// province's owner.  Realms are hashed in sorted key order and provinces
+    /// in map order, so the same logical state hashes the same no matter
+    /// which realm was interned first.  Same commands therefore produce the
+    /// same hash on every machine.
     pub fn state_hash(&self) -> u64 {
         let mut hash = STATE_HASH_OFFSET;
         hash_bytes(&mut hash, STATE_HASH_TAG);
@@ -218,6 +328,12 @@ impl Campaign {
                 }
                 None => hash_bytes(&mut hash, &[0]),
             }
+        }
+
+        hash_u32(&mut hash, self.events.len() as u32);
+        for event in &self.events {
+            hash_u32(&mut hash, event.tick);
+            hash_text(&mut hash, &event.name);
         }
 
         for province in self.map.provinces() {
@@ -446,6 +562,68 @@ mod tests {
     }
 
     #[test]
+    fn schedules_and_cancels_events_in_firing_order() {
+        let mut campaign = Campaign::new(tiny_map());
+        let initial = campaign.state_hash();
+
+        // The clock is 0: tick 0 is not in the future, and names must be keys.
+        assert!(campaign.schedule_event(0, "too-early").is_err());
+        assert!(campaign.schedule_event(1, "bad name").is_err());
+        assert!(campaign.events().is_empty());
+
+        // Schedule out of tick order; the queue stays in firing order and
+        // keeps scheduling order within one tick.
+        campaign.schedule_event(4, "harvest").unwrap();
+        campaign.schedule_event(2, "plague").unwrap();
+        campaign.schedule_event(4, "festival").unwrap();
+        campaign.schedule_event(4, "plague").unwrap();
+        let queue: Vec<(u32, &str)> = campaign
+            .events()
+            .iter()
+            .map(|event| (event.tick, event.name.as_str()))
+            .collect();
+        assert_eq!(
+            queue,
+            vec![
+                (2, "plague"),
+                (4, "harvest"),
+                (4, "festival"),
+                (4, "plague")
+            ]
+        );
+        assert_ne!(campaign.state_hash(), initial);
+
+        campaign.set_tick(1);
+        assert!(campaign.schedule_event(1, "current").is_err());
+        assert!(campaign.events().iter().all(|event| event.tick > 1));
+
+        assert!(campaign.take_due_events(1).is_empty());
+        assert_eq!(campaign.due_events(2), vec!["plague".to_owned()]);
+        assert_eq!(campaign.events().len(), 4);
+        assert!(!campaign.remove_event(2, "missing"));
+        assert!(!campaign.remove_event(3, "plague"));
+        assert_eq!(campaign.due_events(2), vec!["plague".to_owned()]);
+        assert_eq!(campaign.take_due_events(2), vec!["plague".to_owned()]);
+        assert_eq!(campaign.events().len(), 3);
+
+        assert_eq!(campaign.cancel_events("plague"), 1);
+        assert_eq!(campaign.cancel_events("missing"), 0);
+        assert_eq!(
+            campaign.take_due_events(4),
+            vec!["harvest".to_owned(), "festival".to_owned()]
+        );
+        assert!(campaign.events().is_empty());
+        assert_eq!(campaign.take_due_events(4), Vec::<String>::new());
+
+        // Clearing drops pending events too and returns to the initial hash.
+        campaign.schedule_event(9, "later").unwrap();
+        assert_ne!(campaign.state_hash(), initial);
+        campaign.clear();
+        assert!(campaign.events().is_empty());
+        assert_eq!(campaign.state_hash(), initial);
+    }
+
+    #[test]
     fn state_hash_is_semantic_and_sensitive() {
         let map = tiny_map();
         let a = map.id_of("a").unwrap();
@@ -486,6 +664,18 @@ mod tests {
         left.ensure_realm("gamma").unwrap();
         assert_ne!(left.state_hash(), baseline);
         right.ensure_realm("gamma").unwrap();
+        assert_eq!(left.state_hash(), right.state_hash());
+
+        // Pending events are part of the state; the same queue built in a
+        // different scheduling order inside one tick is identical.
+        left.schedule_event(3, "harvest").unwrap();
+        assert_ne!(left.state_hash(), right.state_hash());
+        right.schedule_event(3, "harvest").unwrap();
+        assert_eq!(left.state_hash(), right.state_hash());
+        right.cancel_events("harvest");
+        right.schedule_event(2, "first").unwrap();
+        right.schedule_event(3, "harvest").unwrap();
+        left.schedule_event(2, "first").unwrap();
         assert_eq!(left.state_hash(), right.state_hash());
     }
 }

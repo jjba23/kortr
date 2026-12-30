@@ -5,7 +5,7 @@
 
 [package]
 name = "kortr"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -52,4 +52,10 @@ harness = false
 [[test]]
 name = "resume"
 path = "tests/resume.rs"
+harness = false
+
+# Scheduled events start Guile once too, in their own process.
+[[test]]
+name = "events"
+path = "tests/events.rs"
 harness = false

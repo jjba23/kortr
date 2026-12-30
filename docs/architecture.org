@@ -7,7 +7,7 @@
 
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
-This file is the working design for Kortr 0.3 and the milestones after it.
+This file is the working design for Kortr and its milestones.
 Where it describes GPU behaviour it says so plainly: the software renderer and
 the tier policy exist today; the two GPU tiers are the next milestone.
 
@@ -38,9 +38,9 @@ rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours, clock
 |-------+------+-------------|
 | Rust map core | static S-expression reader, schema, geometry, keys, shared-edge and explicit-link neighbours, bounds, localized names, date-aware province data | game policy |
 | Guile map sandbox | evaluating map programs (helpers, macros, SRFI-1, match) under pure bindings and time/allocation limits | file, network, process, clock or random access; mutate Rust state directly |
-| Rust campaign | dense owner array, realm table, invariants, clock, save/load | per-pixel or per-frame geometry work |
-| Guile rules | setup, tick policy, colours, realm languages, future events | hold Rust pointers, run inside pixel loops |
-| Renderer | tier choice, quality profile, IDs, palette, borders, output | change campaign state |
+| Rust campaign | dense owner array, realm table, invariants, clock, scheduled event queue, save/load | per-pixel or per-frame geometry work |
+| Guile rules | setup, tick policy, colours, realm languages, event schedules | hold Rust pointers, run inside pixel loops |
+| Renderer | tier choice, quality profile, map modes, IDs, palette, borders, output | change campaign state |
 
 *Why this split?*  Rust gives fast, predictable storage and safe boundary
 checks.  Scheme gives rules that a designer can read and change without
@@ -64,11 +64,15 @@ property:
   never hash-table order.
 - Rendering may use floats; simulation state may not depend on rendered pixels.
 - The Scheme rules are part of the simulation, so rule callbacks must be called
-  in a fixed order with explicit tick numbers.
+  in a fixed order with explicit tick numbers.  Each tick the clock is set,
+  events due on that tick are dispatched in firing order (tick, then
+  scheduling order) to the `event` hook, and then the `tick` hook runs.
 - Map programs run in a sandbox without file, network, process, clock or random
   bindings, with time and allocation limits; static map data is read directly.
-  The state hash covers map identity, the clock, realms (sorted by key), owners
-  and realm languages with explicit little-endian bytes.
+  The state hash covers map identity, the clock, realms (sorted by key), pending
+  events in firing order, owners and realm languages with explicit
+  little-endian bytes.  Saves store the same queue (`kortr-save 2`; version 1
+  files still load without events).
 
 * 3. Map data
 
@@ -138,8 +142,8 @@ two things with very different change rates:
 | Data | Size for 65,535 provinces | Changes |
 |------+---------------------------+---------|
 | Province ID map | depends on map resolution, e.g. 8192x4096 RG8 = 64 MB | only when geography changes |
-| Colour palette (RGBA8, one entry per province) | 256 KB | on map-mode switch or ownership change |
-| Border/group table (16-bit group per province) | 128 KB | when a realm changes or ownership changes |
+| Colour palette (RGBA8, one entry per province) | 256 KB | on map-mode switch or ownership change (in Political mode) |
+| Border/group table (16-bit group per province) | 128 KB | when the map mode changes, or a realm/ownership changes in Political mode |
 
 To draw a pixel: sample the province ID with nearest filtering, look up the
 province's colour in the palette, and compare the province's border group with
@@ -242,6 +246,21 @@ Policy and drawing meet at two types in =src/render/mod.rs=:
   =select(request)= runs =RenderPlan::select= against the registered tiers,
   then calls that tier's =RendererFactory= with the chosen =RenderPlan=.  The
   factory builds the backend, so the backend receives its quality profile.
+
+** Map modes
+
+A map mode is a palette function plus a border-group function over the same
+province ID buffer; switching modes never rebuilds geometry.  =MapMode= in
+=src/render/mode.rs= defines five modes and provides the shared
+=build_palette= and =build_border_groups= functions every backend can call:
+=political= (owner realm colour and
+owner realm group), =terrain= (land/sea colour and kind group), and =culture=,
+=religion= and =country= (stable FNV-1a-derived colour from the province's
+default data value, with that value as the border group).  A land province
+without the selected value falls back to its unclaimed-land colour and stands
+alone; sea zones keep their per-key sea colour in every mode.  =Scenario=
+passes =RunOptions::map_mode= to the renderer; the mode is presentation state,
+so it is not saved and does not enter the state hash.
 
 Rendered frames (the =Frame= colours plus province ID buffer, =FrameError= and
 BMP export) live in =src/render/frame.rs=, not in the software backend.  Every
@@ -407,10 +426,10 @@ and then a setup-only file to prove the module reset, and loads a file without
 
 ** M3: Simulation
 
-- Fixed-step clock, save/load and the deterministic state hash exist; next are
-  the event queue, command log/replay and integer or fixed-point rule state.
-- Hooks for Scheme events, not just per-tick callbacks.
-- Map modes: terrain, culture, realm, diplomacy; each is a palette function.
+- Fixed-step clock, save/load, the deterministic state hash, the scheduled
+  event queue with the Scheme `event` hook, and five map modes (political,
+  terrain, culture, religion, country) exist.  Next are event payloads, the
+  command log/replay, and integer or fixed-point rule state.
 - Accept: same commands and seed produce the same state hash on every machine.
 
 ** M4: Content pipeline

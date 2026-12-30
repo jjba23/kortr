@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use kortr::render::RendererRequest;
 use kortr::render::{MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
-use kortr::{OutputOptions, RunOptions, Scenario, is_valid_key, is_valid_language_tag};
+use kortr::{MapMode, OutputOptions, RunOptions, Scenario, is_valid_key, is_valid_language_tag};
 
 const USAGE: &str = "\
 kortr - a map-first grand strategy engine with a Rust core and Guile Scheme rules
@@ -26,18 +26,24 @@ OPTIONS:
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --size <WxH>         Image size for --out (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
+    --map-mode <NAME>    political, terrain, culture, religion or country
+                         (default: political)
     --language <TAG>     Prefer a viewer language; repeat for a fallback order
     --as-realm <REALM>   Prefer the language of the realm being played
     -h, --help           Show this help
     -V, --version        Show the version
 
 With --load the rules file is evaluated without running setup, the save file
-supplies the owners, realms and clock, and --ticks N runs N more ticks from
-the saved tick.
+supplies the owners, realms, pending events and clock, and --ticks N runs N
+more ticks from the saved tick.
 
 Localized names are resolved for the viewer: --as-realm puts that realm's
 language (set by rules.scm) first, then --language tags in order, then the
 map's primary language and default name.
+
+Map modes colour the same geography: political uses realm colours, terrain
+shows land and sea, and culture, religion and country derive stable colours
+from each province's default map data.
 
 In this milestone only the software renderer exists.  auto falls back to it;
 native returns an error because no native GPU backend is built yet.
@@ -45,6 +51,7 @@ native returns an error because no native GPU backend is built yet.
 EXAMPLES:
     kortr examples/demo
     kortr examples/demo --ticks 2 --out /tmp/kortr-demo.bmp --size 1280x720
+    kortr examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
     kortr examples/demo --ticks 2 --save /tmp/kortr.save
     kortr examples/demo --load /tmp/kortr.save --ticks 1
 ";
@@ -100,6 +107,10 @@ fn execute(cli: Cli) -> Result<(), String> {
     );
     println!("ticks: {}", report.ticks);
     println!("state: {:016x}", report.state_hash);
+    println!("map-mode: {}", report.map_mode);
+    if report.events_fired > 0 {
+        println!("events: {}", report.events_fired);
+    }
     println!("renderer: {}", report.render_plan.tier.name());
 
     if let (Some(path), Some(time), Some(frame)) =
@@ -130,6 +141,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut save_path: Option<PathBuf> = None;
     let mut languages: Vec<String> = Vec::new();
     let mut viewer_realm: Option<String> = None;
+    let mut map_mode = MapMode::Political;
     let mut size = (1280u32, 720u32);
     let mut args = args.peekable();
 
@@ -171,6 +183,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
             "--renderer" => {
                 let value = next_value(&mut args, "--renderer")?;
                 renderer = value.parse::<RendererRequest>()?;
+            }
+            "--map-mode" => {
+                let value = next_value(&mut args, "--map-mode")?;
+                map_mode = value.parse::<MapMode>()?;
             }
             "--language" => {
                 let value = next_value(&mut args, "--language")?;
@@ -219,6 +235,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
             save: save_path,
             languages,
             viewer_realm,
+            map_mode,
         },
     }))
 }
@@ -281,6 +298,8 @@ mod tests {
             "fy",
             "--as-realm",
             "frisia",
+            "--map-mode",
+            "Culture",
         ]))
         .unwrap();
 
@@ -296,6 +315,17 @@ mod tests {
             vec!["nl-NL".to_owned(), "fy".to_owned()]
         );
         assert_eq!(cli.options.viewer_realm.as_deref(), Some("frisia"));
+        assert_eq!(cli.options.map_mode, MapMode::Culture);
+        assert_eq!(
+            parse_args(args(&["demo"]))
+                .map(|action| match action {
+                    Action::Run(cli) => cli.options.map_mode,
+                    _ => MapMode::Religion,
+                })
+                .unwrap(),
+            MapMode::Political,
+            "political is the default map mode"
+        );
     }
 
     #[test]
@@ -314,6 +344,12 @@ mod tests {
 
         let error = parse_args(args(&["demo", "--save", ""])).unwrap_err();
         assert!(error.contains("--save needs a file path"), "{error}");
+
+        let error = parse_args(args(&["demo", "--map-mode", "elevation"])).unwrap_err();
+        assert!(error.contains("unknown map mode `elevation`"), "{error}");
+
+        let error = parse_args(args(&["demo", "--map-mode"])).unwrap_err();
+        assert!(error.contains("--map-mode needs a value"), "{error}");
     }
 
     #[test]

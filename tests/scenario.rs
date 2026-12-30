@@ -20,11 +20,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use kortr::campaign::Campaign;
 use kortr::render::plan::{AdapterClass, RenderPlan, RenderTier, RendererRequest};
 use kortr::render::software::render_software;
-use kortr::render::{Frame, FrameError, MapRenderer, RendererHost};
+use kortr::render::{Frame, FrameError, MapMode, MapRenderer, RendererHost};
 use kortr::save::load_save;
 use kortr::{OutputOptions, RunError, RunOptions, Scenario};
 
 static SEEN_PLAN: Mutex<Option<RenderPlan>> = Mutex::new(None);
+static SEEN_MODE: Mutex<Option<MapMode>> = Mutex::new(None);
 static RENDERED: AtomicBool = AtomicBool::new(false);
 
 struct StubCompatibility;
@@ -34,9 +35,16 @@ impl MapRenderer for StubCompatibility {
         RenderTier::Compatibility
     }
 
-    fn render(&self, campaign: &Campaign, width: u32, height: u32) -> Result<Frame, FrameError> {
+    fn render(
+        &self,
+        campaign: &Campaign,
+        width: u32,
+        height: u32,
+        mode: MapMode,
+    ) -> Result<Frame, FrameError> {
         RENDERED.store(true, Ordering::SeqCst);
-        render_software(campaign, width, height)
+        *SEEN_MODE.lock().unwrap() = Some(mode);
+        render_software(campaign, width, height, mode)
     }
 }
 
@@ -139,6 +147,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
         save: Some(save_path.clone()),
         languages: Vec::new(),
         viewer_realm: None,
+        map_mode: MapMode::Culture,
     };
     let report = scenario
         .run_with_host(&options, &host)
@@ -149,7 +158,13 @@ fn run_checks(root: &Path) -> Result<(), String> {
     check_eq(report.realms, 1, "realm count")?;
     check_eq(report.owned, 2, "owned provinces after one tick")?;
     check_eq(report.ticks, 1, "tick count")?;
+    check_eq(
+        report.events_fired,
+        0,
+        "events fired without scheduled events",
+    )?;
     check_eq(report.campaign_tick, 1, "campaign tick after one tick")?;
+    check_eq(report.map_mode, MapMode::Culture, "map mode reported")?;
     check_eq(
         report.render_plan.tier,
         RenderTier::Compatibility,
@@ -168,6 +183,11 @@ fn run_checks(root: &Path) -> Result<(), String> {
     check(
         RENDERED.load(Ordering::SeqCst),
         "the Compatibility backend did not render the campaign",
+    )?;
+    check_eq(
+        *SEEN_MODE.lock().unwrap(),
+        Some(MapMode::Culture),
+        "map mode passed to the backend",
     )?;
 
     let frame = report
@@ -223,6 +243,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
         save: None,
         languages: Vec::new(),
         viewer_realm: None,
+        map_mode: MapMode::Political,
     };
     let result = native_scenario.run_with_host(&native_options, &host);
     match result {

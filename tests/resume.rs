@@ -6,10 +6,11 @@
 //! End-to-end resume from a save file.
 //!
 //! A scenario run with `load` set must evaluate the rules without calling
-//! `setup`, restore owners/realms/colours and the saved tick from the file,
-//! continue tick numbering from that clock, and write the advanced state
-//! back to a new save.  A custom main gives libguile the main thread it needs
-//! in its own process.
+//! `setup`, restore owners/realms/colours, pending events and the saved tick
+//! from the file, dispatch the event scheduled for the resumed tick before
+//! the tick hook, keep later events pending, continue tick numbering from
+//! that clock, and write the advanced state back to a new save.  A custom
+//! main gives libguile the main thread it needs in its own process.
 
 use std::fmt::Debug;
 use std::path::Path;
@@ -18,7 +19,7 @@ use std::process::ExitCode;
 use kortr::campaign::Campaign;
 use kortr::render::plan::RendererRequest;
 use kortr::save::{load_save_file, save_to_file};
-use kortr::{Rgb, RunOptions, Scenario};
+use kortr::{MapMode, Rgb, RunOptions, Scenario};
 
 fn main() -> ExitCode {
     match run() {
@@ -73,16 +74,23 @@ const MAP: &str = r#"
 const RULES: &str = r#"
 (define-module (kortr scenario)
   #:use-module (kortr engine)
-  #:export (setup tick))
+  #:export (setup tick event))
 (define (setup)
   (error "setup must not run when resuming a save"))
+(define (event name)
+  (unless (string=? name "coronation")
+    (error "unexpected event" name))
+  (unless (set-province-owner! "east" "red")
+    (error "could not assign east in the coronation event")))
 (define (tick n)
   (unless (= n 6)
     (error "expected tick 6"))
   (unless (string=? "Westen" (province-name-in "west" "nl"))
     (error "localized province name missing when resuming"))
-  (unless (set-province-owner! "east" "red")
-    (error "could not assign east")))
+  (unless (equal? "red" (province-owner "east"))
+    (error "the coronation event did not run before tick 6"))
+  (unless (equal? '((7 . "later")) (scheduled-events))
+    (error "pending later event missing at tick 6" (scheduled-events))))
 "#;
 
 fn write_scenario(directory: &Path) -> Result<(), String> {
@@ -128,15 +136,31 @@ fn run_checks(root: &Path) -> Result<(), String> {
         .set_owner(west, "red")
         .map_err(|error| error.to_string())?;
     saved_campaign.set_tick(5);
+    // The coronation event comes due on the resumed tick; a later event must
+    // stay pending across the run and the save.
+    saved_campaign
+        .schedule_event(6, "coronation")
+        .map_err(|error| error.to_string())?;
+    saved_campaign
+        .schedule_event(7, "later")
+        .map_err(|error| error.to_string())?;
 
     let input_save = root.join("in.save");
     save_to_file(&saved_campaign, &input_save).map_err(|error| error.to_string())?;
+    let input_text = std::fs::read_to_string(&input_save)
+        .map_err(|error| format!("could not read the input save: {error}"))?;
+    check(
+        input_text.contains("event 6 coronation\nevent 7 later\n"),
+        "input save should record the pending events in firing order",
+    )?;
 
     let mut expected = saved_campaign.clone();
     expected
         .set_owner(east, "red")
         .map_err(|error| error.to_string())?;
     expected.set_tick(6);
+    let due = expected.take_due_events(6);
+    check_eq(due, vec!["coronation".to_owned()], "expected due events")?;
 
     let output_save = root.join("out.save");
     let options = RunOptions {
@@ -147,6 +171,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
         save: Some(output_save.clone()),
         languages: vec!["fy".to_owned()],
         viewer_realm: Some("red".to_owned()),
+        map_mode: MapMode::Political,
     };
     let report = scenario.run(&options).map_err(|error| error.to_string())?;
 
@@ -154,6 +179,8 @@ fn run_checks(root: &Path) -> Result<(), String> {
     check_eq(report.realms, 1, "realm count")?;
     check_eq(report.owned, 2, "owned provinces after resumed tick")?;
     check_eq(report.ticks, 1, "ticks run in this invocation")?;
+    check_eq(report.events_fired, 1, "events fired while resuming")?;
+    check_eq(report.map_mode, MapMode::Political, "map mode")?;
     check_eq(report.campaign_tick, 6, "campaign tick after resuming")?;
     check_eq(report.saved, Some(output_save.clone()), "saved path")?;
     check_eq(
@@ -203,6 +230,15 @@ fn run_checks(root: &Path) -> Result<(), String> {
     check(
         saved_text.contains("realm-language red nl-nl\n"),
         "written save should record the realm language",
+    )?;
+    check(
+        saved_text.contains("event 7 later\n") && !saved_text.contains("coronation"),
+        "written save should keep only the pending later event",
+    )?;
+    check_eq(
+        reloaded.events().len(),
+        1,
+        "pending event count in the written save",
     )?;
     check(
         report.frame.is_none() && report.render_time.is_none(),

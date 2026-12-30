@@ -38,15 +38,18 @@ colours and what each tick does.  This page is the map of the documentation.
 - *Rules* are Scheme: =rules.scm= defines =(kortr scenario)= and exports
   =setup= and optionally =tick=.  The engine provides a small =(kortr engine)=
   module of callbacks.
-- *State* includes a campaign clock, deterministic state hash, atomic
-  =kortr-save 1= save/load, and realm languages so names follow the viewer or
-  the realm being played.
+- *State* includes a campaign clock, deterministic state hash, a scheduled
+  event queue with a Scheme =event= hook, atomic =kortr-save 2= save/load
+  (version 1 files still load), and realm languages so names follow the viewer
+  or the realm being played.
 - *Pictures* come from an always-available software renderer that uses the same
-  data path planned for the GPU tiers: a 16-bit province ID buffer, a palette,
-  neighbour comparison for borders, and picking from the same buffer.
+  data path planned for the GPU tiers: a 16-bit province ID buffer, a per-mode
+  palette, neighbour comparison for borders, and picking from the same buffer.
+  Five map modes share the same ID buffer: political, terrain, culture,
+  religion and country.
 - *Hardware tiers* are chosen by policy: =auto= tries =native=, then
   =compatibility=, then =software=.  Only the software tier is implemented in
-  0.4.0; the other two are contracts with a tested fallback ladder and backend
+  0.5.0; the other two are contracts with a tested fallback ladder and backend
   seam.
 
 * Documentation pages

@@ -9,15 +9,17 @@
 //! static geography into a province ID buffer (one 16-bit ID per pixel), then
 //! colour from a per-province palette and darken borders by comparing
 //! neighbouring IDs.  Changing an owner changes one palette entry, not the
-//! geometry.  A click is a lookup in the same ID buffer, not a polygon test.
+//! geometry; changing the [`MapMode`] rewrites the palette and the border
+//! groups, not the geometry either.  A click is a lookup in the same ID
+//! buffer, not a polygon test.
 
 use crate::campaign::{Campaign, Rgb};
-use crate::map::{EMPTY_PROVINCE_ID, ProvinceId, ProvinceKind};
-use crate::render::MapRenderer;
+use crate::map::{EMPTY_PROVINCE_ID, ProvinceKind};
 use crate::render::frame::{Frame, FrameError, MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
+use crate::render::mode::{BACKGROUND, build_border_groups, build_palette};
 use crate::render::plan::RenderTier;
+use crate::render::{MapMode, MapRenderer};
 
-const BACKGROUND: Rgb = Rgb::new(14, 20, 28);
 const BORDER: Rgb = Rgb::new(15, 18, 26);
 const STRONG_BORDER_MIX: f32 = 0.58;
 const SUBTLE_BORDER_MIX: f32 = 0.22;
@@ -53,13 +55,22 @@ impl Viewport {
     }
 }
 
-/// Render the campaign's political map into an RGB frame using only the CPU.
+/// Render the campaign into an RGB frame using only the CPU, coloured by
+/// `mode`.
 ///
 /// The map is scaled uniformly to fit inside the frame and centred; spare
-/// space becomes the background colour.  Province borders are subtle, coast
-/// and realm borders are strong.  Unclaimed land and sea get stable colours
-/// derived from their keys, so the map reads before any script runs.
-pub fn render_software(campaign: &Campaign, width: u32, height: u32) -> Result<Frame, FrameError> {
+/// space becomes the background colour.  Province borders are subtle; coast,
+/// map edge and borders between different groups are strong.  In
+/// [`MapMode::Political`] the group is the owner realm, so realm borders are
+/// strong; in the data modes it is the culture, religion or country value.
+/// Unclaimed land and sea get stable colours derived from their keys, so the
+/// map reads before any script runs.
+pub fn render_software(
+    campaign: &Campaign,
+    width: u32,
+    height: u32,
+    mode: MapMode,
+) -> Result<Frame, FrameError> {
     if width == 0 || height == 0 {
         return Err(FrameError::ZeroSize);
     }
@@ -82,7 +93,13 @@ pub fn render_software(campaign: &Campaign, width: u32, height: u32) -> Result<F
         }
     }
 
-    let palette = build_palette(campaign);
+    let palette = build_palette(campaign, mode);
+    let groups = build_border_groups(campaign, mode);
+    let kinds: Vec<ProvinceKind> = map
+        .provinces()
+        .iter()
+        .map(|province| province.kind)
+        .collect();
     let mut pixels = vec![BACKGROUND; pixel_count];
     let frame_width = width as usize;
     let frame_height = height as usize;
@@ -99,8 +116,9 @@ pub fn render_software(campaign: &Campaign, width: u32, height: u32) -> Result<F
     }
 
     // 2. Borders.  Each pixel compares its province with its four neighbours:
-    //    a different province is a subtle line, while a coast, a change of
-    //    realm, or the edge of the map is a strong line.  Both sides of a
+    //    a different province is a subtle line, while a coast, a different
+    //    border group (owner realm in Political mode, or the selected data
+    //    value), or the edge of the map is a strong line.  Both sides of a
     //    border are darkened, which makes the line two pixels wide.
     for y in 0..frame_height {
         let row = y * frame_width;
@@ -128,10 +146,13 @@ pub fn render_software(campaign: &Campaign, width: u32, height: u32) -> Result<F
                     continue;
                 }
 
-                let amount = if neighbour == EMPTY_PROVINCE_ID {
+                let amount = if neighbour == EMPTY_PROVINCE_ID
+                    || kinds[id as usize] != kinds[neighbour as usize]
+                    || groups[id as usize] != groups[neighbour as usize]
+                {
                     STRONG_BORDER_MIX
                 } else {
-                    border_mix(campaign, ProvinceId(id), ProvinceId(neighbour))
+                    SUBTLE_BORDER_MIX
                 };
                 mix = mix.max(amount);
             }
@@ -161,8 +182,14 @@ impl MapRenderer for SoftwareRenderer {
         RenderTier::Software
     }
 
-    fn render(&self, campaign: &Campaign, width: u32, height: u32) -> Result<Frame, FrameError> {
-        render_software(campaign, width, height)
+    fn render(
+        &self,
+        campaign: &Campaign,
+        width: u32,
+        height: u32,
+        mode: MapMode,
+    ) -> Result<Frame, FrameError> {
+        render_software(campaign, width, height, mode)
     }
 }
 
@@ -246,101 +273,11 @@ fn rasterise_polygon(
     }
 }
 
-/// How strongly a border between two provinces is drawn.
-fn border_mix(campaign: &Campaign, left: ProvinceId, right: ProvinceId) -> f32 {
-    let map = campaign.map();
-    let (Some(a), Some(b)) = (map.province(left), map.province(right)) else {
-        return SUBTLE_BORDER_MIX;
-    };
-
-    if a.kind != b.kind {
-        return STRONG_BORDER_MIX;
-    }
-
-    match (campaign.owner(left), campaign.owner(right)) {
-        (Some(left_realm), Some(right_realm)) if left_realm == right_realm => SUBTLE_BORDER_MIX,
-        (Some(_), _) | (_, Some(_)) => STRONG_BORDER_MIX,
-        (None, None) => SUBTLE_BORDER_MIX,
-    }
-}
-
-/// The current-mode colour of every province, indexed by province ID.
-fn build_palette(campaign: &Campaign) -> Vec<Rgb> {
-    campaign
-        .map()
-        .provinces()
-        .iter()
-        .map(
-            |province| match (campaign.owner(province.id), province.kind) {
-                (Some(realm_id), _) => campaign
-                    .realm(realm_id)
-                    .map(|realm| {
-                        realm
-                            .color
-                            .unwrap_or_else(|| fallback_realm_color(&realm.key))
-                    })
-                    .unwrap_or(BACKGROUND),
-                (None, ProvinceKind::Sea) => sea_color(&province.key),
-                (None, ProvinceKind::Land) => unclaimed_land_color(&province.key),
-            },
-        )
-        .collect()
-}
-
-/// FNV-1a: small, stable across runs and platforms, independent of Rust's
-/// randomly seeded hasher.  Colours must not change between runs.
-fn hash_key(key: &str) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in key.bytes() {
-        hash ^= byte as u64;
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash
-}
-
-fn fallback_realm_color(key: &str) -> Rgb {
-    let hue = (hash_key(key) % 360) as f64;
-    hsv_to_rgb(hue, 0.56, 0.80)
-}
-
-fn unclaimed_land_color(key: &str) -> Rgb {
-    let hue = 35.0 + (hash_key(key) % 91) as f64;
-    hsv_to_rgb(hue, 0.24, 0.70)
-}
-
-fn sea_color(key: &str) -> Rgb {
-    let hash = hash_key(key);
-    let hue = 200.0 + (hash % 22) as f64;
-    let value = 0.34 + (hash % 7) as f64 / 100.0;
-    hsv_to_rgb(hue, 0.42, value)
-}
-
-fn hsv_to_rgb(hue: f64, saturation: f64, value: f64) -> Rgb {
-    let sector = hue.rem_euclid(360.0) / 60.0;
-    let chroma = value * saturation;
-    let x = chroma * (1.0 - ((sector % 2.0) - 1.0).abs());
-    let base = value - chroma;
-
-    let (red, green, blue) = match sector as u32 {
-        0 => (chroma, x, 0.0),
-        1 => (x, chroma, 0.0),
-        2 => (0.0, chroma, x),
-        3 => (0.0, x, chroma),
-        4 => (x, 0.0, chroma),
-        _ => (chroma, 0.0, x),
-    };
-
-    Rgb::new(
-        ((red + base) * 255.0).round().clamp(0.0, 255.0) as u8,
-        ((green + base) * 255.0).round().clamp(0.0, 255.0) as u8,
-        ((blue + base) * 255.0).round().clamp(0.0, 255.0) as u8,
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::{Map, Point, ProvinceDraft};
+    use crate::map::{Map, Point, ProvinceData, ProvinceDraft};
+    use crate::render::mode::{TERRAIN_LAND, sea_color, unclaimed_land_color};
 
     fn square(key: &str, x: i32) -> ProvinceDraft {
         ProvinceDraft::new(
@@ -376,7 +313,7 @@ mod tests {
     #[test]
     fn fills_provinces_and_darkens_borders() {
         let campaign = two_province_campaign();
-        let frame = render_software(&campaign, 100, 50).unwrap();
+        let frame = render_software(&campaign, 100, 50, MapMode::Political).unwrap();
         let a = campaign.map().id_of("a").unwrap();
         let b = campaign.map().id_of("b").unwrap();
 
@@ -402,7 +339,7 @@ mod tests {
     fn fits_the_map_without_stretching_it() {
         let campaign = two_province_campaign();
         // Map is 100x50.  A 200x50 frame adds 50 pixels of background on each side.
-        let frame = render_software(&campaign, 200, 50).unwrap();
+        let frame = render_software(&campaign, 200, 50, MapMode::Political).unwrap();
         let a = campaign.map().id_of("a").unwrap();
 
         assert_eq!(frame.province_at(0, 25), None);
@@ -418,7 +355,7 @@ mod tests {
         let mut campaign = two_province_campaign();
         let b = campaign.map().id_of("b").unwrap();
         campaign.set_owner(b, "red").unwrap();
-        let frame = render_software(&campaign, 100, 50).unwrap();
+        let frame = render_software(&campaign, 100, 50, MapMode::Political).unwrap();
 
         assert_eq!(
             frame.pixel(49, 25),
@@ -434,17 +371,165 @@ mod tests {
     fn rejects_empty_and_oversized_frames() {
         let campaign = two_province_campaign();
         assert!(matches!(
-            render_software(&campaign, 0, 10),
+            render_software(&campaign, 0, 10, MapMode::Political),
             Err(FrameError::ZeroSize)
         ));
         assert!(matches!(
-            render_software(&campaign, MAX_FRAME_SIDE + 1, 10),
+            render_software(&campaign, MAX_FRAME_SIDE + 1, 10, MapMode::Political),
             Err(FrameError::TooLarge { .. })
         ));
         assert!(matches!(
-            render_software(&campaign, 5000, 5000),
+            render_software(&campaign, 5000, 5000, MapMode::Terrain),
             Err(FrameError::TooLarge { .. })
         ));
+    }
+
+    fn data_draft(
+        key: &str,
+        x: i32,
+        culture: Option<&str>,
+        religion: Option<&str>,
+        country: Option<&str>,
+    ) -> ProvinceDraft {
+        square(key, x).with_data(ProvinceData {
+            country: country.map(str::to_owned),
+            culture: culture.map(str::to_owned),
+            religion: religion.map(str::to_owned),
+            ..ProvinceData::default()
+        })
+    }
+
+    #[test]
+    fn map_modes_recolour_the_same_geography() {
+        // Four land provinces in a row: A and B share every value, C differs
+        // only in religion, D differs only in country.  All four share one
+        // culture.
+        let map = Map::from_provinces(
+            "Modes",
+            200,
+            50,
+            vec![
+                data_draft("a", 0, Some("dutch"), Some("secular"), Some("netherlands")),
+                data_draft("b", 50, Some("dutch"), Some("secular"), Some("netherlands")),
+                data_draft(
+                    "c",
+                    100,
+                    Some("dutch"),
+                    Some("catholic"),
+                    Some("netherlands"),
+                ),
+                data_draft("d", 150, Some("dutch"), Some("secular"), Some("belgium")),
+            ],
+        )
+        .unwrap();
+        let mut campaign = Campaign::new(map);
+        let a = campaign.map().id_of("a").unwrap();
+        campaign.set_owner(a, "red").unwrap();
+        campaign
+            .set_realm_color("red", Rgb::new(200, 40, 40))
+            .unwrap();
+
+        // Every mode keeps the same province ID buffer.
+        let political = render_software(&campaign, 200, 50, MapMode::Political).unwrap();
+        let terrain = render_software(&campaign, 200, 50, MapMode::Terrain).unwrap();
+        let culture = render_software(&campaign, 200, 50, MapMode::Culture).unwrap();
+        let religion = render_software(&campaign, 200, 50, MapMode::Religion).unwrap();
+        let country = render_software(&campaign, 200, 50, MapMode::Country).unwrap();
+        for frame in [&terrain, &culture, &religion, &country] {
+            assert_eq!(frame.ids, political.ids);
+        }
+
+        // Political: the owned province uses its realm colour.
+        assert_eq!(political.pixel(25, 25), Some(Rgb::new(200, 40, 40)));
+
+        // Terrain: every land province shares the land colour.
+        for x in [25, 75, 125, 175] {
+            assert_eq!(terrain.pixel(x, 25), Some(TERRAIN_LAND));
+        }
+
+        // Culture: all four provinces have the same culture and colour, and
+        // the border between them stays subtle.
+        let dutch = culture.pixel(25, 25).unwrap();
+        for x in [75, 125, 175] {
+            assert_eq!(culture.pixel(x, 25), Some(dutch));
+        }
+        assert_eq!(
+            culture.pixel(49, 25),
+            Some(mix_rgb(dutch, BORDER, SUBTLE_BORDER_MIX))
+        );
+        // The map edge is always a strong border.
+        assert_eq!(
+            culture.pixel(199, 25),
+            Some(mix_rgb(dutch, BORDER, STRONG_BORDER_MIX))
+        );
+
+        // Religion: A, B and D share a colour; C differs.  The C-D border is
+        // strong because the religion group changes there.
+        let secular = religion.pixel(25, 25).unwrap();
+        assert_eq!(religion.pixel(75, 25), Some(secular));
+        assert_eq!(religion.pixel(175, 25), Some(secular));
+        let catholic = religion.pixel(125, 25).unwrap();
+        assert_ne!(catholic, secular);
+        assert_eq!(
+            religion.pixel(49, 25),
+            Some(mix_rgb(secular, BORDER, SUBTLE_BORDER_MIX))
+        );
+        assert_eq!(
+            religion.pixel(149, 25),
+            Some(mix_rgb(catholic, BORDER, STRONG_BORDER_MIX))
+        );
+        assert_eq!(
+            religion.pixel(99, 25),
+            Some(mix_rgb(secular, BORDER, STRONG_BORDER_MIX))
+        );
+
+        // Country: A, B and C share a colour; D differs.  The B-C border is
+        // now subtle and the C-D border is strong.
+        let netherlands = country.pixel(25, 25).unwrap();
+        assert_eq!(country.pixel(75, 25), Some(netherlands));
+        assert_eq!(country.pixel(125, 25), Some(netherlands));
+        let belgium = country.pixel(175, 25).unwrap();
+        assert_ne!(belgium, netherlands);
+        assert_eq!(
+            country.pixel(99, 25),
+            Some(mix_rgb(netherlands, BORDER, SUBTLE_BORDER_MIX))
+        );
+        assert_eq!(
+            country.pixel(149, 25),
+            Some(mix_rgb(netherlands, BORDER, STRONG_BORDER_MIX))
+        );
+        assert_eq!(
+            country.pixel(150, 25),
+            Some(mix_rgb(belgium, BORDER, STRONG_BORDER_MIX))
+        );
+    }
+
+    #[test]
+    fn terrain_mode_keeps_sea_colours_and_land_without_data_stays_readable() {
+        let sea = ProvinceDraft::new(
+            "sea",
+            "Sea",
+            ProvinceKind::Sea,
+            vec![vec![
+                Point::new(0, 0),
+                Point::new(50, 0),
+                Point::new(50, 50),
+                Point::new(0, 50),
+            ]],
+        );
+        let land = square("land", 50);
+        let map = Map::from_provinces("Coast", 100, 50, vec![sea, land]).unwrap();
+        let campaign = Campaign::new(map);
+
+        let terrain = render_software(&campaign, 100, 50, MapMode::Terrain).unwrap();
+        assert_eq!(terrain.pixel(25, 25), Some(sea_color("sea")));
+        assert_eq!(terrain.pixel(75, 25), Some(TERRAIN_LAND));
+
+        // A land province with no culture data falls back to its unclaimed
+        // colour in data modes, and sea keeps its sea colour there too.
+        let culture = render_software(&campaign, 100, 50, MapMode::Culture).unwrap();
+        assert_eq!(culture.pixel(25, 25), Some(sea_color("sea")));
+        assert_eq!(culture.pixel(75, 25), Some(unclaimed_land_color("land")));
     }
 
     #[test]
@@ -475,7 +560,7 @@ mod tests {
         let map = Map::from_provinces("Grid", 1600, 800, drafts).unwrap();
         let campaign = Campaign::new(map);
         // 1600x800 map into 1280x640: scale 0.8, every province is 12.8 px square.
-        let frame = render_software(&campaign, 1280, 640).unwrap();
+        let frame = render_software(&campaign, 1280, 640, MapMode::Political).unwrap();
 
         let mut seen = vec![false; 5000];
         for &id in &frame.ids {

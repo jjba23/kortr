@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.4.0 release provides.
+documents every file, callback and option the 0.5.0 release provides.
 
 * 1. Install and build
 
@@ -51,7 +51,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.4.0
+kortr --version                         # kortr 0.5.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -76,15 +76,16 @@ scenario: The Low Countries
 provinces: 26
 realms: 3 (12 owned provinces)
 ticks: 2
-state: d243683f32f8a364
+state: a5e0d58684bddb2d
+map-mode: political
 renderer: software
-wrote: /tmp/kortr-demo.bmp (1280x720, 13.1 ms)
+wrote: /tmp/kortr-demo.bmp (1280x720, 9.3 ms)
 #+end_example
 
 The =state:= line is a deterministic 64-bit hash of the campaign state: map
-identity, clock, realms with colours and languages, and province owners.  The
-same commands produce the same hash on every machine, which makes save files
-and replays easy to verify.
+identity, clock, realms with colours and languages, pending events and
+province owners.  The same commands produce the same hash on every machine,
+which makes save files and replays easy to verify.
 
 Open =/tmp/kortr-demo.bmp= in any image viewer, or convert it:
 
@@ -129,6 +130,16 @@ kortr examples/demo --ticks 0 --language nl       # scenario: De Lage Landen
 kortr examples/demo --ticks 0 --as-realm frisia   # scenario: De Lege Lannen
 #+end_src
 
+The same map can be coloured in five modes.  =--map-mode political= (the
+default) shows realm colours; =terrain= shows land and sea; =culture=,
+=religion= and =country= derive stable colours from each province's default
+map data.  Every mode keeps the same province ID buffer and picking:
+
+#+begin_src sh
+kortr examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
+kortr examples/demo --ticks 2 --map-mode country --out /tmp/country.bmp
+#+end_src
+
 To pause and continue a game, save it and resume it:
 
 #+begin_src sh
@@ -163,10 +174,10 @@ Everything about the game comes from the scenario directory.
 | =map.scm= | The map | Add or reshape provinces, mark land or sea, declare names, translations, straits and islands |
 | =rules.scm= | Scheme rules | Set realm colours, languages, starting owners, expansion rules and events |
 
-A save file (=kortr-save 1=) is not part of the scenario; it is written by
-=--save= or =save_to_file= and read by =--load= or =load_save_file=.  It names
-provinces and realms by their stable keys, so it can be resumed against the
-same map even if the map file is reordered.
+A save file (=kortr-save 2=; version 1 files still load) is not part of the
+scenario; it is written by =--save= or =save_to_file= and read by =--load= or
+=load_save_file=.  It names provinces and realms by their stable keys, so it
+can be resumed against the same map even if the map file is reordered.
 
 * 4. Map format reference
 
@@ -456,7 +467,7 @@ on them, and the renderer has no label pass yet.
 * 5. Scheme rules reference
 
 A rules file defines the =(kortr scenario)= module and exports =setup= and,
-optionally, =tick=.  A minimal complete file:
+optionally, =tick= and =event=.  A minimal complete file:
 
 #+begin_src scheme
 (define-module (kortr scenario)
@@ -475,6 +486,23 @@ optionally, =tick=.  A minimal complete file:
     (set-province-owner! "overijssel" "frisia")))
 #+end_src
 
+Scheduled events use the same module: schedule a name for a future tick and
+export an =(event name)= procedure to handle it:
+
+#+begin_src scheme
+(define-module (kortr scenario)
+  #:use-module (kortr engine)
+  #:export (setup event))
+
+(define (setup)
+  ;; A harvest happens two ticks from now; cancel-event! removes it again.
+  (schedule-event! 2 "harvest"))
+
+(define (event name)
+  (when (string=? name "harvest")
+    (set-province-owner! "overijssel" "frisia")))
+#+end_src
+
 ** Lifecycle
 
 1. Kortr reads =rules.scm=.
@@ -484,18 +512,22 @@ optionally, =tick=.  A minimal complete file:
    otherwise loading fails with a clear error.
 4. Without =--load=, it calls the exported =setup= procedure once.  A missing
    =setup= export is an error.  With =--load=, =setup= is not called: the save
-   file supplies the state, and the rules module is loaded only so =tick=
-   exists.
-5. For each tick number it calls =tick= with that number.  Without a save the
-   numbers are 1…N; with a save they continue from the saved clock.  If the
-   module exports no =tick=, the tick does nothing.  The campaign clock is set
-   before each call.
+   file supplies the state and pending events, and the rules module is loaded
+   only so =event= and =tick= exist.
+5. For each tick number it sets the campaign clock, dispatches every event
+   scheduled for that tick to =event= in firing order (tick, then scheduling
+   order), and calls =tick= with that number.  If the module exports no
+   =tick=, the tick hook does nothing; if an event is due but the module
+   exports no =event=, that is an error naming the event and tick.  An event
+   handler can schedule new events for later ticks but not for the current
+   tick.  Without a save the numbers are 1…N; with a save they continue from
+   the saved clock.
 6. Any Scheme exception becomes a Rust error that carries the exception
    arguments written as Scheme.  The host process does not unwind through
    Guile, and later calls on the same engine remain possible.
 
 Because the scenario module is reset on every load, loading a setup-only file
-after a file with =tick= really removes the old hook.
+after a file with =tick= or =event= really removes the old hooks.
 
 ** The =(kortr engine)= module
 
@@ -516,6 +548,9 @@ after a file with =tick= really removes the old hook.
 | =(map-year)= | none | The map's reference year as an exact integer, or =#f=. |
 | =(province-data key)= | key string | Association list of the province's default data, or =#f= for an unknown key. |
 | =(province-data-at key year)= | key string, exact integer year | Association list resolved for =year= (era or default), or =#f= for an unknown key or non-integer year. |
+| =(scheduled-events)= | none | Pending events as =((TICK . "name") ...)= in firing order. |
+| =(schedule-event! tick name)= | exact integer tick, name string | =#t= on success, =#f= on a non-integer tick, a tick not after the current clock, or a bad name. |
+| =(cancel-event! name)= | name string | Number of pending events removed as an exact integer, or =#f= on a bad name. |
 | =(set-province-owner! key realm)= | two strings | =#t= on success, =#f= on an invalid key.  The realm is interned on first use. |
 | =(set-realm-color! realm "#rrggbb")= | key string, colour string | =#t= on success, =#f= on an invalid realm key or colour. |
 | =(set-realm-language! realm language)= | key string, language tag | =#t= on success, =#f= on an invalid realm key or language tag.  Gives the realm's player a preferred language. |
@@ -549,6 +584,17 @@ Rules for callbacks:
     (unless (eq? 'rome (cdr (assq 'country data))) (error "not Roman"))
     (unless (eq? 'latin (cdr (assq 'culture data))) (error "not Latin")))
   #+end_src
+- Events have a tick and a name that follows the ASCII key rules (1–64 letters,
+  digits, =-=, =_=).  The tick must be after the current campaign clock; at
+  setup the clock is 0, so the first tick is 1.  Scheduling the same name twice
+  adds two events; =cancel-event!= removes every pending event with that name.
+  =scheduled-events= lists the queue as =(TICK . "name")= pairs in firing
+  order.
+- The scenario runner dispatches events before the =tick= hook for the same
+  tick.  The =event= hook receives the event name string; inside it the clock
+  is already at that tick, so scheduling for the current tick answers =#f=
+  while scheduling for a later tick works.  Pending events are saved and
+  hashed with the rest of the campaign state.
 - Callbacks never keep a pointer to Rust state after the call returns.  The
   active campaign exists only for the duration of one synchronous Scheme call.
 
@@ -574,6 +620,8 @@ kortr <SCENARIO_DIR> [OPTIONS]
   --out <FILE.bmp>     Render the map after the ticks and write a BMP
   --size <WxH>         Image size for --out (default: 1280x720)
   --renderer <NAME>    auto, software, compatibility or native (default: auto)
+  --map-mode <NAME>    political, terrain, culture, religion or country
+                       (default: political)
   --language <TAG>     Prefer a viewer language; repeat for a fallback order
   --as-realm <REALM>   Prefer the language of the realm being played
   -h, --help           Show this help
@@ -583,15 +631,16 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | Option | Details |
 |--------+---------|
 | =--ticks N= | =N= is a whole number.  Calls =tick= N times: 1..=N after setup, or N more ticks from the saved clock with =--load=.  =0= runs setup only (or no ticks when resuming). |
-| =--load FILE= | Resumes a =kortr-save 1= file instead of calling =setup=.  The rules file is still evaluated so its =tick= hook exists.  A bad or mismatched save is an error and leaves the campaign untouched. |
-| =--save FILE= | Writes the campaign state to a save file after the ticks. |
+| =--load FILE= | Resumes a =kortr-save 1= or =kortr-save 2= file instead of calling =setup=.  The rules file is still evaluated so its =event= and =tick= hooks exist.  A bad or mismatched save is an error and leaves the campaign untouched. |
+| =--save FILE= | Writes the campaign state to a =kortr-save 2= save file after the ticks, including pending events. |
 | =--out FILE= | Writes an uncompressed 24-bit BMP after the last tick.  Without =--out=, no frame is rendered and the summary omits the =wrote:= line. |
 | =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
+| =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; Terrain shows land and sea; the data modes derive stable colours and border groups from each province's default map data. |
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.4.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.5.0= and exits with status 0. |
 
 Exit status is 0 on success and 2 for errors.  Errors are printed to standard
 error as =kortr: ...=.  Renderer selection happens before Guile starts, so an
@@ -609,6 +658,10 @@ kortr examples/demo --ticks 0
 
 # Render a 1080p image after three ticks (tick 3 reaches into Belgium)
 kortr examples/demo --ticks 3 --size 1920x1080 --out /tmp/low-countries.bmp
+
+# Colour the same map by culture or country instead of owners
+kortr examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
+kortr examples/demo --ticks 2 --map-mode country --out /tmp/country.bmp
 
 # Resolve names for a viewer language, or for the realm being played
 kortr examples/demo --ticks 0 --language nl
@@ -639,20 +692,30 @@ kortr examples/demo --renderer native
   =Frame::pixel(x, y)= returns =Option<Rgb>=; the CLI does not yet expose a
   click or hover interface.
 - The CLI summary prints a deterministic =state:= hash.  =Campaign::state_hash=
-  covers map identity, the clock, every realm with its colour and language, and
-  every province's owner, using explicit little-endian bytes and sorted realm
-  keys.  The same commands therefore produce the same hash on every machine.
+  covers map identity, the clock, every realm with its colour and language,
+  every pending event in firing order, and every province's owner, using
+  explicit little-endian bytes and sorted realm keys.  The same commands
+  therefore produce the same hash on every machine.
+- Map modes: =--map-mode= picks how the renderer colours the same province ID
+  buffer.  =political= uses owner realm colours; =terrain= uses one land colour
+  and stable sea-zone colours; =culture=, =religion= and =country= derive a
+  stable colour from each province's default data, with lands that have no
+  value in that field keeping their unclaimed-land colour.  Borders follow the
+  mode's group: realm borders are strong in political mode, and borders
+  between different cultures, religions or countries are strong in the data
+  modes.  The summary prints =map-mode: NAME=; picking is unchanged.
 
 ** Save files
 
-A save is a readable UTF-8 text file in the =kortr-save 1= format:
+A save is a readable UTF-8 text file in the =kortr-save 2= format:
 
 #+begin_example
-kortr-save 1
+kortr-save 2
 map "The Low Countries"
 size 1440 1140
 provinces 26
 tick 2
+event 3 harvest
 realm frisia "#3f7fd1"
 realm-language frisia fy
 realm holland "#cb5946"
@@ -665,8 +728,11 @@ owner friesland frisia
 
 - The header records the save version, map name, size and province count; the
   loader checks all of them, so a save cannot be applied to a different map by
-  accident.
+  accident.  This build writes version 2 and still loads version 1 saves;
+  version 1 saves start with no pending events.
 - =tick= stores the campaign clock.
+- =event TICK NAME= stores a pending event in firing order.  Every event tick
+  must be after the saved clock; =event= lines need version 2.
 - =realm KEY ["#rrggbb"]= declares realms and optional colours;
   =realm-language KEY TAG= stores a realm's preferred language.
 - =owner PROVINCE REALM= stores ownership by stable keys, never array indices.
@@ -677,13 +743,16 @@ owner friesland frisia
   is cleared, so a bad save leaves the current state untouched.  Errors from a
   known line carry its 1-based line number.
 
-** The campaign clock
+** The campaign clock and events
 
-Setup runs at tick 0.  Before each =tick= call the runner sets the clock to the
-tick number; the =tick= hook receives it as its argument.  A save stores the
-clock, and resuming continues from it.  The state hash covers the clock, which
-makes a resumed run and a fresh run comparable: resuming from tick 2 and
-running one tick produces the same state hash as a fresh three-tick run.
+Setup runs at tick 0.  Before each tick the runner sets the clock to the tick
+number, dispatches every event scheduled for that tick to the =event= hook in
+firing order, then calls =tick= with the tick number.  A save stores the clock
+and pending events, and resuming continues from both; an event scheduled for
+the first resumed tick fires before that tick's =tick= hook.  The state hash
+covers the clock and pending events, which makes a resumed run and a fresh run
+comparable: resuming from tick 2 and running one tick produces the same state
+hash as a fresh three-tick run.
 
 * 8. Using Kortr from Rust
 
@@ -693,7 +762,7 @@ The crate is a library as well as a binary.  The main entry point is
 #+begin_src rust
 use std::path::Path;
 use kortr::render::RendererRequest;
-use kortr::{OutputOptions, RunOptions, Scenario};
+use kortr::{MapMode, OutputOptions, RunOptions, Scenario};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scenario = Scenario::open(Path::new("examples/demo"))?;
@@ -709,6 +778,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         save: Some("/tmp/low-countries.save".into()),
         languages: vec!["nl".into()],
         viewer_realm: Some("frisia".into()),
+        map_mode: MapMode::Political,
     })?;
 
     println!(
@@ -726,12 +796,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   software backend.  =Scenario::run_with_host= lets a host that has probed real
   adapters register GPU backends and drive the same scenario path.
 - =RunReport= carries the resolved scenario name, province/realm/owned counts,
-  ticks run, the final campaign tick, the resolved viewer, the state hash, the
-  chosen =RenderPlan=, the optional =Frame=, the written BMP path, the saved
-  path and the render duration.
+  ticks run, events fired, the final campaign tick, the map mode, the resolved
+  viewer, the state hash, the chosen =RenderPlan=, the optional =Frame=, the
+  written BMP path, the saved path and the render duration.
 - =RunOptions::load= resumes from a save without running =setup=;
   =RunOptions::save= writes a save after the ticks.  =languages= and
-  =viewer_realm= select the viewer for localized names.
+  =viewer_realm= select the viewer for localized names; =map_mode= selects
+  the palette (=MapMode=).
 - Save helpers are =save_text=, =save_to_file=, =load_save= and
   =load_save_file=.  =Map::parse= parses a static Scheme/Lisp map datum with
   the Rust reader (line-numbered errors, no Guile); =Map::from_file= evaluates
@@ -748,20 +819,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   role and localized names; =HistoricalEra= carries inclusive =from=/=to=
   years and a complete data snapshot.
 - =Campaign= exposes ownership, realm colours and languages, =tick= /
-  =set_tick=, =clear=, =ensure_realm= and =state_hash=.  =Viewer=,
-  =Map::name_for=, =Map::province_name_for=, =province_endonym= and
-  =province_exonym= resolve localized names.
+  =set_tick=, =clear=, =ensure_realm=, the scheduled event queue (=events=,
+  =schedule_event=, =cancel_events=, =take_due_events=, =ScheduledEvent=) and
+  =state_hash=.  =Viewer=, =Map::name_for=, =Map::province_name_for=,
+  =province_endonym= and =province_exonym= resolve localized names.
 - =ScriptEngine::load_scenario= evaluates a rules file and calls =setup=;
   =ScriptEngine::load_rules= evaluates the rules module without calling
-  =setup=, for resuming a save.
+  =setup=, for resuming a save; =ScriptEngine::dispatch_events= delivers due
+  events to the =event= hook.
 - Guile is global and thread-affine.  The first =ScriptEngine::new= starts the
   one runtime per process; later calls return additional handles that share it.
   Use them on the thread that started Guile.  The integration tests each use
   their own process and a custom =main= for this reason.
-- The renderer contract is =MapRenderer= (=tier= and =render=).  Backends return
-  a =Frame= from =src/render/frame.rs=, and =write_bmp= is shared by every tier.
-  See [[file:rendering.org][Rendering & performance]] for the seam and quality
-  profiles.
+- The renderer contract is =MapRenderer= (=tier= and =render=, which receives
+  a =MapMode=).  Backends return a =Frame= from =src/render/frame.rs=, and
+  =write_bmp= is shared by every tier.  See
+  [[file:rendering.org][Rendering & performance]] for the seam, map modes and
+  quality profiles.
 
 * 9. Troubleshooting
 
@@ -770,7 +844,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.4.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.5.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =unknown map mode `...`= | The =--map-mode= value is not one of the five names | Use =political=, =terrain=, =culture=, =religion= or =country= |
+| =scenario scheduled event `x` for tick N, but does not export an `event` procedure= | Rules scheduled an event but =(kortr scenario)= exports no =event= hook | Add an =(event name)= procedure and export =event=, or cancel the event in =rules.scm= |
+| =event `x` is scheduled for tick N, which is not after the saved tick M= | A save holds an event that is no longer in the future | Resume from a save made before that tick, or remove the event line |
 | =scenario does not define the (kortr scenario) module= | The rules file lacks =(define-module (kortr scenario) ...)= | Add the module definition; see the example above |
 | =scenario does not export a `setup` procedure= | The module does not export =setup=, or a reload file lacks it | Export =setup= from =(kortr scenario)= |
 | A tick does nothing after reloading a setup-only file | That file has no =tick= export | Expected: loading resets the scenario module and its exports |

@@ -18,7 +18,7 @@ use kortr::render::plan::{RenderTier, RendererRequest};
 use kortr::render::software::render_software;
 use kortr::save::{load_save, save_text};
 use kortr::script::ScriptEngine;
-use kortr::{ProvinceId, Rgb, Viewer};
+use kortr::{MapMode, ProvinceId, Rgb, Viewer};
 
 fn main() -> ExitCode {
     match run() {
@@ -934,7 +934,7 @@ fn run() -> Result<(), String> {
     let save = save_text(&campaign);
     check(
         save.starts_with(
-            "kortr-save 1\nmap \"The Low Countries\"\nsize 1440 1140\nprovinces 26\ntick 2\n",
+            "kortr-save 2\nmap \"The Low Countries\"\nsize 1440 1140\nprovinces 26\ntick 2\n",
         ),
         "unexpected save header",
     )?;
@@ -1012,7 +1012,8 @@ fn run() -> Result<(), String> {
 
     // Render at 480x270: the 1440x1140 map is letterboxed left and right at
     // scale 270/1140.
-    let frame = render_software(&campaign, 480, 270).map_err(|error| error.to_string())?;
+    let frame = render_software(&campaign, 480, 270, MapMode::Political)
+        .map_err(|error| error.to_string())?;
     check_eq(
         frame.province_at(291, 18),
         Some(groningen_id),
@@ -1052,6 +1053,101 @@ fn run() -> Result<(), String> {
         frame.province_at(206, 172),
         Some(brussels_id),
         "picking Brussels inside Flemish Brabant",
+    )?;
+
+    // The same render in data modes keeps the geography and picking and
+    // colours from map data instead of owners.  In the demo's default 2024
+    // data Groningen and Drenthe are Dutch, Friesland is Frisian, and
+    // Groningen and Friesland are both secular and part of the Netherlands.
+    let interior = |id: ProvinceId| -> Result<(u32, u32), String> {
+        (0..frame.height)
+            .flat_map(|y| (0..frame.width).map(move |x| (x, y)))
+            .find(|&(x, y)| {
+                x > 0
+                    && y > 0
+                    && x + 1 < frame.width
+                    && y + 1 < frame.height
+                    && frame.province_at(x, y) == Some(id)
+                    && frame.province_at(x - 1, y) == Some(id)
+                    && frame.province_at(x + 1, y) == Some(id)
+                    && frame.province_at(x, y - 1) == Some(id)
+                    && frame.province_at(x, y + 1) == Some(id)
+            })
+            .ok_or_else(|| format!("province {id} has no interior pixel in the 480x270 frame"))
+    };
+    let groningen_at = (291, 18);
+    let friesland_at = interior(province(campaign.map(), "friesland")?)?;
+    let drenthe_at = interior(province(campaign.map(), "drenthe")?)?;
+    let antwerpen_at = interior(antwerpen_id)?;
+
+    let culture_frame = render_software(&campaign, 480, 270, MapMode::Culture)
+        .map_err(|error| error.to_string())?;
+    check_eq(
+        culture_frame.province_at(291, 18),
+        Some(groningen_id),
+        "picking Groningen in culture mode",
+    )?;
+    check_eq(
+        culture_frame.province_at(206, 172),
+        Some(brussels_id),
+        "picking Brussels in culture mode",
+    )?;
+    let groningen_culture = culture_frame.pixel(groningen_at.0, groningen_at.1);
+    check_eq(
+        groningen_culture,
+        culture_frame.pixel(drenthe_at.0, drenthe_at.1),
+        "Groningen and Drenthe share the Dutch culture colour",
+    )?;
+    check(
+        groningen_culture != culture_frame.pixel(friesland_at.0, friesland_at.1),
+        "Frisian Friesland has its own culture colour",
+    )?;
+    check(
+        groningen_culture != Some(Rgb::new(0x3f, 0x7f, 0xd1)),
+        "culture mode must not use the Frisia realm colour",
+    )?;
+
+    let religion_frame = render_software(&campaign, 480, 270, MapMode::Religion)
+        .map_err(|error| error.to_string())?;
+    check_eq(
+        religion_frame.province_at(291, 18),
+        Some(groningen_id),
+        "picking Groningen in religion mode",
+    )?;
+    let groningen_religion = religion_frame.pixel(groningen_at.0, groningen_at.1);
+    check_eq(
+        groningen_religion,
+        religion_frame.pixel(friesland_at.0, friesland_at.1),
+        "Groningen and Friesland share the secular religion colour",
+    )?;
+    check(
+        groningen_religion != Some(Rgb::new(0x3f, 0x7f, 0xd1)),
+        "religion mode must not use the Frisia realm colour",
+    )?;
+
+    let country_frame = render_software(&campaign, 480, 270, MapMode::Country)
+        .map_err(|error| error.to_string())?;
+    let groningen_country = country_frame.pixel(groningen_at.0, groningen_at.1);
+    check_eq(
+        groningen_country,
+        country_frame.pixel(friesland_at.0, friesland_at.1),
+        "Groningen and Friesland share the Netherlands country colour",
+    )?;
+    check(
+        groningen_country != country_frame.pixel(antwerpen_at.0, antwerpen_at.1),
+        "Belgian Antwerpen has its own country colour",
+    )?;
+
+    let terrain_frame = render_software(&campaign, 480, 270, MapMode::Terrain)
+        .map_err(|error| error.to_string())?;
+    check_eq(
+        terrain_frame.province_at(70, 1),
+        Some(north_sea_id),
+        "picking the North Sea in terrain mode",
+    )?;
+    check(
+        terrain_frame.pixel(291, 18) != terrain_frame.pixel(70, 1),
+        "terrain mode must colour land differently from sea",
     )?;
 
     // The built-in renderer host resolves Auto to the one backend built today

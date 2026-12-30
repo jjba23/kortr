@@ -6,29 +6,34 @@
 //! Save games: a versioned, readable text file for campaign state.
 //!
 //! A save stores what changes during a game, not the map: the tick, every
-//! realm with its optional colour, and every owned province.  Provinces and
-//! realms are named by their stable keys, never by array index, so reordering
-//! a map file does not silently give provinces the wrong owners.  The file
-//! also records the map name, size and province count, and loading checks
-//! them, so a save cannot be applied to a different map by accident.
+//! realm with its optional colour and language, every pending event, and
+//! every owned province.  Provinces and realms are named by their stable
+//! keys, never by array index, so reordering a map file does not silently
+//! give provinces the wrong owners.  The file also records the map name, size
+//! and province count, and loading checks them, so a save cannot be applied
+//! to a different map by accident.
 //!
 //! ```text
-//! kortr-save 1
+//! kortr-save 2
 //! map "The Netherlands"
 //! size 1440 810
 //! provinces 15
 //! tick 2
+//! event 3 harvest
 //! realm frisia "#3f7fd1"
 //! realm holland "#cb5946"
 //! owner groningen frisia
 //! owner friesland frisia
 //! ```
 //!
+//! Version 2 adds `event TICK NAME` lines for events scheduled for future
+//! ticks.  Version 1 saves still load; they simply have no pending events.
+//!
 //! Saves share the map format's lexical rules: blank lines, `#` comments,
 //! quoted strings with `\"` and `\\`, and bare ASCII keys.  Colours are quoted
-//! because `#` outside quotes would start a comment.  Owners appear in map
-//! order and realms in ID order, so the same state always produces the same
-//! bytes.
+//! because `#` outside quotes would start a comment.  Events appear in firing
+//! order, owners in map order and realms in ID order, so the same state
+//! always produces the same bytes.
 //!
 //! Loading is atomic: the whole file is parsed and checked before the campaign
 //! is cleared, so a bad save leaves the current state untouched.  Every error
@@ -41,9 +46,13 @@ use std::path::Path;
 use crate::campaign::{Campaign, CampaignError, Rgb};
 use crate::map::{Map, ProvinceId, is_valid_key, is_valid_language_tag, normalize_language_tag};
 
-/// The save format version written by this build.  Loading rejects other
-/// versions with a clear message instead of guessing.
-pub const SAVE_FORMAT_VERSION: u32 = 1;
+/// The save format version written by this build.  Loading accepts this
+/// version and every earlier version from [`MIN_SAVE_FORMAT_VERSION`] up,
+/// and rejects other versions with a clear message instead of guessing.
+pub const SAVE_FORMAT_VERSION: u32 = 2;
+
+/// The oldest save format version this build can still load.
+pub const MIN_SAVE_FORMAT_VERSION: u32 = 1;
 
 /// A save file that cannot be read, parsed or applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,14 +93,15 @@ impl std::error::Error for SaveError {}
 struct ParsedSave {
     realms: Vec<(String, Option<Rgb>, Option<String>)>,
     owners: Vec<Option<String>>,
+    events: Vec<(usize, u32, String)>,
     tick: u32,
 }
 
-/// Serialise a campaign to the `kortr-save 1` text format.
+/// Serialise a campaign to the `kortr-save 2` text format.
 ///
-/// The output is deterministic: realms follow the campaign's realm order,
-/// owned provinces follow map order, and map names are quoted with the same
-/// escapes the map parser accepts.
+/// The output is deterministic: pending events follow firing order, realms
+/// follow the campaign's realm order, owned provinces follow map order, and
+/// map names are quoted with the same escapes the map parser accepts.
 pub fn save_text(campaign: &Campaign) -> String {
     let map = campaign.map();
     let mut out = String::new();
@@ -101,6 +111,10 @@ pub fn save_text(campaign: &Campaign) -> String {
     let _ = writeln!(out, "size {} {}", map.width(), map.height());
     let _ = writeln!(out, "provinces {}", map.len());
     let _ = writeln!(out, "tick {}", campaign.tick());
+
+    for event in campaign.events() {
+        let _ = writeln!(out, "event {} {}", event.tick, event.name);
+    }
 
     for realm in campaign.realms() {
         match realm.color {
@@ -144,9 +158,9 @@ pub fn load_save_file(campaign: &mut Campaign, path: &Path) -> Result<(), SaveEr
 
 /// Replace `campaign`'s state with a save in `kortr-save` text format.
 ///
-/// Loading clears the old owners, realms, colours and tick only after the
-/// whole save has parsed and validated, so an error leaves the campaign
-/// exactly as it was.
+/// Loading clears the old owners, realms, colours, pending events and tick
+/// only after the whole save has parsed and validated, so an error leaves the
+/// campaign exactly as it was.
 pub fn load_save(campaign: &mut Campaign, source: &str) -> Result<(), SaveError> {
     let parsed = parse_save(campaign.map(), source)?;
     apply_save(campaign, parsed)
@@ -154,10 +168,12 @@ pub fn load_save(campaign: &mut Campaign, source: &str) -> Result<(), SaveError>
 
 fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
     let mut header_seen = false;
+    let mut save_version = 0u32;
     let mut seen_map = false;
     let mut seen_size = false;
     let mut seen_provinces = false;
     let mut tick: Option<u32> = None;
+    let mut events: Vec<(usize, u32, String)> = Vec::new();
     let mut realms: Vec<(String, Option<Rgb>, Option<String>)> = Vec::new();
     let mut declared_realms: HashSet<String> = HashSet::new();
     let mut realm_languages: Vec<(usize, String, String)> = Vec::new();
@@ -174,20 +190,26 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
 
         if !header_seen {
             if tokens[0] != "kortr-save" {
-                return Err(SaveError::at(line, "save must start with `kortr-save 1`"));
+                return Err(SaveError::at(
+                    line,
+                    format!(
+                        "save must start with `kortr-save` and a version from {MIN_SAVE_FORMAT_VERSION} to {SAVE_FORMAT_VERSION}"
+                    ),
+                ));
             }
             if tokens.len() != 2 {
                 return Err(SaveError::at(line, "kortr-save needs a version number"));
             }
             let version = parse_whole_u32(&tokens[1], line, "version")?;
-            if version != SAVE_FORMAT_VERSION {
+            if !(MIN_SAVE_FORMAT_VERSION..=SAVE_FORMAT_VERSION).contains(&version) {
                 return Err(SaveError::at(
                     line,
                     format!(
-                        "unsupported save version {version} (this build reads version {SAVE_FORMAT_VERSION})"
+                        "unsupported save version {version} (this build reads versions {MIN_SAVE_FORMAT_VERSION} and {SAVE_FORMAT_VERSION})"
                     ),
                 ));
             }
+            save_version = version;
             header_seen = true;
             continue;
         }
@@ -265,6 +287,25 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
                     return Err(SaveError::at(line, "tick may appear only once"));
                 }
                 tick = Some(parse_whole_u32(&tokens[1], line, "tick")?);
+            }
+            "event" => {
+                if save_version < 2 {
+                    return Err(SaveError::at(line, "event lines need `kortr-save 2`"));
+                }
+                if tokens.len() != 3 {
+                    return Err(SaveError::at(line, "event needs TICK and NAME"));
+                }
+                let event_tick = parse_whole_u32(&tokens[1], line, "event tick")?;
+                let name = &tokens[2];
+                if !is_valid_key(name) {
+                    return Err(SaveError::at(
+                        line,
+                        format!(
+                            "invalid event name `{name}` (use 1-64 ASCII letters, digits, `_` or `-`)"
+                        ),
+                    ));
+                }
+                events.push((line, event_tick, name.clone()));
             }
             "realm" => {
                 if tokens.len() != 2 && tokens.len() != 3 {
@@ -355,7 +396,7 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
                 return Err(SaveError::at(
                     line,
                     format!(
-                        "unknown save directive `{directive}` (expected map, size, provinces, tick, realm, realm-language or owner)"
+                        "unknown save directive `{directive}` (expected map, size, provinces, tick, event, realm, realm-language or owner)"
                     ),
                 ));
             }
@@ -363,7 +404,9 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
     }
 
     if !header_seen {
-        return Err(SaveError::general("save must start with `kortr-save 1`"));
+        return Err(SaveError::general(format!(
+            "save must start with `kortr-save` and a version from {MIN_SAVE_FORMAT_VERSION} to {SAVE_FORMAT_VERSION}"
+        )));
     }
     if !seen_map {
         return Err(SaveError::general("save is missing a map line"));
@@ -377,6 +420,18 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
     let Some(tick) = tick else {
         return Err(SaveError::general("save is missing a tick line"));
     };
+
+    // Pending events must still be in the future for the saved clock.
+    for (line, event_tick, name) in &events {
+        if *event_tick <= tick {
+            return Err(SaveError::at(
+                *line,
+                format!(
+                    "event `{name}` is scheduled for tick {event_tick}, which is not after the saved tick {tick}"
+                ),
+            ));
+        }
+    }
 
     for (line, realm_key, language) in realm_languages {
         let Some(entry) = realms
@@ -415,6 +470,7 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
     Ok(ParsedSave {
         realms,
         owners: resolved_owners,
+        events,
         tick,
     })
 }
@@ -447,6 +503,13 @@ fn apply_save(campaign: &mut Campaign, parsed: ParsedSave) -> Result<(), SaveErr
     }
 
     campaign.set_tick(parsed.tick);
+
+    for (line, event_tick, name) in parsed.events {
+        campaign
+            .schedule_event(event_tick, &name)
+            .map_err(|error| SaveError::at(line, error.to_string()))?;
+    }
+
     Ok(())
 }
 
@@ -589,15 +652,21 @@ mod tests {
         campaign.set_realm_language("red", "NL_nl").unwrap();
         campaign.ensure_realm("ghost").unwrap();
         campaign.set_tick(7);
+        campaign.schedule_event(9, "harvest").unwrap();
+        campaign.schedule_event(8, "plague").unwrap();
+        campaign.schedule_event(9, "festival").unwrap();
 
         let text = save_text(&campaign);
         assert_eq!(
             text,
-            "kortr-save 1\n\
+            "kortr-save 2\n\
              map \"Tiny\"\n\
              size 20 10\n\
              provinces 2\n\
              tick 7\n\
+             event 8 plague\n\
+             event 9 harvest\n\
+             event 9 festival\n\
              realm red \"#112233\"\n\
              realm-language red nl-nl\n\
              realm blue\n\
@@ -627,6 +696,40 @@ mod tests {
         assert_eq!(loaded.realm_by_key("ghost").unwrap().color, None);
         assert_eq!(loaded.owner_key(a), Some("red"));
         assert_eq!(loaded.owner_key(b), Some("blue"));
+        let events: Vec<(u32, &str)> = loaded
+            .events()
+            .iter()
+            .map(|event| (event.tick, event.name.as_str()))
+            .collect();
+        assert_eq!(events, vec![(8, "plague"), (9, "harvest"), (9, "festival")]);
+    }
+
+    #[test]
+    fn loads_version_1_saves_without_events() {
+        let map = tiny_map();
+        let mut campaign = Campaign::new(map);
+        let a = campaign.map().id_of("a").unwrap();
+        campaign.set_owner(a, "stale").unwrap();
+        campaign.set_tick(99);
+
+        let text = "kortr-save 1\n\
+                    map \"Tiny\"\n\
+                    size 20 10\n\
+                    provinces 2\n\
+                    tick 4\n\
+                    realm red \"#112233\"\n\
+                    owner a red\n";
+        load_save(&mut campaign, text).unwrap();
+
+        assert_eq!(campaign.tick(), 4);
+        assert_eq!(campaign.owner_key(a), Some("red"));
+        assert_eq!(campaign.realm_count(), 1);
+        assert!(campaign.events().is_empty());
+        // A version 2 save of the same state only differs in the header.
+        assert_eq!(
+            save_text(&campaign),
+            text.replace("kortr-save 1", "kortr-save 2")
+        );
     }
 
     #[test]
@@ -693,9 +796,10 @@ mod tests {
         let baseline = campaign.state_hash();
 
         let cases: &[(&str, Option<usize>, &str)] = &[
-            ("", None, "must start with `kortr-save 1`"),
-            ("map \"Tiny\"\n", Some(1), "must start with `kortr-save 1`"),
-            ("kortr-save 2\n", Some(1), "unsupported save version 2"),
+            ("", None, "must start with `kortr-save`"),
+            ("map \"Tiny\"\n", Some(1), "must start with `kortr-save`"),
+            ("kortr-save 3\n", Some(1), "unsupported save version 3"),
+            ("kortr-save 0\n", Some(1), "unsupported save version 0"),
             (
                 "kortr-save 1\nkortr-save 1\n",
                 Some(2),
@@ -790,6 +894,41 @@ mod tests {
                 "kortr-save 1\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nrealm red\nrealm-language blue nl\n",
                 Some(7),
                 "does not declare",
+            ),
+            (
+                "kortr-save 1\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1 harvest\n",
+                Some(6),
+                "event lines need `kortr-save 2`",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1\n",
+                Some(6),
+                "event needs TICK and NAME",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent tomorrow harvest\n",
+                Some(6),
+                "not a whole number",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1 \"bad name\"\n",
+                Some(6),
+                "invalid event name",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 5\nevent 5 harvest\n",
+                Some(6),
+                "not after the saved tick 5",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 5\nevent 4 harvest\n",
+                Some(6),
+                "not after the saved tick 5",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1 harvest\nevent 1 \"bad name\"\n",
+                Some(7),
+                "invalid event name",
             ),
         ];
 

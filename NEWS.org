@@ -10,6 +10,115 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.5.0 — 2026-12-30
+
+Map modes colour the same geography from owners or map data, and the campaign
+gains a deterministic queue of scheduled events that Scheme rules can
+schedule, cancel and handle through a new `event` hook.  Saves move to
+`kortr-save 2`, and the state hash now covers pending events.
+
+** Added
+
+- *Map modes*: five palette functions recolour the same province ID buffer:
+  =political= (owner realm colours, the default), =terrain= (one land colour
+  and stable sea-zone colours), =culture=, =religion= and =country= (stable
+  colours from each province's default map data).  Border strength follows the
+  mode: in Political mode the group is the owner realm, in Terrain mode the
+  kind, and in the data modes the selected value, so borders between
+  different cultures, religions or countries are strong while same-group
+  province borders stay subtle.  Select a mode with =--map-mode NAME= or
+  =RunOptions::map_mode=.  =MapMode= lives in =src/render/mode.rs= and is
+  re-exported from the crate root; =render::mode::build_palette= and
+  =build_border_groups= are the shared palette and group builders every
+  backend can call, and the software renderer uses them.  =render_software=, =MapRenderer::render= and
+  =SelectedRenderer::render= take a =MapMode=; =RunReport= carries =map_mode=
+  and the CLI summary prints =map-mode: NAME=.
+- *Scheduled events*: =Campaign= owns a deterministic event queue
+  (=ScheduledEvent=, =Campaign::events=, =schedule_event=, =cancel_events= and
+  =take_due_events=).  Events fire in tick order and scheduling order within a
+  tick; scheduling for the current or a past tick, or with an invalid name, is
+  refused (=CampaignError::InvalidEventName=, =PastEvent=).  Pending events are
+  part of the state hash.  =ScriptEngine::dispatch_events= removes the due
+  events and calls the scenario's optional =event= hook once per event with
+  its name.  An event is removed from the queue only after its handler
+  returns, so a missing =event= export leaves every due event pending and a
+  handler that raises leaves its own event and the later ones pending.  The
+  scenario runner sets the clock, dispatches events for that tick, then calls
+  =tick=, so an event handler can schedule new events for later ticks but not
+  for the current one.  A due event without an =event= export is a clear error
+  naming the event and tick.  =RunReport::events_fired= counts dispatched
+  events and the CLI prints =events: N= when N is above zero.
+- *Scheme API*: three new =(kortr engine)= callbacks, twenty-one in total:
+  =(scheduled-events)= returns the pending queue as =((TICK . "name") ...)= in
+  firing order, =(schedule-event! TICK NAME)= answers =#t= or =#f=, and
+  =(cancel-event! NAME)= removes every pending event with that name and
+  answers how many were removed (or =#f= for a bad name).  Bad arguments
+  answer =#f= and leave state unchanged, as with the other callbacks.
+  Exact integers outside the =i32= range (for example =5000000000=) now answer
+  =#f= instead of raising: the audited libguile wrapper range-checks through
+  =scm_to_double= before the checked =scm_to_int32= conversion, which also
+  covers =province-data-at= years.
+- *Save format 2*: saves write =kortr-save 2= and =event TICK NAME= lines in
+  firing order.  Version 1 saves still load and start with no pending events;
+  version 2 requires every event tick to be after the saved clock.  Event
+  lines belong only to version 2 and report line-numbered errors like every
+  other save directive.
+- *Tests and docs*: a new =tests/events.rs= integration process covers
+  scheduling order, cancellation, invalid schedules, handlers scheduling
+  later events, refusing the current tick inside a handler, the missing
+  =event= hook error leaving events pending, a raising handler leaving its
+event and later events pending, module reset dropping the old =event= hook,
+out-of-range exact integers answering =#f=, and saving fired and pending
+events.  A =render::mode= unit test covers the shared palette and
+border-group builders.  =tests/resume.rs= now proves a saved event fires
+  before the resumed tick hook while a later event stays pending across the
+  save.  Unit tests cover the event queue and state hash, save version 1 and
+  2 parsing and errors, the five map modes, per-mode palettes and border
+  groups, CLI parsing and the host seam passing the mode to the backend.
+  README, user guide, architecture, contributing, FAQ, index and rendering
+  notes describe map modes, events, the new callbacks and save format 2.
+
+** Changed
+
+- The state hash tag moves to =kortr-state-2= and covers the pending event
+  queue; the demo's tick-2 state hash is now =a5e0d58684bddb2d=.  Political
+  rendering itself is unchanged: the tick-4 1280×720 BMP is pixel-identical to
+  =docs/demo.png=.
+- =Campaign::clear= also drops pending events, and =Campaign::state_hash=
+  hashes each pending event's tick and name after the realms.
+- =ScriptEngine::call_hook= takes a typed argument (=none=, tick or text) so
+  the =event= hook can receive an event name.
+- The crate version is 0.5.0.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
+  =cargo test --locked= pass: 57 unit tests (54 library plus 3 CLI) and four
+  Guile integration processes (=script=, =scenario=, =resume=, =events=).
+- The demo political tick-4 1280×720 BMP compares equal to =docs/demo.png=
+  (pixel difference count 0).  The tick-2 summary is =scenario: The Low
+  Countries=, 26 provinces, 12 owned, state =a5e0d58684bddb2d=.
+- All five map modes render the 26-province demo at 1280×720: culture separates
+  Frisian Friesland from the Dutch and Belgian provinces, country separates
+  the Netherlands from Belgium, religion and terrain render their data, and
+  picking still works in every mode.
+- A version 1 save loads with no events; a version 2 save round-trips pending
+  events; resuming a saved campaign at tick 5 fires its tick-6 event before
+  the tick hook and keeps the tick-7 event pending in the new save.
+
+** Known limitations
+
+- Scheduled events carry only a name; there is no payload, priority or
+  repeating schedule.  Rules keep any other data in their own Scheme state.
+- Map modes use each province's default data for the map's reference year,
+  not the campaign clock; Terrain mode has only land and sea because map data
+  has no biome field yet.
+- No window, input, UI, GPU renderer, map importer, command log/replay or
+  diplomacy or terrain-relief map modes.
+- Tested on Linux only.
+
 * 0.4.0 — 2026-12-29
 
 =map.scm= becomes a real sandboxed Guile Scheme program: helpers, macros,

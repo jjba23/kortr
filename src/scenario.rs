@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use crate::campaign::Campaign;
 use crate::map::{Map, MapError, Viewer};
 use crate::render::plan::{PlanError, RenderPlan, RendererRequest};
-use crate::render::{Frame, FrameError, RendererHost, write_bmp};
+use crate::render::{Frame, FrameError, MapMode, RendererHost, write_bmp};
 use crate::save::{SaveError, load_save_file, save_to_file};
 use crate::script::{ScriptEngine, ScriptError};
 
@@ -53,6 +53,10 @@ pub struct RunOptions {
     /// so names follow the perspective of the realm the viewer is playing.
     /// A missing realm is an error.
     pub viewer_realm: Option<String>,
+    /// How the renderer colours provinces.  Political shows realm colours;
+    /// Terrain, Culture, Religion and Country colour the same province ID
+    /// map from map data.  The default is [`MapMode::Political`].
+    pub map_mode: MapMode,
 }
 
 impl Default for RunOptions {
@@ -65,6 +69,7 @@ impl Default for RunOptions {
             save: None,
             languages: Vec::new(),
             viewer_realm: None,
+            map_mode: MapMode::Political,
         }
     }
 }
@@ -88,9 +93,14 @@ pub struct RunReport {
     pub owned: usize,
     /// Ticks run in this invocation.
     pub ticks: u32,
+    /// Events dispatched to the scenario's `event` procedure during this
+    /// invocation, across all ticks run.
+    pub events_fired: u32,
     /// The campaign clock after the run.  Equals `ticks` without a save, or
     /// the saved tick plus `ticks` when resuming.
     pub campaign_tick: u32,
+    /// The map mode used for rendering.
+    pub map_mode: MapMode,
     /// The viewer used to resolve localized names, including any realm
     /// language taken from [`RunOptions::viewer_realm`].
     pub viewer: Viewer,
@@ -193,6 +203,11 @@ impl Scenario {
     /// `setup`, then the save file replaces the campaign state.  Ticks are
     /// numbered from the saved clock, and a save requested with
     /// [`RunOptions::save`] is written after the last tick.
+    ///
+    /// For each tick the runner sets the clock, dispatches every event
+    /// scheduled for that tick to the scenario's `event` procedure in firing
+    /// order, then calls the `tick` hook.  Rendering uses
+    /// [`RunOptions::map_mode`].
     pub fn run_with_host(
         &self,
         options: &RunOptions,
@@ -217,6 +232,7 @@ impl Scenario {
         }
 
         let start_tick = campaign.tick();
+        let mut events_fired = 0u32;
         for offset in 1..=options.ticks {
             let tick = start_tick
                 .checked_add(offset)
@@ -225,6 +241,10 @@ impl Scenario {
                     count: options.ticks,
                 })?;
             campaign.set_tick(tick);
+            let fired = engine
+                .dispatch_events(&mut campaign, tick)
+                .map_err(RunError::Script)?;
+            events_fired = events_fired.saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
             engine
                 .run_tick(&mut campaign, tick)
                 .map_err(RunError::Script)?;
@@ -245,7 +265,7 @@ impl Scenario {
         if let Some(output) = &options.output {
             let started = Instant::now();
             let rendered = renderer
-                .render(&campaign, output.width, output.height)
+                .render(&campaign, output.width, output.height, options.map_mode)
                 .map_err(RunError::Frame)?;
             write_bmp(&rendered, &output.path).map_err(RunError::Frame)?;
             render_time = Some(started.elapsed());
@@ -266,7 +286,9 @@ impl Scenario {
             realms,
             owned,
             ticks: options.ticks,
+            events_fired,
             campaign_tick,
+            map_mode: options.map_mode,
             viewer,
             state_hash,
             render_plan,

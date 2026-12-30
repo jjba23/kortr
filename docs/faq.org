@@ -37,20 +37,20 @@ Scheme gives rules that a designer can read, change and reload without touching
 the engine.  Maps are written in Scheme/Lisp too (=map.scm=), evaluated in a
 restricted Guile sandbox module whose final value is map data; a single quoted
 datum still takes a deterministic Rust data fast path.  The boundary is
-deliberately small: eighteen callbacks, stable string keys, and one synchronous
-borrow of the campaign.
+deliberately small: twenty-one callbacks, stable string keys, and one
+synchronous borrow of the campaign.
 
 * Does it work on integrated GPUs and weak hardware?
 
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.4.0 yet; they are the next milestone.  The
+backends are not implemented in 0.5.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.4.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.5.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -68,7 +68,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.4.0.  The fallback ladder deliberately
+Because no native backend is built in 0.5.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -133,14 +133,38 @@ period, and Belgian with a modern population today.  Query it with
 =province-data-at= in Scheme or =Map::province_data_at= in Rust; the demo's
 population and historical figures are approximate and illustrative.
 
+* What map modes are there?
+
+Five.  =--map-mode political= (the default) colours provinces by owner realm;
+=terrain= shows land and sea; =culture=, =religion= and =country= derive
+stable colours and strong group borders from each province's default map data.
+Every mode reuses the same province ID buffer and picking, so changing the
+mode rewrites the palette and the small border-group table, not the geometry.
+A land province without a value in the selected field keeps its unclaimed-land
+colour.  The summary prints the mode, and =RunReport::map_mode= reports it in
+Rust.
+
+* How do scheduled events work?
+
+Rules schedule a named event for a future tick with =(schedule-event! tick
+name)=, list pending events with =(scheduled-events)= and remove them with
+=(cancel-event! name)=.  On each tick the runner sets the clock, delivers every
+event due on that tick to the scenario's exported =(event name)= procedure in
+firing order (tick, then scheduling order), and then calls =tick=.  A handler
+can schedule new events for later ticks but not for the current one.  A due
+event without an =event= export is a clear error naming the event and tick.
+Pending events are saved in =kortr-save 2= files and covered by the state
+hash.
+
 * Can I save a game and resume it?
 
-Yes.  =--save FILE= writes a readable =kortr-save 1= file with the tick, realms,
-colours, realm languages and province owners by stable keys.  =--load FILE=
-resumes it without running =setup= and continues tick numbering from the saved
-clock.  The map name, size and province count are checked, loading is atomic,
-and the CLI prints a deterministic =state:= hash that matches a fresh run of
-the same ticks.
+Yes.  =--save FILE= writes a readable =kortr-save 2= file with the tick,
+pending events, realms, colours, realm languages and province owners by stable
+keys; version 1 saves still load.  =--load FILE= resumes it without running
+=setup= and continues tick numbering and pending events from the saved clock
+and queue.  The map name, size and province count are checked, loading is
+atomic, and the CLI prints a deterministic =state:= hash that matches a fresh
+run of the same ticks.
 
 * Where does my data go? Does Kortr phone home?
 
@@ -166,11 +190,11 @@ with a final =r= in the manner of other tools in this folder.  Say /KOR-ter/.
 * Can I use Kortr as a Rust library?
 
 Yes.  =Scenario=, =RunOptions=, =OutputOptions=, =RunReport=, =Campaign=,
-=Map=, =Viewer=, =ScriptEngine=, =Frame=, =MapRenderer= and =RendererHost=
-are public, along with the save helpers =save_text=, =save_to_file=,
-=load_save= and =load_save_file=.  =Scenario::run_with_host= accepts a host
-with your own registered backend.  See the "Using Kortr from Rust" section of
-the [[file:guide.org][User guide]].
+=ScheduledEvent=, =Map=, =Viewer=, =ScriptEngine=, =Frame=, =MapMode=,
+=MapRenderer= and =RendererHost= are public, along with the save helpers
+=save_text=, =save_to_file=, =load_save= and =load_save_file=.
+=Scenario::run_with_host= accepts a host with your own registered backend.
+See the "Using Kortr from Rust" section of the [[file:guide.org][User guide]].
 
 * Does it work on Windows or macOS?
 

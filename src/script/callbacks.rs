@@ -17,10 +17,10 @@ use libc::c_void;
 
 use super::sys;
 use crate::campaign::{Campaign, Rgb};
-use crate::map::{Division, LocalizedName, ProvinceData};
+use crate::map::{Division, LocalizedName, ProvinceData, is_valid_key};
 
 pub(super) const ENGINE_MODULE: &std::ffi::CStr = c"kortr engine";
-pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 18] = [
+pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 21] = [
     c"province-count",
     c"province-keys",
     c"province-name",
@@ -36,6 +36,9 @@ pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 18] = [
     c"map-year",
     c"province-data",
     c"province-data-at",
+    c"scheduled-events",
+    c"schedule-event!",
+    c"cancel-event!",
     c"set-province-owner!",
     c"set-realm-color!",
     c"set-realm-language!",
@@ -382,6 +385,50 @@ unsafe extern "C" fn callback_province_neighbors(key: sys::Scm) -> sys::Scm {
     })
 }
 
+unsafe extern "C" fn callback_scheduled_events() -> sys::Scm {
+    callback(|| {
+        with_campaign(|campaign| {
+            let pairs = campaign
+                .events()
+                .iter()
+                .map(|event| {
+                    pair_scm(
+                        sys::from_u64(u64::from(event.tick)),
+                        sys::from_utf8(&event.name),
+                    )
+                })
+                .collect();
+            Some(list_scm(pairs))
+        })
+        .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_schedule_event(tick: sys::Scm, name: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let tick = u32::try_from(sys::to_i32(tick)?).ok()?;
+        let name = sys::text(name)?;
+
+        let scheduled =
+            with_campaign(|campaign| Some(campaign.schedule_event(tick, &name).is_ok()))
+                .flatten()?;
+
+        Some(boolean_scm(scheduled))
+    })
+}
+
+unsafe extern "C" fn callback_cancel_event(name: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let name = sys::text(name)?;
+        if !is_valid_key(&name) {
+            return None;
+        }
+
+        let cancelled = with_campaign(|campaign| Some(campaign.cancel_events(&name))).flatten()?;
+        Some(sys::from_u64(cancelled as u64))
+    })
+}
+
 unsafe extern "C" fn callback_set_province_owner(
     province_key: sys::Scm,
     realm_key: sys::Scm,
@@ -508,6 +555,21 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         c"province-data-at",
         2,
         callback_province_data_at as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"scheduled-events",
+        0,
+        callback_scheduled_events as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"schedule-event!",
+        2,
+        callback_schedule_event as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"cancel-event!",
+        1,
+        callback_cancel_event as *const () as *mut Raw,
     );
     sys::define_subr(
         c"set-province-owner!",

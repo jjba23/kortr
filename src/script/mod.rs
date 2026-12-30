@@ -8,7 +8,8 @@
 //! Rust starts one Guile runtime, defines the `(kortr engine)` module and the
 //! `(kortr map sandbox)` loader, and evaluates a scenario's `rules.scm`.  The
 //! scenario exports `setup` (run once after loading) and optionally `tick`
-//! (called once per campaign tick).  `map.scm` programs are evaluated in a
+//! (called once per campaign tick) and `event` (called for each scheduled
+//! event that comes due before the tick hook).  `map.scm` programs are evaluated in a
 //! fresh `(ice-9 sandbox)` module with pure bindings only.  Rules see stable
 //! province keys, not raw pointers and not array indices:
 //!
@@ -135,6 +136,13 @@ const RESET_SCENARIO_MODULE: &str = r#"
 "#;
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
+
+/// The single argument shape a scenario hook receives.
+enum HookArgument<'a> {
+    None,
+    Tick(u32),
+    Text(&'a str),
+}
 
 /// One Scheme value kept reachable for the lifetime of the runtime.
 struct Root(sys::Scm);
@@ -315,7 +323,7 @@ impl ScriptEngine {
     ) -> Result<(), ScriptError> {
         self.load_rules(campaign, rules_path)?;
         let _active = ActiveCampaign::enter(campaign);
-        if !self.call_hook(SCENARIO_MODULE, c"setup", None)? {
+        if !self.call_hook(SCENARIO_MODULE, c"setup", HookArgument::None)? {
             return Err(ScriptError::Evaluation(
                 "scenario does not export a `setup` procedure".to_owned(),
             ));
@@ -351,10 +359,49 @@ impl ScriptEngine {
 
     /// Call the scenario's optional `tick` procedure with the 1-based tick
     /// number.  A scenario without an exported `tick` simply does nothing.
+    /// The caller sets the campaign clock before calling this (the scenario
+    /// runner does).
     pub fn run_tick(&self, campaign: &mut Campaign, tick: u32) -> Result<(), ScriptError> {
         let _active = ActiveCampaign::enter(campaign);
-        self.call_hook(SCENARIO_MODULE, c"tick", Some(tick))?;
+        self.call_hook(SCENARIO_MODULE, c"tick", HookArgument::Tick(tick))?;
         Ok(())
+    }
+
+    /// Dispatch every event scheduled for `tick`, in firing order, to the
+    /// scenario's exported `event` procedure.
+    ///
+    /// The event hook is called once per due event with its name as a string.
+    /// Each event is removed from the queue only after its handler returns, so
+    /// a missing `event` export leaves every due event pending and a handler
+    /// that raises leaves its own event and the later ones pending while the
+    /// events already delivered stay consumed.  A scenario with no due events
+    /// needs no `event` export and is untouched.  When an event is due but the
+    /// scenario exports no `event` procedure, this is an error that names the
+    /// event and the tick.  The caller sets the campaign clock to `tick`
+    /// before calling this, so an event handler can schedule new events for
+    /// later ticks but not for the current one.
+    pub fn dispatch_events(
+        &self,
+        campaign: &mut Campaign,
+        tick: u32,
+    ) -> Result<usize, ScriptError> {
+        let due = campaign.due_events(tick);
+        if due.is_empty() {
+            return Ok(0);
+        }
+
+        let mut delivered = 0;
+        let _active = ActiveCampaign::enter(campaign);
+        for name in &due {
+            if !self.call_hook(SCENARIO_MODULE, c"event", HookArgument::Text(name))? {
+                return Err(ScriptError::Evaluation(format!(
+                    "scenario scheduled event `{name}` for tick {tick}, but does not export an `event` procedure"
+                )));
+            }
+            campaign.remove_event(tick, name);
+            delivered += 1;
+        }
+        Ok(delivered)
     }
 
     fn eval_value(&self, source: &str) -> Result<sys::Scm, ScriptError> {
@@ -377,7 +424,7 @@ impl ScriptEngine {
         &self,
         module: &CStr,
         name: &CStr,
-        argument: Option<u32>,
+        argument: HookArgument<'_>,
     ) -> Result<bool, ScriptError> {
         let mut called = false;
 
@@ -397,8 +444,9 @@ impl ScriptEngine {
 
             called = true;
             let value = match argument {
-                Some(tick) => sys::call_1(procedure, sys::from_uint32(tick)),
-                None => sys::call_0(procedure),
+                HookArgument::Tick(tick) => sys::call_1(procedure, sys::from_uint32(tick)),
+                HookArgument::Text(text) => sys::call_1(procedure, sys::from_utf8(text)),
+                HookArgument::None => sys::call_0(procedure),
             };
             Ok(value)
         })?;
