@@ -35,6 +35,11 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Rebuild demo map
+        run: |
+          python3 tools/build_demo_map.py
+          git diff --exit-code -- examples/demo/map.scm
+
       - name: Install GNU Guile 3 and pkg-config
         run: |
           sudo apt-get update

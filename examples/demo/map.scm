@@ -28,6 +28,8 @@
 ;;; (1:3 million generalisation), projected with an equirectangular
 ;;; projection at standard parallel 52.15 degrees (255 pixels per
 ;;; degree of latitude) and rounded to integer map units.
+;;; Rebuild this file with tools/build_demo_map.py; the bundled source
+;;; data and the recipe are in the repository (docs/contributing.org).
 ;;;
 ;;; Names are localised: default names are English (`language en`),
 ;;; `own-language` gives endonym languages, and `names` holds translations

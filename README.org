@@ -78,14 +78,18 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.8.0 adds the whole of Poland to the worked example: 89 provinces
-(84 land and five sea zones) across the Netherlands, Belgium, Luxembourg,
-Denmark, Germany and Poland, with localised names, cities, date-aware data,
-historical eras, island rings and enclave holes.  The README demo GIF is
-remade for the wider map.  It also includes a shared scanline helper for the
-map checker and software renderer and an RAII guard for checker key capture.
-Command logs and replay from 0.6.0 still work without changes.  It is still a
-vertical slice, not a finished engine.
+Version 0.8.1 moves the demo map build into the repository:
+=tools/build_demo_map.py= and the bundled NUTS 2021 subset rebuild
+=examples/demo/map.scm= without files outside the checkout, and CI checks
+that the map stays current.  The 0.8.0 map adds the whole of Poland to the
+worked example: 89 provinces (84 land and five sea zones) across the
+Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, with localised
+names, cities, date-aware data, historical eras, island rings and enclave
+holes.  The README demo GIF is remade for the wider map.  The engine also
+includes a shared scanline helper for the map checker and software renderer
+and an RAII guard for checker key capture.  Command logs and replay from
+0.6.0 still work without changes.  It is still a vertical slice, not a
+finished engine.
 
 ** Works now
 
@@ -104,6 +108,12 @@ vertical slice, not a finished engine.
   =own-language=, =names=, data, =history= and one or more =polygon= forms.
   Rust validates keys, bounds, area and builds shared-edge topology plus
   explicit links; up to 65,535 provinces (16-bit IDs).
+- *Demo map generator*: =tools/build_demo_map.py= rebuilds
+  =examples/demo/map.scm= from the bundled =tools/nuts2-2021-level2.geojson=
+  (the 84 NUTS 2021 level-2 regions of the six countries) and the metadata in
+  the script.  It needs only the Python 3 standard library, checks that the
+  GeoJSON and metadata NUTS IDs match, and needs no files outside the
+  repository; CI rebuilds the map and fails if the committed file differs.
 - *Map checker*: =kortr DIR --check= checks a scenario without a normal run
   and prints =check: ok= or an issue list.  It reports geometry gaps, every
   pair of overlapping provinces, provinces unreachable from the largest
@@ -265,7 +275,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.8.0
+kortr --version        # kortr 0.8.1
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -314,7 +324,9 @@ ring out of Lüneburg, and the Warsaw Capital Region and Mazovia share hole and
 exclave rings; small NUTS exclave rings also fill holes in Kuyavia-Pomerania
 (from Mazovia) and Lesser Poland (from Silesia).  Each enclave or exclave ring
 is filled by a later province with the same ring, so the shared hole edges
-make the neighbours without a link.  The output
+make the neighbours without a link.  =tools/build_demo_map.py= rebuilds this
+map from the bundled NUTS 2021 subset and the metadata tables in the script;
+see [[file:docs/contributing.org][Contributing]] for the recipe.  The output
 is a 24-bit BMP that any image viewer opens.  To convert it to PNG (ImageMagick
 7; use =convert= on ImageMagick 6):
 
@@ -461,7 +473,7 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.8.0=. |
+| =-V=, =--version= | Print =kortr 0.8.1=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -754,7 +766,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.8.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.8.1.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to

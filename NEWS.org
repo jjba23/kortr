@@ -10,6 +10,57 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.8.1 — 2026-12-30
+
+The demo map now builds from files in the repository.  A new generator and a
+bundled six-country NUTS 2021 GeoJSON subset rebuild =examples/demo/map.scm=
+with only the Python 3 standard library; the docs explain the recipe and CI
+checks that the map stays current.
+
+** Added
+
+- *Demo map generator*: =tools/build_demo_map.py= rebuilds
+  =examples/demo/map.scm= from =tools/nuts2-2021-level2.geojson= and the
+  province metadata tables in the script.  The GeoJSON is the 84-region
+  subset of the Eurostat GISCO NUTS 2021 level-2 file for the Netherlands,
+  Belgium, Luxembourg, Denmark, Germany and Poland, stored with one feature
+  per line and its source and copyright fields.  The generator checks that
+  the GeoJSON features and the script metadata list the same =NUTS_ID=
+  values and names any missing, extra or duplicate ID.  The Dutch and
+  Belgian metadata carried over from the 0.7.0 map is embedded in the script,
+  so the generator needs no files outside the checkout.
+- *Rebuild documentation*: [[file:docs/contributing.org][Contributing]] has a
+  "Rebuild the demo map" recipe with the command, checks and the path for
+  adding a country.  The README, user guide, documentation index and the
+  header of =examples/demo/map.scm= point to it.
+- *CI map check*: the GitHub Actions test job rebuilds the map and fails when
+  =examples/demo/map.scm= differs from the committed file.
+
+** Changed
+
+- =examples/demo/map.scm= is regenerated from the repository inputs.  The map
+  data is the same as 0.8.0; only two header comment lines are new.
+- The crate version is 0.8.1.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged.
+- =.editorconfig= sets Python indentation to four spaces and =.gitignore=
+  ignores Python bytecode caches.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
+  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =python3 tools/build_demo_map.py= run twice writes the same bytes for
+  =examples/demo/map.scm=, also from another directory, and
+  =git diff --check= is clean.
+- =kortr examples/demo --check= reports 89 provinces and =check: ok=.
+- The demo at tick 2 reports 13 owned provinces and state
+  =12d88484f38cf3fa=; at tick 35 it reports 84 owned provinces and state
+  =2a777685215d4b0e=.
+
 * 0.8.0 — 2026-12-30
 
 The worked example now covers the whole of Poland alongside the Netherlands,
