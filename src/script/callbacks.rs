@@ -10,17 +10,35 @@
 //! created it.  The runtime in the parent module looks up hooks and catches
 //! exceptions; this module only translates calls and validates arguments.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use libc::c_void;
 
+use super::KeyProblem;
 use super::sys;
-use crate::campaign::{Campaign, Rgb};
-use crate::map::{Division, LocalizedName, ProvinceData, is_valid_key};
+use crate::campaign::{Campaign, CampaignError, Rgb};
+use crate::map::{Division, LocalizedName, ProvinceData, ProvinceId, is_valid_key};
 
 pub(super) const ENGINE_MODULE: &std::ffi::CStr = c"kortr engine";
-pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 21] = [
+
+/// Scheme-side wrapper that gives `schedule-event!` an optional payload
+/// argument.  The C primitive `%schedule-event!` has a fixed three-argument
+/// ABI and uses Scheme `#f` for "no payload"; the wrapper accepts two or
+/// three arguments and answers `#f` for any other shape or a non-string
+/// payload.
+const SCHEDULE_EVENT_WRAPPER: &str = r#"
+(define (schedule-event! tick name . payload)
+  (if (null? payload)
+      (%schedule-event! tick name #f)
+      (if (and (pair? payload)
+               (null? (cdr payload))
+               (string? (car payload)))
+          (%schedule-event! tick name (car payload))
+          #f)))
+"#;
+
+pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 22] = [
     c"province-count",
     c"province-keys",
     c"province-name",
@@ -37,6 +55,7 @@ pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 21] = [
     c"province-data",
     c"province-data-at",
     c"scheduled-events",
+    c"scheduled-events-detailed",
     c"schedule-event!",
     c"cancel-event!",
     c"set-province-owner!",
@@ -51,6 +70,8 @@ struct CallbackValues {
     nil_value: sys::Scm,
 }
 
+type CapturedKey = (&'static str, String, KeyProblem);
+
 thread_local! {
     static ACTIVE_CAMPAIGN: Cell<*mut Campaign> = const { Cell::new(std::ptr::null_mut()) };
     static CALLBACK_VALUES: Cell<CallbackValues> = const {
@@ -60,6 +81,59 @@ thread_local! {
             nil_value: sys::Scm::NULL,
         })
     };
+    static CAPTURED_KEYS: RefCell<Option<Vec<CapturedKey>>> = const { RefCell::new(None) };
+}
+
+/// Start recording keys rejected by engine callbacks for the checker probe.
+pub(crate) fn start_key_capture() {
+    CAPTURED_KEYS.with(|keys| *keys.borrow_mut() = Some(Vec::new()));
+}
+
+/// Stop recording and return the keys rejected since [`start_key_capture`].
+pub(crate) fn end_key_capture() -> Vec<CapturedKey> {
+    CAPTURED_KEYS.with(|keys| keys.borrow_mut().take().unwrap_or_default())
+}
+
+fn record_key_issue(callback: &'static str, key: &str, problem: KeyProblem) {
+    CAPTURED_KEYS.with(|keys| {
+        if let Some(captured) = keys.borrow_mut().as_mut() {
+            captured.push((callback, key.to_owned(), problem));
+        }
+    });
+}
+
+fn province_for_callback(
+    callback: &'static str,
+    campaign: &Campaign,
+    key: &str,
+) -> Option<ProvinceId> {
+    match campaign.map().id_of(key) {
+        Some(id) => Some(id),
+        None => {
+            let problem = if is_valid_key(key) {
+                KeyProblem::UnknownProvince
+            } else {
+                KeyProblem::InvalidProvince
+            };
+            record_key_issue(callback, key, problem);
+            None
+        }
+    }
+}
+
+fn record_realm_result(callback: &'static str, result: &Result<(), CampaignError>) {
+    if let Err(CampaignError::InvalidRealmKey(key)) = result {
+        record_key_issue(callback, key, KeyProblem::InvalidRealm);
+    }
+}
+
+fn realm_key_for_callback(callback: &'static str, key: &str) -> bool {
+    if is_valid_key(key) {
+        true
+    } else {
+        record_key_issue(callback, key, KeyProblem::InvalidRealm);
+        false
+    }
 }
 
 /// Store the Scheme constants used to build callback results.  Called once
@@ -161,9 +235,10 @@ unsafe extern "C" fn callback_province_name(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
         with_campaign(|campaign| {
+            let id = province_for_callback("province-name", campaign, &key)?;
             campaign
                 .map()
-                .province_by_key(&key)
+                .province(id)
                 .map(|province| sys::from_utf8(&province.name))
         })
         .flatten()
@@ -173,8 +248,9 @@ unsafe extern "C" fn callback_province_name(key: sys::Scm) -> sys::Scm {
 unsafe extern "C" fn callback_province_name_in(key: sys::Scm, language: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
-        let language = sys::text(language)?;
         with_campaign(|campaign| {
+            province_for_callback("province-name-in", campaign, &key)?;
+            let language = sys::text(language)?;
             campaign
                 .map()
                 .province_name_in(&key, &language)
@@ -187,16 +263,20 @@ unsafe extern "C" fn callback_province_name_in(key: sys::Scm, language: sys::Scm
 unsafe extern "C" fn callback_province_endonym(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
-        with_campaign(|campaign| campaign.map().province_endonym(&key).map(sys::from_utf8))
-            .flatten()
+        with_campaign(|campaign| {
+            province_for_callback("province-endonym", campaign, &key)?;
+            campaign.map().province_endonym(&key).map(sys::from_utf8)
+        })
+        .flatten()
     })
 }
 
 unsafe extern "C" fn callback_province_exonym(key: sys::Scm, language: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
-        let language = sys::text(language)?;
         with_campaign(|campaign| {
+            province_for_callback("province-exonym", campaign, &key)?;
+            let language = sys::text(language)?;
             campaign
                 .map()
                 .province_exonym(&key, &language)
@@ -210,6 +290,7 @@ unsafe extern "C" fn callback_province_languages(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
         with_campaign(|campaign| {
+            province_for_callback("province-languages", campaign, &key)?;
             let languages = campaign.map().province_languages(&key)?;
             let mut list = nil_scm();
             for language in languages.iter().rev() {
@@ -322,16 +403,20 @@ unsafe extern "C" fn callback_map_year() -> sys::Scm {
 unsafe extern "C" fn callback_province_data(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
-        with_campaign(|campaign| campaign.map().province_data(&key).map(province_data_scm))
-            .flatten()
+        with_campaign(|campaign| {
+            province_for_callback("province-data", campaign, &key)?;
+            campaign.map().province_data(&key).map(province_data_scm)
+        })
+        .flatten()
     })
 }
 
 unsafe extern "C" fn callback_province_data_at(key: sys::Scm, year: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
-        let year = sys::to_i32(year)?;
         with_campaign(|campaign| {
+            province_for_callback("province-data-at", campaign, &key)?;
+            let year = sys::to_i32(year)?;
             campaign
                 .map()
                 .province_data_at(&key, year)
@@ -345,9 +430,10 @@ unsafe extern "C" fn callback_province_kind(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
         with_campaign(|campaign| {
+            let id = province_for_callback("province-kind", campaign, &key)?;
             campaign
                 .map()
-                .province_by_key(&key)
+                .province(id)
                 .map(|province| sys::from_utf8(province.kind.as_str()))
         })
         .flatten()
@@ -358,7 +444,7 @@ unsafe extern "C" fn callback_province_owner(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
         with_campaign(|campaign| {
-            let id = campaign.map().id_of(&key)?;
+            let id = province_for_callback("province-owner", campaign, &key)?;
             campaign.owner_key(id).map(sys::from_utf8)
         })
         .flatten()
@@ -369,7 +455,7 @@ unsafe extern "C" fn callback_province_neighbors(key: sys::Scm) -> sys::Scm {
     callback(|| {
         let key = sys::text(key)?;
         with_campaign(|campaign| {
-            let id = campaign.map().id_of(&key)?;
+            let id = province_for_callback("province-neighbors", campaign, &key)?;
             let map = campaign.map();
             let province = map.province(id)?;
             let mut list = nil_scm();
@@ -404,14 +490,52 @@ unsafe extern "C" fn callback_scheduled_events() -> sys::Scm {
     })
 }
 
-unsafe extern "C" fn callback_schedule_event(tick: sys::Scm, name: sys::Scm) -> sys::Scm {
+unsafe extern "C" fn callback_scheduled_events_detailed() -> sys::Scm {
+    callback(|| {
+        with_campaign(|campaign| {
+            let events = campaign
+                .events()
+                .iter()
+                .map(|event| {
+                    let payload = match event.payload.as_deref() {
+                        Some(text) => sys::from_utf8(text),
+                        None => false_scm(),
+                    };
+                    list_scm(vec![
+                        sys::from_u64(u64::from(event.tick)),
+                        sys::from_utf8(&event.name),
+                        payload,
+                    ])
+                })
+                .collect();
+            Some(list_scm(events))
+        })
+        .flatten()
+    })
+}
+
+unsafe extern "C" fn callback_schedule_event(
+    tick: sys::Scm,
+    name: sys::Scm,
+    payload: sys::Scm,
+) -> sys::Scm {
     callback(|| {
         let tick = u32::try_from(sys::to_i32(tick)?).ok()?;
         let name = sys::text(name)?;
+        let payload = if payload == false_scm() {
+            None
+        } else {
+            Some(sys::text(payload)?)
+        };
 
-        let scheduled =
-            with_campaign(|campaign| Some(campaign.schedule_event(tick, &name).is_ok()))
-                .flatten()?;
+        let scheduled = with_campaign(|campaign| {
+            Some(
+                campaign
+                    .schedule_event_with_payload(tick, &name, payload.as_deref())
+                    .is_ok(),
+            )
+        })
+        .flatten()?;
 
         Some(boolean_scm(scheduled))
     })
@@ -435,11 +559,13 @@ unsafe extern "C" fn callback_set_province_owner(
 ) -> sys::Scm {
     callback(|| {
         let province_key = sys::text(province_key)?;
-        let realm_key = sys::text(realm_key)?;
 
         let changed = with_campaign(|campaign| {
-            let id = campaign.map().id_of(&province_key)?;
-            Some(campaign.set_owner(id, &realm_key).is_ok())
+            let id = province_for_callback("set-province-owner!", campaign, &province_key)?;
+            let realm_key = sys::text(realm_key)?;
+            let result = campaign.set_owner(id, &realm_key);
+            record_realm_result("set-province-owner!", &result);
+            Some(result.is_ok())
         })
         .flatten()?;
 
@@ -453,12 +579,18 @@ unsafe extern "C" fn callback_set_realm_color(
 ) -> sys::Scm {
     callback(|| {
         let realm_key = sys::text(realm_key)?;
-        let color_text = sys::text(color_text)?;
-        let color = Rgb::from_hex(&color_text)?;
 
-        let changed =
-            with_campaign(|campaign| Some(campaign.set_realm_color(&realm_key, color).is_ok()))
-                .flatten()?;
+        let changed = with_campaign(|campaign| {
+            if !realm_key_for_callback("set-realm-color!", &realm_key) {
+                return None;
+            }
+            let color_text = sys::text(color_text)?;
+            let color = Rgb::from_hex(&color_text)?;
+            let result = campaign.set_realm_color(&realm_key, color);
+            record_realm_result("set-realm-color!", &result);
+            Some(result.is_ok())
+        })
+        .flatten()?;
 
         Some(boolean_scm(changed))
     })
@@ -470,10 +602,15 @@ unsafe extern "C" fn callback_set_realm_language(
 ) -> sys::Scm {
     callback(|| {
         let realm_key = sys::text(realm_key)?;
-        let language = sys::text(language)?;
 
         let changed = with_campaign(|campaign| {
-            Some(campaign.set_realm_language(&realm_key, &language).is_ok())
+            if !realm_key_for_callback("set-realm-language!", &realm_key) {
+                return None;
+            }
+            let language = sys::text(language)?;
+            let result = campaign.set_realm_language(&realm_key, &language);
+            record_realm_result("set-realm-language!", &result);
+            Some(result.is_ok())
         })
         .flatten()?;
 
@@ -562,8 +699,13 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         callback_scheduled_events as *const () as *mut Raw,
     );
     sys::define_subr(
-        c"schedule-event!",
-        2,
+        c"scheduled-events-detailed",
+        0,
+        callback_scheduled_events_detailed as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"%schedule-event!",
+        3,
         callback_schedule_event as *const () as *mut Raw,
     );
     sys::define_subr(
@@ -586,6 +728,10 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         2,
         callback_set_realm_language as *const () as *mut Raw,
     );
+
+    // Define `schedule-event!` with its optional payload argument in the
+    // current `(kortr engine)` module before exporting it.
+    let _ = sys::eval_utf8(SCHEDULE_EVENT_WRAPPER);
 
     for name in ENGINE_EXPORTS {
         sys::export(name);

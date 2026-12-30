@@ -88,8 +88,22 @@ pub fn render_software(
     let mut ids = vec![EMPTY_PROVINCE_ID; pixel_count];
 
     for province in map.provinces() {
-        for polygon in &province.polygons {
-            rasterise_polygon(polygon, &viewport, &mut ids, width, height, province.id.0);
+        for (outer_index, polygon) in province.polygons.iter().enumerate() {
+            let holes: Vec<&[crate::map::Point]> = province
+                .holes
+                .iter()
+                .filter(|hole| hole.outer == outer_index)
+                .map(|hole| hole.ring.as_slice())
+                .collect();
+            rasterise_polygon(
+                polygon,
+                &holes,
+                &viewport,
+                &mut ids,
+                width,
+                height,
+                province.id.0,
+            );
         }
     }
 
@@ -208,13 +222,18 @@ fn mix_rgb(from: Rgb, to: Rgb, amount: f32) -> Rgb {
     )
 }
 
-/// Fill one outer ring into the ID buffer with a scanline even-odd rule.
+/// Fill one outer ring, minus its holes, into the ID buffer with a scanline
+/// even-odd rule.
 ///
-/// Edges are half-open in `y`, so a scanline through a vertex counts that
-/// vertex once.  Coordinates are transformed to frame pixels and tested
-/// against pixel centres `(x + 0.5, y + 0.5)`.
+/// The outer ring and the holes that cut it contribute crossings to the same
+/// list, so even-odd pairs leave the hole area untouched: the province keeps
+/// its ID outside the holes and earlier IDs show through inside them.  Edges
+/// are half-open in `y`, so a scanline through a vertex counts that vertex
+/// once.  Coordinates are transformed to frame pixels and tested against
+/// pixel centres `(x + 0.5, y + 0.5)`.
 fn rasterise_polygon(
     polygon: &[crate::map::Point],
+    holes: &[&[crate::map::Point]],
     viewport: &Viewport,
     ids: &mut [u16],
     width: u32,
@@ -225,16 +244,31 @@ fn rasterise_polygon(
         return;
     }
 
-    let points: Vec<(f64, f64)> = polygon
-        .iter()
-        .map(|point| (viewport.x(point.x), viewport.y(point.y)))
-        .collect();
+    let mut rings: Vec<Vec<(f64, f64)>> = Vec::with_capacity(1 + holes.len());
+    rings.push(
+        polygon
+            .iter()
+            .map(|point| (viewport.x(point.x), viewport.y(point.y)))
+            .collect(),
+    );
+    for hole in holes {
+        if hole.len() < 3 {
+            continue;
+        }
+        rings.push(
+            hole.iter()
+                .map(|point| (viewport.x(point.x), viewport.y(point.y)))
+                .collect(),
+        );
+    }
 
     let mut min_y = f64::INFINITY;
     let mut max_y = f64::NEG_INFINITY;
-    for &(_, y) in &points {
-        min_y = min_y.min(y);
-        max_y = max_y.max(y);
+    for ring in &rings {
+        for &(_, y) in ring {
+            min_y = min_y.min(y);
+            max_y = max_y.max(y);
+        }
     }
 
     let first_row = (min_y.floor() as i64).clamp(0, height as i64) as usize;
@@ -246,13 +280,16 @@ fn rasterise_polygon(
         let sample_y = y as f64 + 0.5;
         crossings.clear();
 
-        for index in 0..points.len() {
-            let (x0, y0) = points[index];
-            let (x1, y1) = points[(index + 1) % points.len()];
-            let crosses = (y0 <= sample_y && sample_y < y1) || (y1 <= sample_y && sample_y < y0);
-            if crosses {
-                let t = (sample_y - y0) / (y1 - y0);
-                crossings.push(x0 + t * (x1 - x0));
+        for ring in &rings {
+            for index in 0..ring.len() {
+                let (x0, y0) = ring[index];
+                let (x1, y1) = ring[(index + 1) % ring.len()];
+                let crosses =
+                    (y0 <= sample_y && sample_y < y1) || (y1 <= sample_y && sample_y < y0);
+                if crosses {
+                    let t = (sample_y - y0) / (y1 - y0);
+                    crossings.push(x0 + t * (x1 - x0));
+                }
             }
         }
 
@@ -574,5 +611,111 @@ mod tests {
         let last = campaign.map().id_of("p49_99").unwrap();
         assert_eq!(frame.province_at(5, 5), Some(first));
         assert_eq!(frame.province_at(1274, 634), Some(last));
+    }
+
+    #[test]
+    fn holes_show_the_province_underneath_and_enclaves_fill_them() {
+        let outer_ring = vec![
+            Point::new(0, 0),
+            Point::new(100, 0),
+            Point::new(100, 100),
+            Point::new(0, 100),
+        ];
+        let inner_ring = vec![
+            Point::new(40, 40),
+            Point::new(60, 40),
+            Point::new(60, 60),
+            Point::new(40, 60),
+        ];
+
+        // `under` is declared first; the hole in `outer` lets its ID show.
+        let under = ProvinceDraft::new(
+            "under",
+            "Under",
+            ProvinceKind::Land,
+            vec![outer_ring.clone()],
+        );
+        let outer = ProvinceDraft::new(
+            "outer",
+            "Outer",
+            ProvinceKind::Land,
+            vec![outer_ring.clone()],
+        )
+        .with_hole(inner_ring.clone());
+        let map = Map::from_provinces("Hole", 100, 100, vec![under, outer]).unwrap();
+        let campaign = Campaign::new(map);
+        let frame = render_software(&campaign, 100, 100, MapMode::Political).unwrap();
+        let under_id = campaign.map().id_of("under").unwrap();
+        let outer_id = campaign.map().id_of("outer").unwrap();
+        assert_eq!(frame.province_at(10, 10), Some(outer_id));
+        assert_eq!(
+            frame.province_at(50, 50),
+            Some(under_id),
+            "the hole shows the earlier province"
+        );
+        assert_eq!(frame.province_at(40, 50), Some(under_id));
+        assert_eq!(frame.province_at(39, 50), Some(outer_id));
+
+        // An enclave declared after `outer` fills the same hole and shares
+        // the hole edges, so the two provinces are neighbours.
+        let under = ProvinceDraft::new(
+            "under",
+            "Under",
+            ProvinceKind::Land,
+            vec![outer_ring.clone()],
+        );
+        let outer = ProvinceDraft::new("outer", "Outer", ProvinceKind::Land, vec![outer_ring])
+            .with_hole(inner_ring.clone());
+        let enclave =
+            ProvinceDraft::new("enclave", "Enclave", ProvinceKind::Land, vec![inner_ring]);
+        let map = Map::from_provinces("Enclave", 100, 100, vec![under, outer, enclave]).unwrap();
+        let campaign = Campaign::new(map);
+        let frame = render_software(&campaign, 100, 100, MapMode::Political).unwrap();
+        let outer_id = campaign.map().id_of("outer").unwrap();
+        let enclave_id = campaign.map().id_of("enclave").unwrap();
+        assert_eq!(frame.province_at(50, 50), Some(enclave_id));
+        assert_eq!(frame.province_at(25, 25), Some(outer_id));
+        assert!(
+            campaign
+                .map()
+                .province(outer_id)
+                .unwrap()
+                .neighbors
+                .contains(&enclave_id)
+        );
+    }
+
+    #[test]
+    fn two_holes_in_one_outer_ring_render_on_the_same_scanline() {
+        let ring = vec![
+            Point::new(0, 0),
+            Point::new(100, 0),
+            Point::new(100, 100),
+            Point::new(0, 100),
+        ];
+        let under = ProvinceDraft::new("under", "Under", ProvinceKind::Land, vec![ring.clone()]);
+        let outer = ProvinceDraft::new("outer", "Outer", ProvinceKind::Land, vec![ring])
+            .with_hole(vec![
+                Point::new(20, 40),
+                Point::new(35, 40),
+                Point::new(35, 60),
+                Point::new(20, 60),
+            ])
+            .with_hole(vec![
+                Point::new(65, 40),
+                Point::new(80, 40),
+                Point::new(80, 60),
+                Point::new(65, 60),
+            ]);
+        let map = Map::from_provinces("Two holes", 100, 100, vec![under, outer]).unwrap();
+        let campaign = Campaign::new(map);
+        let frame = render_software(&campaign, 100, 100, MapMode::Political).unwrap();
+        let under_id = campaign.map().id_of("under").unwrap();
+        let outer_id = campaign.map().id_of("outer").unwrap();
+        assert_eq!(frame.province_at(10, 50), Some(outer_id));
+        assert_eq!(frame.province_at(27, 50), Some(under_id));
+        assert_eq!(frame.province_at(50, 50), Some(outer_id));
+        assert_eq!(frame.province_at(72, 50), Some(under_id));
+        assert_eq!(frame.province_at(90, 50), Some(outer_id));
     }
 }

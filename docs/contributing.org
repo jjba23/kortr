@@ -59,6 +59,7 @@ cargo clippy --all-targets -- -D warnings
 RUSTDOCFLAGS='-D warnings' cargo doc --no-deps
 cargo test
 cargo build --release
+cargo run --release -- examples/demo --check
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 #+end_src
 
@@ -74,27 +75,36 @@ instead.
 
 `cargo test` builds and runs:
 
-- *60 library unit tests and 4 binary unit tests* in =src/= covering the
-  Scheme/Lisp S-expression reader, map schema, topology, links, language forms,
-  province data and historical eras, line errors, the campaign clock, event
-  queue and state hash, save version 1 loading and version 2 events, command
-  recording, log text, map-name quoting, replay, every bad-log error with
-  line numbers, atomic replay failure, the not-recording refusal and log file
-  I/O errors naming the path, map mode names and shared palette and
-  border-group builders, renderer policy, the host seam,
-  the software renderer, the 5,000-province case, BMP encoding, CLI parsing,
+- *79 library unit tests and 5 binary unit tests* in =src/= covering the
+  Scheme/Lisp S-expression reader, map schema, polygons and holes, topology, links, language forms,
+  province data and historical eras, map checker geometry (gaps, all pairs in
+  three-way overlaps, sea-sea and sea-over-land overlaps, allowed
+  sea-under-land, unreachable provinces, missing neighbours and scaled
+  sampling), line errors, the campaign clock, event
+  queue and state hash (including event payloads), save version 1 loading,
+  version 2 events with optional payloads and old saves without payloads,
+  command recording, log text with optional event payloads, map-name quoting,
+  replay, every bad-log error with line numbers, atomic replay failure, the
+  not-recording refusal and log file I/O errors naming the path, map mode
+  names and shared palette and border-group builders, renderer policy, the
+  host seam, the software renderer (including holes and enclaves), the
+  5,000-province case, BMP encoding, CLI parsing (including =--check=),
   static map loading without starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
-  drives the real Guile runtime against the Low Countries demo (Netherlands and
-  Belgium): bad callback arguments, setup-only scenarios, setup and ticks
-  including Belgian expansion through tick 4, island and exclave ring counts,
-  shared-edge and linked neighbours, localized names (Frisian endonyms,
-  bilingual Brussels), dated province data and divisions, Scheme data
+  drives the real Guile runtime against the Low Countries demo (Netherlands,
+  Belgium, Luxembourg, Denmark and Germany): bad callback arguments,
+  setup-only scenarios, setup and all 35 ticks that claim every land province,
+  island and exclave ring counts for the Dutch, Belgian, Danish and German
+  coasts, the Brussels, Antwerp, Berlin and Bremen holes and hole counts,
+  shared-edge and linked neighbours, localized names (Frisian and Luxembourg
+  endonyms, bilingual Brussels, Dutch/French/German/Danish exonyms), dated
+  province data and divisions, Scheme data
   callbacks, module reset with a full-then-setup-only reload, a missing =tick=,
   a missing scenario module, a captured Scheme exception, picking (including
   Texel and Brussels), colours, data-mode map rendering (culture, religion,
   country, terrain), renderer-host selection, and sandboxed map programs:
-  helpers/macros/SRFI-1/match, static line-numbered errors, blocked
+  keyword-argument helpers, macros, SRFI-1 and match, static line-numbered
+  errors, blocked
   file/process/clock bindings, allocation/time limits and recovery after a
   rejected program.
 - *=tests/scenario.rs=*: another custom-main process that runs a real scenario
@@ -104,32 +114,46 @@ instead.
   Native request fails at renderer selection before Scheme runs.
 - *=tests/resume.rs=*: a custom-main process that resumes a saved campaign
   through `Scenario::run`, proving that =setup= is not called, the clock, realm
-  languages and pending events continue from the save, the event scheduled for
-  the resumed tick fires before the tick hook, the later event stays pending,
-  and the written save matches the report's state hash.
+  languages and pending events with payloads continue from the save, the event
+  scheduled for the resumed tick receives its payload and fires before the tick
+  hook, the later event with its payload stays pending, and the written save
+  matches the report's state hash.
 - *=tests/events.rs=*: a custom-main process that runs a scenario with
-  scheduled events: firing order (tick, then scheduling order), =scheduled-events=,
-  =schedule-event!= and =cancel-event!= good and bad arguments, a handler
-  scheduling a later event and being refused the current tick, the missing
-  =event= hook error leaving events pending, a raising handler leaving its
-event and later events pending, module reset dropping the old =event= hook,
-out-of-range exact integers answering =#f=, and saving fired and pending
-events.
+  scheduled events: firing order (tick, then scheduling order), =scheduled-events=
+  and =scheduled-events-detailed=, =schedule-event!= (with and without
+  payloads) and =cancel-event!= good and
+  bad arguments, a handler scheduling a later event with a payload and being
+  refused the current tick, one-argument hooks for old events and two-argument
+  hooks for payload events, a payload event sent to a one-argument hook giving
+  a clear hint while staying pending, the missing =event= hook error leaving events
+  pending, a raising handler leaving its event and later events pending,
+  module reset dropping the old =event= hook, out-of-range exact integers
+  answering =#f=, and saving fired, pending and payload events.
 - *=tests/replay.rs=*: a custom-main process that runs a scenario with
   events and a resumed run with =log= set, then replays both logs through
   =Scenario::run= and =apply_log_file= / =apply_log=.  The replay scenario's
   =rules.scm= would raise if it ran, proving Guile and the rules are not
   used; replayed state hash, save bytes and BMP bytes equal the original
-  run, a pending later event survives the resumed log, the options a replay
+  run, scheduled event payloads replay into the same state, a pending later
+  event with its payload survives the resumed log, the options a replay
   ignores (=ticks=, =load=, =log=) do nothing, a failed run leaves no log
   file, and wrong-map, missing-file and bad =event-fired= logs fail with
   =RunError::Log=.
+- *=tests/check.rs=*: a custom-main process for the map checker.  The demo and
+  a static map check clean; a temporary rules file produces =RuleKey= issues
+  in =setup= and tick 1 (unknown province, invalid province and invalid realm
+  keys, captured through the callbacks even when another argument is bad); a
+  rules exception after a rejected key reports both =RuleKey= and =RuleScript=;
+  a missing =rules.scm= is reported; and the CLI =--check= prints =check: ok=
+  with exit status 0 on the demo and an issue list with exit status 1 on the
+  broken rules.
 
-The five integration binaries use `harness = false` in =Cargo.toml= because
+The six integration binaries use `harness = false` in =Cargo.toml= because
 libguile is global and thread-affine; libtest's worker threads cannot own it.
 Run them directly with `cargo test --test script`, `cargo test --test scenario`,
-`cargo test --test resume`, `cargo test --test events` or `cargo test --test
-replay`.  Do not start two =ScriptEngine= instances in one process.
+`cargo test --test resume`, `cargo test --test events`, `cargo test --test
+replay` or `cargo test --test check`.  Do not start two =ScriptEngine= instances
+in one process.
 
 Regression tests are expected for behaviour changes: make the test fail for the
 right reason first, then fix the cause.  Never weaken or skip a test to get a
@@ -140,23 +164,24 @@ green run.
 | Path | Responsibility |
 |------+----------------|
 | =src/sexp.rs= | Deterministic Scheme/Lisp data reader for =map.scm=: lists, symbols, strings, integers, quotes, =;= and =#|= comments, line numbers |
-| =src/map.rs= | Static Scheme map reader and schema, keys, polygons, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
-| =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, scheduled event queue, tick clock, deterministic state hash, optional command recording |
-| =src/save.rs= | =kortr-save 2= text saves (version 1 still loads), validation, atomic load, shared save/log tokenizer |
-| =src/log.rs= | =kortr-log 1= command logs: =Command=, =CommandLog=, text writer, parser with line-numbered errors, atomic replay (=apply_log=/=apply_log_file=, =ReplaySummary=) |
+| =src/map.rs= | Static Scheme map reader and schema, keys, polygons and holes, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
+| =src/check.rs= | Map checker (=Map::check=, =Scenario::check=): sampled geometry checks for gaps, overlaps, unreachable provinces and missing neighbours; rule-key probe; =CheckIssue=, =KeyProblem= and =CheckReport= |
+| =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, scheduled event queue with optional payloads, tick clock, deterministic state hash, optional command recording |
+| =src/save.rs= | =kortr-save 2= text saves with optional event payloads (version 1 and old payload-less saves still load), validation, atomic load, shared save/log tokenizer |
+| =src/log.rs= | =kortr-log 1= command logs with optional event payloads: =Command=, =CommandLog=, text writer, parser with line-numbered errors, atomic replay (=apply_log=/=apply_log_file=, =ReplaySummary=) |
 | =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
-| =src/script/callbacks.rs= | The twenty-one =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow |
-| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, =dispatch_events= for the =event= hook, rules-only load for resume, exception catching |
+| =src/script/callbacks.rs= | The twenty-two =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow, rejected-key capture for the map checker |
+| =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, =dispatch_events= for the =event= hook, rules-only load for resume, exception catching, checker key-capture hooks |
 | =src/render/frame.rs= | =Frame= (colours + 16-bit province IDs), =FrameError=, BMP encoder/writer, frame limits |
 | =src/render/mode.rs= | =MapMode=: political, terrain, culture, religion and country modes, shared palette and border-group builders |
 | =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
 | =src/render/mod.rs= | =MapRenderer= trait (receives a =MapMode=), =RendererHost=, =SelectedRenderer=, factories, host tests |
-| =src/render/software.rs= | Software backend: viewport, scanline rasteriser, per-mode palette and border groups, picking frame |
+| =src/render/software.rs= | Software backend: viewport, scanline rasteriser with holes, per-mode palette and border groups, picking frame |
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
-| =src/main.rs= | Command line parsing (including =--log= and =--replay= and their conflicts), summary printing, exit codes |
-| =examples/demo/= | The Low Countries =map.scm= (Netherlands and Belgium, 23 land provinces and 3 sea zones), rules and walkthrough |
+| =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
+| =examples/demo/= | The Low Countries =map.scm= (Netherlands, Belgium, Luxembourg, Denmark and Germany: 67 land provinces and 5 sea zones), rules and walkthrough |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
-| =tests/= | The five integration tests (=script=, =scenario=, =resume=, =events=, =replay=) |
+| =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
 
 * Recipes
@@ -169,28 +194,38 @@ green run.
 3. Declare each province with =(province KEY (name "Display Name") (kind land)
    (polygon x y ...) ...)=.  Add =(own-language TAG)= forms for endonym
    languages and a =(names (LANG "Name") ...)= form for translations/exonyms.
-   Several =polygon= forms are islands of the same province.
+   Several =polygon= forms are islands of the same province.  Add a
+   =(hole x y ...)= form to cut a hole out of one outer ring; it must lie
+   strictly inside exactly one =polygon= ring and cannot touch, cross or nest
+   with another hole.
 4. Add date-aware province data with =(year N)= at map level, and on each
    province =country=, =culture=, =religion=, =inhabitants=, =division= forms
    (kind, local-kind, name, inhabitants, role, names) and free-form
    =property= pairs.  Add a =(history (era (years FROM TO) DATA ...) ...)=
    form for earlier periods.  Eras must be ordered and non-overlapping.
-5. For neighbours, share complete polygon edges.  For a sea zone under the
-   land, a separate island province, a strait or an enclave whose hole was
-   filled, declare the sea/later province after the earlier one and add
-   =(link KEY_A KEY_B)=.  Land and island rings then paint over the sea.
+5. For neighbours, share complete polygon edges.  For an enclave, cut a
+   =hole= in the surrounding province and declare the enclave after it with the
+   same ring as its =polygon=; the shared hole edges make them neighbours with
+   no link, and the later enclave paints into the hole.  For a sea zone under
+   the land, a separate island province or a strait, declare the sea/later
+   province after the earlier one and add =(link KEY_A KEY_B)=.  Land and
+   island rings then paint over the sea.
 6. Remember keys are ASCII letters, digits, =_= and =-=, at most 64 characters;
    use symbols or quoted strings for keys, quoted Unicode strings for names and
    =;= or =#| ... |#= for comments.  A single quoted datum is read by the fast
    data path; a =map.scm= program is evaluated in the pure Guile sandbox and
-   may use helper functions, macros, SRFI-1 and =(ice-9 match)=, but not file,
-   network, process, clock or random bindings.
-7. Run =kortr <dir> --out /tmp/check.bmp= and inspect the result.  Static
-   data errors report the offending form's line; program-generated data errors
-   name the offending form or key.
+   may use helper functions, macros, Guile keyword arguments (=#:name=),
+   SRFI-1 and =(ice-9 match)=, but not file, network, process, clock or random
+   bindings.  The demo's helpers take keyword arguments for readable map
+   definitions.
+7. Run =kortr <dir> --check= first: it reports gaps, overlaps, unreachable
+   provinces, missing neighbours and keys rejected by the rules without
+   ticking.  Then run =kortr <dir> --out /tmp/check.bmp= and inspect the
+   result.  Static data errors report the offending form's line;
+   program-generated data errors name the offending form or key.
 
-Useful tests to extend: =sexp::tests= and =map::tests=.  The README map snippet
-is a good smoke test for the format.
+Useful tests to extend: =sexp::tests=, =map::tests=, =check::tests= and
+=tests/check.rs=.  The README map snippet is a good smoke test for the format.
 
 ** Add a Scheme callback
 
@@ -202,7 +237,9 @@ is a good smoke test for the format.
 3. Reuse the existing =with_campaign= borrow; never store a Rust pointer in
    Scheme state.
 4. Add a unit or integration check in =tests/script.rs= for a good argument and
-   a bad argument (which must answer =#f= and leave state unchanged).
+   a bad argument (which must answer =#f= and leave state unchanged).  If the
+   callback takes a province or realm key, use the key helpers in
+   =callbacks.rs= so =--check= can report rejected keys.
 5. Update the Scheme API table in =README.org=, =docs/guide.org= and, if the
    boundary changes, =docs/architecture.org=.
 
@@ -262,7 +299,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0 and 0.6.0 follow the same steps.
+0.4.0, 0.5.0, 0.6.0 and 0.7.0 follow the same steps.
 
 * Commit messages and style
 

@@ -8,10 +8,13 @@
 //!
 //! Coordinates are integer map units, with the origin at the top left and `y`
 //! growing down.  Polygons must share complete edges for provinces to become
-//! neighbours; touching at one corner is not enough.  Most borders therefore
-//! need no separate adjacency table.  For crossings that share no edge, such
-//! as a strait or an island drawn inside a sea zone, a `(link A B)` form adds
-//! a two-way connection explicitly.
+//! neighbours; touching at one corner is not enough.  A `(hole ...)` ring
+//! cuts a hole out of one outer ring of a province; hole edges count for
+//! topology like outer edges, so an enclave in the hole shares edges with the
+//! province around it.  Most borders therefore need no separate adjacency
+//! table.  For crossings that share no edge, such as a strait or an island
+//! drawn inside a sea zone, a `(link A B)` form adds a two-way connection
+//! explicitly.
 //!
 //! `map.scm` is a Scheme/Lisp program evaluated in a sandboxed Guile module
 //! (see [`crate::script::ScriptEngine::load_map_source`]) whose final value
@@ -21,7 +24,8 @@
 //! serialized and validated here.  A single quoted `(map ...)` datum is read
 //! directly by the deterministic Rust S-expression reader (see `src/sexp.rs`)
 //! and keeps 1-based line numbers on every map error.  Rust still owns every
-//! invariant: keys, bounds, polygon area, shared-edge topology and links.
+//! invariant: keys, bounds, polygon and hole area, hole placement,
+//! shared-edge topology and links.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -216,6 +220,19 @@ pub struct HistoricalEra {
     pub data: ProvinceData,
 }
 
+/// A hole cut out of a province's outer ring: a closed ring strictly inside
+/// one outer ring.  Nothing is painted for the province inside the hole, so
+/// an earlier province shows through, or a later province (such as an
+/// enclave) fills it.  Hole edges take part in shared-edge topology like
+/// outer edges do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProvinceHole {
+    /// Index into [`Province::polygons`] of the outer ring this hole cuts.
+    pub outer: usize,
+    /// The hole ring, as declared.
+    pub ring: Vec<Point>,
+}
+
 /// A province in a loaded map.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Province {
@@ -236,8 +253,11 @@ pub struct Province {
     pub names: Vec<LocalizedName>,
     pub kind: ProvinceKind,
     /// Outer rings.  A province with islands has more than one ring; holes
-    /// are not supported in this first format.
+    /// cut out of these rings live in [`Province::holes`].
     pub polygons: Vec<Vec<Point>>,
+    /// Hole rings cut out of the outer rings, in declaration order.  Each
+    /// hole lies strictly inside one outer ring; see [`ProvinceHole::outer`].
+    pub holes: Vec<ProvinceHole>,
     /// Provinces that share at least one complete edge with this province,
     /// plus any provinces joined to it by a `link` directive in a map file.
     pub neighbors: Vec<ProvinceId>,
@@ -335,6 +355,9 @@ pub struct ProvinceDraft {
     pub name: String,
     pub kind: ProvinceKind,
     pub polygons: Vec<Vec<Point>>,
+    /// Hole rings cut out of the outer rings.  Each must lie strictly inside
+    /// exactly one outer ring; validation happens when the map is built.
+    pub holes: Vec<Vec<Point>>,
     pub own_languages: Vec<String>,
     pub names: Vec<LocalizedName>,
     pub data: ProvinceData,
@@ -353,11 +376,20 @@ impl ProvinceDraft {
             name: name.into(),
             kind,
             polygons,
+            holes: Vec::new(),
             own_languages: Vec::new(),
             names: Vec::new(),
             data: ProvinceData::default(),
             history: Vec::new(),
         }
+    }
+
+    /// Add a hole cut out of one outer ring.  When the map is built, the
+    /// hole must lie strictly inside exactly one outer ring and must not
+    /// touch, cross or nest with another hole.
+    pub fn with_hole(mut self, ring: Vec<Point>) -> Self {
+        self.holes.push(ring);
+        self
     }
 
     /// Replace this province's default descriptive data.
@@ -984,18 +1016,49 @@ impl Map {
                     None => bounds = Some(ring_bounds),
                 }
 
-                for edge_index in 0..polygon.len() {
-                    let a = polygon[edge_index];
-                    let b = polygon[(edge_index + 1) % polygon.len()];
-                    if a == b {
-                        continue;
-                    }
-                    let edge = if a < b { (a, b) } else { (b, a) };
-                    edge_owners.entry(edge).or_default().push(index as u16);
-                }
+                record_ring_edges(polygon, index as u16, &mut edge_owners);
             }
 
-            entries.push((draft, bounds.expect("a province has at least one polygon")));
+            for (hole_index, hole) in draft.holes.iter().enumerate() {
+                if hole.len() < 3 {
+                    return Err(MapError::general(format!(
+                        "province `{}` hole {} needs at least 3 points",
+                        draft.key,
+                        hole_index + 1
+                    )));
+                }
+                if polygon_area2(hole) == 0 {
+                    return Err(MapError::general(format!(
+                        "province `{}` hole {} has zero area",
+                        draft.key,
+                        hole_index + 1
+                    )));
+                }
+                for point in hole {
+                    if point.x < 0
+                        || point.y < 0
+                        || point.x > width as i32
+                        || point.y > height as i32
+                    {
+                        return Err(MapError::general(format!(
+                            "province `{}` has point ({}, {}) outside the {width}x{height} map",
+                            draft.key, point.x, point.y
+                        )));
+                    }
+                }
+                record_ring_edges(hole, index as u16, &mut edge_owners);
+            }
+
+            let assigned_holes =
+                assign_holes(&draft.polygons, &draft.holes).map_err(|(_, message)| {
+                    MapError::general(format!("province `{}`: {message}", draft.key))
+                })?;
+
+            entries.push((
+                draft,
+                bounds.expect("a province has at least one polygon"),
+                assigned_holes,
+            ));
         }
 
         let mut neighbours: Vec<Vec<u16>> = vec![Vec::new(); count];
@@ -1018,7 +1081,7 @@ impl Map {
         let mut provinces = Vec::with_capacity(count);
         let mut index_by_key = HashMap::with_capacity(count);
 
-        for (index, (draft, bounds)) in entries.into_iter().enumerate() {
+        for (index, (draft, bounds, holes)) in entries.into_iter().enumerate() {
             let mut province_neighbours = std::mem::take(&mut neighbours[index]);
             province_neighbours.sort_unstable();
             province_neighbours.dedup();
@@ -1034,6 +1097,7 @@ impl Map {
                 names: draft.names,
                 kind: draft.kind,
                 polygons: draft.polygons,
+                holes,
                 neighbors: province_neighbours.into_iter().map(ProvinceId).collect(),
                 data: draft.data,
                 history: draft.history,
@@ -1448,11 +1512,12 @@ fn parse_polygon(
     key: &str,
     width: u32,
     height: u32,
+    label: &str,
 ) -> Result<Vec<Point>, MapError> {
     if coordinates.len() < 6 || !coordinates.len().is_multiple_of(2) {
         return Err(MapError::at(
             line,
-            "polygon needs x y pairs for at least 3 points",
+            format!("{label} needs x y pairs for at least 3 points"),
         ));
     }
 
@@ -1473,7 +1538,7 @@ fn parse_polygon(
     if polygon_area2(&points) == 0 {
         return Err(MapError::at(
             line,
-            format!("polygon for province `{key}` has zero area"),
+            format!("{label} for province `{key}` has zero area"),
         ));
     }
 
@@ -1986,6 +2051,8 @@ fn parse_province(
     let mut names: Vec<LocalizedName> = Vec::new();
     let mut seen_names = false;
     let mut polygons: Vec<Vec<Point>> = Vec::new();
+    let mut holes: Vec<Vec<Point>> = Vec::new();
+    let mut hole_lines: Vec<usize> = Vec::new();
     let mut data = ProvinceData::default();
     let mut history: Vec<HistoricalEra> = Vec::new();
     let mut seen_history = false;
@@ -2061,8 +2128,14 @@ fn parse_province(
                 seen_names = true;
             }
             "polygon" => {
-                let polygon = parse_polygon(&prop[1..], property.line, &key, width, height)?;
+                let polygon =
+                    parse_polygon(&prop[1..], property.line, &key, width, height, "polygon")?;
                 polygons.push(polygon);
+            }
+            "hole" => {
+                let hole = parse_polygon(&prop[1..], property.line, &key, width, height, "hole")?;
+                holes.push(hole);
+                hole_lines.push(property.line);
             }
             "history" => {
                 if seen_history {
@@ -2078,7 +2151,7 @@ fn parse_province(
                 return Err(MapError::at(
                     property.line,
                     format!(
-                        "unknown province property `{other}` (expected name, kind, own-language, names, polygon, country, culture, religion, inhabitants, division, property or history)"
+                        "unknown province property `{other}` (expected name, kind, own-language, names, polygon, hole, country, culture, religion, inhabitants, division, property or history)"
                     ),
                 ));
             }
@@ -2103,12 +2176,18 @@ fn parse_province(
             format!("province `{key}` has no polygon"),
         ));
     }
+    if !holes.is_empty() {
+        assign_holes(&polygons, &holes).map_err(|(index, message)| {
+            MapError::at(hole_lines[index], format!("province `{key}`: {message}"))
+        })?;
+    }
 
     Ok(ProvinceDraft {
         key,
         name,
         kind,
         polygons,
+        holes,
         own_languages,
         names,
         data,
@@ -2126,6 +2205,207 @@ fn polygon_area2(points: &[Point]) -> i128 {
         area += a.x as i128 * b.y as i128 - b.x as i128 * a.y as i128;
     }
     area
+}
+
+/// Where a point lies relative to a closed ring.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RingPlacement {
+    Inside,
+    Outside,
+    Boundary,
+}
+
+fn record_ring_edges(
+    ring: &[Point],
+    province_index: u16,
+    edge_owners: &mut HashMap<(Point, Point), Vec<u16>>,
+) {
+    for (a, b) in ring_edges(ring) {
+        if a == b {
+            continue;
+        }
+        let edge = if a < b { (a, b) } else { (b, a) };
+        edge_owners.entry(edge).or_default().push(province_index);
+    }
+}
+
+fn ring_edges(ring: &[Point]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    (0..ring.len()).map(move |index| (ring[index], ring[(index + 1) % ring.len()]))
+}
+
+fn orientation(a: Point, b: Point, c: Point) -> i128 {
+    (b.x as i128 - a.x as i128) * (c.y as i128 - a.y as i128)
+        - (b.y as i128 - a.y as i128) * (c.x as i128 - a.x as i128)
+}
+
+fn point_on_segment(point: Point, a: Point, b: Point) -> bool {
+    orientation(a, b, point) == 0
+        && point.x >= a.x.min(b.x)
+        && point.x <= a.x.max(b.x)
+        && point.y >= a.y.min(b.y)
+        && point.y <= a.y.max(b.y)
+}
+
+fn segments_intersect(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let abc = orientation(a, b, c);
+    let abd = orientation(a, b, d);
+    let cda = orientation(c, d, a);
+    let cdb = orientation(c, d, b);
+    let straddles_left = (abc > 0 && abd < 0) || (abc < 0 && abd > 0);
+    let straddles_right = (cda > 0 && cdb < 0) || (cda < 0 && cdb > 0);
+    if straddles_left && straddles_right {
+        return true;
+    }
+    (abc == 0 && point_on_segment(c, a, b))
+        || (abd == 0 && point_on_segment(d, a, b))
+        || (cda == 0 && point_on_segment(a, c, d))
+        || (cdb == 0 && point_on_segment(b, c, d))
+}
+
+fn rings_touch_or_cross(left: &[Point], right: &[Point]) -> bool {
+    for (a, b) in ring_edges(left) {
+        if a == b {
+            continue;
+        }
+        for (c, d) in ring_edges(right) {
+            if c == d {
+                continue;
+            }
+            if segments_intersect(a, b, c, d) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn placement_in_ring(point: Point, ring: &[Point]) -> RingPlacement {
+    for (a, b) in ring_edges(ring) {
+        if point_on_segment(point, a, b) {
+            return RingPlacement::Boundary;
+        }
+    }
+    let inside = ring_edges(ring).fold(false, |inside, (a, b)| {
+        let ay = a.y as i128;
+        let by = b.y as i128;
+        let py = point.y as i128;
+        if (ay > py) == (by > py) {
+            return inside;
+        }
+        let ax = a.x as i128;
+        let bx = b.x as i128;
+        let px = point.x as i128;
+        let dy = by - ay;
+        let cross_right = (ax - px) * dy + (py - ay) * (bx - ax);
+        let crosses = if dy > 0 {
+            cross_right > 0
+        } else {
+            cross_right < 0
+        };
+        if crosses { !inside } else { inside }
+    });
+    if inside {
+        RingPlacement::Inside
+    } else {
+        RingPlacement::Outside
+    }
+}
+
+/// Assign each hole to the outer ring that strictly contains it.  A hole
+/// must lie strictly inside exactly one outer ring and must not touch, cross
+/// or nest with another hole.  Returns the hole index and a message on error.
+fn assign_holes(
+    polygons: &[Vec<Point>],
+    holes: &[Vec<Point>],
+) -> Result<Vec<ProvinceHole>, (usize, String)> {
+    for (index, hole) in holes.iter().enumerate() {
+        for (other_index, other) in holes.iter().enumerate().take(index) {
+            if rings_touch_or_cross(hole, other) {
+                return Err((
+                    index,
+                    format!(
+                        "hole {} touches or crosses hole {}; holes must be separate and strictly inside one polygon",
+                        index + 1,
+                        other_index + 1
+                    ),
+                ));
+            }
+            if placement_in_ring(hole[0], other) == RingPlacement::Inside
+                || placement_in_ring(other[0], hole) == RingPlacement::Inside
+            {
+                return Err((
+                    index,
+                    format!(
+                        "hole {} overlaps hole {}; holes cannot be nested",
+                        index + 1,
+                        other_index + 1
+                    ),
+                ));
+            }
+        }
+    }
+
+    let mut assigned = Vec::with_capacity(holes.len());
+    for (index, hole) in holes.iter().enumerate() {
+        let mut candidates: Vec<usize> = Vec::new();
+        let mut touching: Option<usize> = None;
+        for (outer_index, outer) in polygons.iter().enumerate() {
+            if rings_touch_or_cross(hole, outer) {
+                touching.get_or_insert(outer_index);
+                continue;
+            }
+            if hole
+                .iter()
+                .all(|point| placement_in_ring(*point, outer) == RingPlacement::Inside)
+            {
+                candidates.push(outer_index);
+            }
+        }
+        if let Some(outer_index) = touching {
+            return Err((
+                index,
+                format!(
+                    "hole {} touches or crosses polygon {}",
+                    index + 1,
+                    outer_index + 1
+                ),
+            ));
+        }
+        match candidates.as_slice() {
+            [outer] => assigned.push(ProvinceHole {
+                outer: *outer,
+                ring: hole.clone(),
+            }),
+            [] => {
+                for (outer_index, outer) in polygons.iter().enumerate() {
+                    if outer
+                        .iter()
+                        .all(|point| placement_in_ring(*point, hole) == RingPlacement::Inside)
+                    {
+                        return Err((
+                            index,
+                            format!(
+                                "hole {} contains polygon {}; a hole must lie strictly inside one polygon",
+                                index + 1,
+                                outer_index + 1
+                            ),
+                        ));
+                    }
+                }
+                return Err((
+                    index,
+                    format!("hole {} is not inside any polygon", index + 1),
+                ));
+            }
+            _ => {
+                return Err((
+                    index,
+                    format!("hole {} lies inside more than one polygon", index + 1),
+                ));
+            }
+        }
+    }
+    Ok(assigned)
 }
 
 #[cfg(test)]
@@ -2375,6 +2655,343 @@ mod tests {
         .unwrap_err();
         assert_eq!(error.line, None);
         assert!(error.to_string().contains("map needs a size form"));
+    }
+
+    #[test]
+    fn parses_holes_and_derives_enclave_neighbours() {
+        let map = Map::parse(
+            r#"'(map
+  (size 100 100)
+  (province under (name "Under") (kind land) (polygon 0 0 100 0 100 100 0 100))
+  (province around (name "Around") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 40 40 60 40 60 60 40 60))
+  (province enclave (name "Enclave") (kind land) (polygon 40 40 60 40 60 60 40 60)))"#,
+        )
+        .unwrap();
+        let around = map.province_by_key("around").unwrap();
+        assert_eq!(around.holes.len(), 1);
+        assert_eq!(around.holes[0].outer, 0);
+        assert_eq!(around.holes[0].ring.len(), 4);
+        let enclave = map.province_by_key("enclave").unwrap();
+        assert!(around.neighbors.contains(&enclave.id));
+        assert!(enclave.neighbors.contains(&around.id));
+
+        // An enclave declared before the province around it shares the hole
+        // edges in the same way.
+        let map = Map::parse(
+            r#"'(map
+  (size 100 100)
+  (province enclave (name "Enclave") (kind land) (polygon 40 40 60 40 60 60 40 60))
+  (province around (name "Around") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 40 40 60 40 60 60 40 60)))"#,
+        )
+        .unwrap();
+        let around = map.province_by_key("around").unwrap();
+        let enclave = map.province_by_key("enclave").unwrap();
+        assert!(around.neighbors.contains(&enclave.id));
+        assert!(enclave.neighbors.contains(&around.id));
+
+        // Province properties may appear in any order: a hole before its
+        // polygon still belongs to that ring.
+        let map = Map::parse(
+            r#"'(map
+  (size 100 100)
+  (province around (name "Around") (kind land)
+    (hole 40 40 60 40 60 60 40 60)
+    (polygon 0 0 100 0 100 100 0 100))
+  (province enclave (name "Enclave") (kind land) (polygon 40 40 60 40 60 60 40 60)))"#,
+        )
+        .unwrap();
+        let around = map.province_by_key("around").unwrap();
+        let enclave = map.province_by_key("enclave").unwrap();
+        assert_eq!(around.holes.len(), 1);
+        assert_eq!(around.holes[0].outer, 0);
+        assert!(around.neighbors.contains(&enclave.id));
+        assert!(enclave.neighbors.contains(&around.id));
+    }
+
+    #[test]
+    fn maps_each_hole_to_its_outer_ring() {
+        let map = Map::parse(
+            r#"'(map
+  (size 100 100)
+  (province a (name "A") (kind land)
+    (polygon 0 0 40 0 40 40 0 40)
+    (polygon 60 0 100 0 100 40 60 40)
+    (hole 70 10 90 10 90 30 70 30)
+    (hole 10 10 30 10 30 30 10 30)))"#,
+        )
+        .unwrap();
+        let a = map.province_by_key("a").unwrap();
+        assert_eq!(a.holes.len(), 2);
+        assert_eq!(a.holes[0].outer, 1);
+        assert_eq!(a.holes[1].outer, 0);
+
+        // Two holes in the same outer ring both belong to it.
+        let map = Map::parse(
+            r#"'(map
+  (size 100 100)
+  (province a (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 10 10 20 10 20 20 10 20)
+    (hole 60 40 70 40 70 50 60 50)))"#,
+        )
+        .unwrap();
+        let a = map.province_by_key("a").unwrap();
+        assert_eq!(a.holes.len(), 2);
+        assert_eq!(a.holes[0].outer, 0);
+        assert_eq!(a.holes[1].outer, 0);
+    }
+
+    #[test]
+    fn rejects_bad_holes_with_line_numbers() {
+        let cases: &[(&str, usize, &str)] = &[
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 40 0 40 40 0 40))
+  (province b
+    (name "B") (kind land)
+    (polygon 50 0 100 0 100 50 50 50)
+    (hole 60 60 70 60 70 70 60 70)))"#,
+                9,
+                "hole 1 is not inside any polygon",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 40 40 60 40 60 100 40 100)))"#,
+                6,
+                "hole 1 touches or crosses polygon 1",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 50 0 50 50 0 50)
+    (hole 50 50 70 50 70 70)))"#,
+                6,
+                "hole 1 touches or crosses polygon 1",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 50 0 50 50 0 50)
+    (hole 40 10 80 10 80 30 40 30)))"#,
+                6,
+                "hole 1 touches or crosses polygon 1",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 20 20 40 20 40 40 20 40)
+    (hole 30 30 50 30 50 50 30 50)))"#,
+                7,
+                "hole 2 touches or crosses hole 1",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 20 20 40 20 40 40 20 40)
+    (hole 40 40 60 40 60 60 40 60)))"#,
+                7,
+                "hole 2 touches or crosses hole 1",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 20 20 80 20 80 80 20 80)
+    (hole 30 30 50 30 50 50 30 50)))"#,
+                7,
+                "holes cannot be nested",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 40 40 60 40 60 60 40 60)
+    (hole 0 0 100 0 100 100 0 100)))"#,
+                6,
+                "hole 1 contains polygon 1",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 40 40 60 40 60 60 40 60)))"#,
+                7,
+                "hole 1 lies inside more than one polygon",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 10 10 20 20 30 30)))"#,
+                6,
+                "hole for province `a` has zero area",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 10 10 20 20)))"#,
+                6,
+                "hole needs x y pairs for at least 3 points",
+            ),
+            (
+                r#"'(map
+  (size 100 100)
+  (province a
+    (name "A") (kind land)
+    (polygon 0 0 100 0 100 100 0 100)
+    (hole 90 90 110 90 110 110 90 110)))"#,
+                6,
+                "outside",
+            ),
+        ];
+
+        for (source, line, expected) in cases {
+            let error = Map::parse(source).unwrap_err();
+            assert_eq!(error.line, Some(*line), "for {source:?}: {error}");
+            assert!(
+                error.to_string().contains(expected),
+                "for {source:?}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn drafts_with_holes_validate_through_the_rust_api() {
+        let outer = vec![
+            Point::new(0, 0),
+            Point::new(100, 0),
+            Point::new(100, 100),
+            Point::new(0, 100),
+        ];
+        let hole = vec![
+            Point::new(40, 40),
+            Point::new(60, 40),
+            Point::new(60, 60),
+            Point::new(40, 60),
+        ];
+        let draft = || ProvinceDraft::new("a", "A", ProvinceKind::Land, vec![outer.clone()]);
+
+        let map =
+            Map::from_provinces("Holes", 100, 100, vec![draft().with_hole(hole.clone())]).unwrap();
+        let a = map.province_by_key("a").unwrap();
+        assert_eq!(a.holes.len(), 1);
+        assert_eq!(a.holes[0].outer, 0);
+
+        let error = Map::from_provinces(
+            "Holes",
+            100,
+            100,
+            vec![draft().with_hole(vec![Point::new(10, 10), Point::new(20, 20)])],
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("province `a`"));
+        assert!(error.to_string().contains("needs at least 3 points"));
+
+        let error = Map::from_provinces(
+            "Holes",
+            100,
+            100,
+            vec![draft().with_hole(vec![
+                Point::new(10, 10),
+                Point::new(20, 20),
+                Point::new(30, 30),
+            ])],
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("province `a` hole 1 has zero area")
+        );
+
+        let error = Map::from_provinces(
+            "Holes",
+            100,
+            100,
+            vec![draft().with_hole(vec![
+                Point::new(90, 90),
+                Point::new(110, 90),
+                Point::new(110, 110),
+                Point::new(90, 110),
+            ])],
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("outside"));
+
+        let error = Map::from_provinces(
+            "Holes",
+            100,
+            100,
+            vec![draft().with_hole(vec![
+                Point::new(40, 40),
+                Point::new(100, 40),
+                Point::new(100, 60),
+                Point::new(40, 60),
+            ])],
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("province `a`"));
+        assert!(
+            error
+                .to_string()
+                .contains("hole 1 touches or crosses polygon 1")
+        );
+
+        let error = Map::from_provinces(
+            "Holes",
+            100,
+            100,
+            vec![
+                draft()
+                    .with_hole(vec![
+                        Point::new(20, 20),
+                        Point::new(80, 20),
+                        Point::new(80, 80),
+                        Point::new(20, 80),
+                    ])
+                    .with_hole(vec![
+                        Point::new(30, 30),
+                        Point::new(60, 30),
+                        Point::new(60, 60),
+                        Point::new(30, 60),
+                    ]),
+            ],
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("province `a`"));
+        assert!(error.to_string().contains("holes cannot be nested"));
     }
 
     #[test]

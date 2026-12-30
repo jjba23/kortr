@@ -25,6 +25,7 @@ OPTIONS:
     --save <FILE>        Write the campaign state to a save file after the ticks
     --log <FILE>         Write a command log of this run to a text file
     --replay <FILE>      Replay a command log without loading rules or ticking
+    --check              Check the map and rules script, then exit
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --size <WxH>         Image size for --out (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
@@ -56,6 +57,12 @@ Map modes colour the same geography: political uses realm colours, terrain
 shows land and sea, and culture, religion and country derive stable colours
 from each province's default map data.
 
+--check checks the scenario without a normal run: gaps, overlaps,
+unreachable provinces, missing neighbours and province or realm keys rejected
+by the rules script.  It prints one line per issue and exits with status 1
+when issues are found, 0 when the map is clean, and 2 for errors.  It cannot
+be combined with run options.
+
 In this milestone only the software renderer exists.  auto falls back to it;
 native returns an error because no native GPU backend is built yet.
 
@@ -67,6 +74,7 @@ EXAMPLES:
     kortr examples/demo --load /tmp/kortr.save --ticks 1
     kortr examples/demo --ticks 2 --log /tmp/kortr.log
     kortr examples/demo --replay /tmp/kortr.log --out /tmp/replayed.bmp
+    kortr examples/demo --check
 ";
 
 #[derive(Debug)]
@@ -74,6 +82,7 @@ enum Action {
     Help,
     Version,
     Run(Box<Cli>),
+    Check(PathBuf),
 }
 
 #[derive(Debug)]
@@ -94,6 +103,13 @@ fn main() -> ExitCode {
         }
         Ok(Action::Run(cli)) => match execute(*cli) {
             Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("kortr: {message}");
+                ExitCode::from(2)
+            }
+        },
+        Ok(Action::Check(directory)) => match execute_check(&directory) {
+            Ok(code) => code,
             Err(message) => {
                 eprintln!("kortr: {message}");
                 ExitCode::from(2)
@@ -153,6 +169,22 @@ fn execute(cli: Cli) -> Result<(), String> {
     Ok(())
 }
 
+fn execute_check(directory: &std::path::Path) -> Result<ExitCode, String> {
+    let scenario = Scenario::open(directory).map_err(|error| error.to_string())?;
+    let report = scenario.check();
+    println!("scenario: {}", scenario.map().name());
+    println!("provinces: {}", scenario.map().len());
+    if report.is_ok() {
+        println!("check: ok");
+        return Ok(ExitCode::SUCCESS);
+    }
+    for issue in &report.issues {
+        println!("{issue}");
+    }
+    println!("check: {} issue(s)", report.issues.len());
+    Ok(ExitCode::from(1))
+}
+
 fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut scenario: Option<PathBuf> = None;
     let mut ticks = 2u32;
@@ -167,12 +199,28 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut viewer_realm: Option<String> = None;
     let mut map_mode = MapMode::Political;
     let mut size = (1280u32, 720u32);
+    let mut check = false;
+    let mut run_option = false;
     let mut args = args.peekable();
 
     while let Some(argument) = args.next() {
+        if argument.starts_with('-')
+            && !matches!(
+                argument.as_str(),
+                "--check" | "-h" | "--help" | "-V" | "--version"
+            )
+        {
+            run_option = true;
+        }
         match argument.as_str() {
             "-h" | "--help" => return Ok(Action::Help),
             "-V" | "--version" => return Ok(Action::Version),
+            "--check" => {
+                if check {
+                    return Err("--check may appear only once".to_owned());
+                }
+                check = true;
+            }
             "--ticks" => {
                 let value = next_value(&mut args, "--ticks")?;
                 ticks = value
@@ -255,6 +303,14 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
                 scenario = Some(PathBuf::from(positional));
             }
         }
+    }
+
+    if check {
+        if run_option {
+            return Err("--check cannot be used with run options".to_owned());
+        }
+        let scenario = scenario.ok_or_else(|| "missing scenario directory".to_owned())?;
+        return Ok(Action::Check(scenario));
     }
 
     if replay_path.is_some() {
@@ -452,6 +508,29 @@ mod tests {
                 "{arguments:?}: expected {needle:?}, got {error}"
             );
         }
+    }
+
+    #[test]
+    fn parses_check_mode_and_rejects_run_options() {
+        let Action::Check(directory) = parse_args(args(&["demo", "--check"])).unwrap() else {
+            panic!("expected a check action");
+        };
+        assert_eq!(directory, PathBuf::from("demo"));
+
+        let error = parse_args(args(&["demo", "--check", "--ticks", "1"])).unwrap_err();
+        assert!(
+            error.contains("--check cannot be used with run options"),
+            "{error}"
+        );
+        let error = parse_args(args(&["demo", "--check", "--out", "/tmp/a.bmp"])).unwrap_err();
+        assert!(
+            error.contains("--check cannot be used with run options"),
+            "{error}"
+        );
+        let error = parse_args(args(&["--check"])).unwrap_err();
+        assert!(error.contains("missing scenario directory"), "{error}");
+        let error = parse_args(args(&["demo", "--check", "--check"])).unwrap_err();
+        assert!(error.contains("--check may appear only once"), "{error}");
     }
 
     #[test]

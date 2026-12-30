@@ -11,6 +11,7 @@
 //! fallback plan.
 
 pub mod campaign;
+pub mod check;
 pub mod log;
 pub mod map;
 pub mod render;
@@ -20,14 +21,15 @@ pub mod script;
 mod sexp;
 
 pub use campaign::{Campaign, CampaignError, Realm, RealmId, Rgb, ScheduledEvent};
+pub use check::{CheckIssue, CheckReport, KeyProblem, MAX_CHECK_SAMPLES, check_map};
 pub use log::{
     Command, CommandLog, LOG_FORMAT_VERSION, LogError, ReplaySummary, apply_log, apply_log_file,
     write_log_file,
 };
 pub use map::{
     Bounds, Division, EMPTY_PROVINCE_ID, HistoricalEra, LocalizedName, MAX_PROVINCES, Map,
-    MapError, Point, Province, ProvinceData, ProvinceDraft, ProvinceId, ProvinceKind, Viewer,
-    is_valid_key, is_valid_language_tag, normalize_language_tag,
+    MapError, Point, Province, ProvinceData, ProvinceDraft, ProvinceHole, ProvinceId, ProvinceKind,
+    Viewer, is_valid_key, is_valid_language_tag, normalize_language_tag,
 };
 pub use render::{
     Frame, FrameError, MapMode, MapRenderer, RenderPlan, RenderTier, RendererHost, RendererRequest,

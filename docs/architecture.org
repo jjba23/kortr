@@ -70,14 +70,16 @@ property:
 - Map programs run in a sandbox without file, network, process, clock or random
   bindings, with time and allocation limits; static map data is read directly.
   The state hash covers map identity, the clock, realms (sorted by key), pending
-  events in firing order, owners and realm languages with explicit
-  little-endian bytes.  Saves store the same queue (`kortr-save 2`; version 1
-  files still load without events).
+  events in firing order (tick, name and optional payload), owners and realm
+  languages with explicit little-endian bytes.  Saves store the same queue with
+  payloads (`kortr-save 2`; version 1 files and older version 2 files without
+  payloads still load).
 - A recording campaign captures each successful state change as a command
-  (`tick`, `owner`, `realm-color`, `realm-language`, `event`, `cancel-event`,
-  `event-fired`) with stable keys.  A `kortr-log 1` log replays on any copy of
-  the same map to the same state hash without reading the rules file, running
-  rules or starting the rules engine (static map data needs no Guile).
+  (`tick`, `owner`, `realm-color`, `realm-language`, `event` with optional
+  payload, `cancel-event`, `event-fired`) with stable keys.  A `kortr-log 1`
+  log replays on any copy of the same map to the same state hash without
+  reading the rules file, running rules or starting the rules engine (static
+  map data needs no Guile).  Logs without event payloads still load.
   Logs record state changes only; rules that use a clock, random source or
   external input need their own snapshot or seed for an exact replay.
 
@@ -99,8 +101,9 @@ comments and keeps a 1-based line number on every datum.  This is the path for
 fast-loading data files and line-numbered schema tests.
 
 A province has an ASCII key, a default display name, a kind (=land= or =sea=),
-one or more own languages, localized names, one or more outer rings, a bounding
-box and a sorted neighbour list.  Province IDs are dense 16-bit numbers in form
+one or more own languages, localized names, one or more outer rings, hole rings, a bounding
+box and a sorted neighbour list.  Map programs can use Guile keyword arguments
+such as =#:name=; the demo's helpers use them for legible named fields.  Province IDs are dense 16-bit numbers in form
 order.  =65,535= provinces fit; =65535= is reserved for "no province" in ID
 buffers.  A province may be bilingual: several =own-language= forms mark its
 endonym languages, and multiple =names= languages supply endonyms or exonyms.
@@ -123,18 +126,22 @@ association list through =province-data= / =province-data-at=.
 
 Adjacency comes from shared polygon edges.  Each undirected edge is a key; every
 province that uses it is recorded; provinces sharing an edge become neighbours.
-This removes a hand-written adjacency table for ordinary land borders.  For a
+This removes a hand-written adjacency table for ordinary land borders.  Hole
+rings contribute their edges the same way.  Each hole is stored as a
+=ProvinceHole= with its outer ring index, assigned to the outer ring that
+strictly contains it; an enclave that fills a hole shares its edges and becomes
+a neighbour without a =link= (as Brussels does in Flemish Brabant).  For a
 crossing that shares no edge, a =(link A B)= form adds a two-way neighbour
-link: straits, sea zones under the land and enclaves whose hole was filled (as
-Brussels is drawn over Flemish Brabant).  Links are resolved after all
-provinces are built; unknown keys and self-links are errors.  The parser rejects
-zero-area rings, points outside =size= and provinces without a polygon at the
-offending form.
+link: straits, sea zones under the land and separate islands.  Links are
+resolved after all provinces are built; unknown keys and self-links are errors.
+The parser rejects zero-area rings, points outside =size= and provinces without
+a polygon at the offending form, and rejects holes that are outside every
+polygon, touch or cross an outer ring or another hole, or are nested.
 
 Current format limits, on purpose:
 
-- No holes inside a polygon (islands are several outer rings instead; fill an
-  enclave and draw it as a later province with an explicit link).
+- Hole rings must lie strictly inside one outer ring and cannot touch, cross or
+  nest with another ring; islands are still several outer rings.
 - No automatic repair of overlapping or self-intersecting polygons.
 - Coordinates are integers.  Imported maps can snap to an integer grid, which
   also makes shared edges exact.
@@ -434,10 +441,10 @@ and then a setup-only file to prove the module reset, and loads a file without
 ** M3: Simulation
 
 - Fixed-step clock, save/load, the deterministic state hash, the scheduled
-  event queue with the Scheme `event` hook, five map modes (political,
-  terrain, culture, religion, country) and the command log/replay
-  (`kortr-log 1`, `--log`, `--replay`) exist.  Next are event payloads and
-  integer or fixed-point rule state.
+  event queue with optional payloads and the Scheme `event` hook, five map
+  modes (political, terrain, culture, religion, country) and the command
+  log/replay (`kortr-log 1`, `--log`, `--replay`) exist.  Next are integer or
+  fixed-point rule state.
 - Accept: same commands and seed produce the same state hash on every machine.
 
 ** M4: Content pipeline
@@ -446,11 +453,13 @@ and then a setup-only file to prove the module reset, and loads a file without
   with localized names, endonyms/exonyms, multiple own languages and
   date-aware province data (country, culture, religion, inhabitants, divisions
   and free-form properties).
-- Import province ID bitmaps (Paradox-style colour maps plus a definition file)
-  and GeoJSON; build topology; support holes; compile importer/checker output
-  to =map.scm=.
-- A map checker that reports gaps, overlaps, unreachable provinces, missing
-  neighbours and keys that break the script rules.
+- The map checker exists in =src/check.rs= (=kortr DIR --check=, =Map::check=,
+  =Scenario::check=).  It reports geometry gaps and overlaps on a deterministic
+  sample grid, unreachable provinces, land provinces that share a border
+  without a neighbour edge or link, and province or realm keys that the rules
+  reject during setup or the first tick.
+- Next: import province ID bitmaps (Paradox-style colour maps plus a definition
+  file) and GeoJSON; build topology; compile importer output to =map.scm=.
 
 * 9. Open decisions
 

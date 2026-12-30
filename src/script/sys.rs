@@ -65,6 +65,7 @@ mod raw {
         pub fn scm_variable_ref(variable: Scm) -> Scm;
         pub fn scm_call_0(procedure: Scm) -> Scm;
         pub fn scm_call_1(procedure: Scm, argument: Scm) -> Scm;
+        pub fn scm_call_2(procedure: Scm, first: Scm, second: Scm) -> Scm;
         pub fn scm_from_utf8_stringn(text: *const c_char, length: size_t) -> Scm;
         pub fn scm_from_utf8_symboln(text: *const c_char, length: size_t) -> Scm;
         pub fn scm_to_utf8_stringn(text: Scm, length: *mut size_t) -> *mut c_char;
@@ -152,6 +153,11 @@ pub fn call_0(procedure: Scm) -> Scm {
 pub fn call_1(procedure: Scm, argument: Scm) -> Scm {
     // SAFETY: as `call_0`; `argument` came from this runtime and is live.
     unsafe { raw::scm_call_1(procedure, argument) }
+}
+
+pub fn call_2(procedure: Scm, first: Scm, second: Scm) -> Scm {
+    // SAFETY: as `call_0`; both arguments came from this runtime and are live.
+    unsafe { raw::scm_call_2(procedure, first, second) }
 }
 
 /// Make a Guile string from UTF-8 bytes.  Guile copies the bytes, so the Rust

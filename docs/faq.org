@@ -18,8 +18,8 @@ and pixels live in Rust; the rules live in GNU Guile Scheme.
 
 No.  It is an engine for making map-centred strategy games.  The Low Countries
 in =examples/demo/= is a worked scenario with real province outlines for the
-Netherlands and Belgium, not a product.  Games built on Kortr bring their own
-maps, rules, scenarios and interface.
+Netherlands, Belgium, Luxembourg, Denmark and Germany, not a product.  Games
+built on Kortr bring their own maps, rules, scenarios and interface.
 
 * Who is it for?
 
@@ -37,20 +37,22 @@ Scheme gives rules that a designer can read, change and reload without touching
 the engine.  Maps are written in Scheme/Lisp too (=map.scm=), evaluated in a
 restricted Guile sandbox module whose final value is map data; a single quoted
 datum still takes a deterministic Rust data fast path.  The boundary is
-deliberately small: twenty-one callbacks, stable string keys, and one
-synchronous borrow of the campaign.
+deliberately small: twenty-two callbacks, stable string keys, and one
+synchronous borrow of the campaign.  Map programs can also use Guile keyword
+arguments (=#:name= style), and the demo's helpers use them so each definition
+reads as named fields.
 
 * Does it work on integrated GPUs and weak hardware?
 
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.6.0 yet; they are the next milestone.  The
+backends are not implemented in 0.7.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.6.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.7.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -68,7 +70,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.6.0.  The fallback ladder deliberately
+Because no native backend is built in 0.7.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -82,10 +84,16 @@ input and UI are milestones for later.
 
 Give a province more than one =(polygon ...)= form for islands that belong to
 it: the Wadden islands are rings of Friesland and Groningen, Texel is a ring of
-Noord-Holland, Zeeland's detached land is split across three rings, and several
-Belgian provinces have exclaves.  Extra rings of the same province need no
-link.  A sea zone under the land, a separate island province, a strait or an
-enclave shares no edge with its neighbour, so add =(link KEY_A KEY_B)= between
+Noord-Holland, Zeeland's detached land is split across three rings, several
+Belgian provinces have exclaves, and the German and Danish coasts add islands
+such as Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand, Lolland, Falster and
+Møn.  Extra rings of the same province need no link.  For an enclave or a lake,
+add a =(hole ...)= form to the surrounding province: the hole cuts the shape
+out, and an enclave declared later with the same ring shares the hole edges and
+becomes a neighbour with no link.  The demo uses holes for Brussels in Flemish
+Brabant, the Antwerp exclave ring in Noord-Brabant, Berlin in Brandenburg and a
+small Bremen exclave ring in Lüneburg.  A sea zone under the land, a separate island province or a
+strait shares no edge with its neighbour, so add =(link KEY_A KEY_B)= between
 the provinces.  Declare sea zones before the land so land and island rings
 paint over them.  Links are two-way and unknown keys or self-links are errors
 with line numbers.
@@ -93,17 +101,34 @@ with line numbers.
 * How does Kortr find province borders?
 
 Two provinces are neighbours when they share a complete polygon edge in either
-direction.  Touching at one corner is not enough.  There is no hand-written
-adjacency table for ordinary land borders; the parser derives the neighbour
-graph from the polygons and then adds any explicit =(link ...)= pairs.
+direction; hole edges count too.  Touching at one corner is not enough.  There
+is no hand-written adjacency table for ordinary land borders; the parser
+derives the neighbour graph from the polygons and holes, then adds any
+explicit =(link ...)= pairs.
+
+* How do I check a map for errors?
+
+Run =kortr DIR --check=.  It checks the map without a normal run or writing
+files and exits with status 0 when clean, 1 when issues are found and 2 on
+errors.  It reports uncovered gaps, overlaps that paint order does not allow
+(an earlier sea zone under land is allowed, and every overlapping pair is
+reported), provinces outside the largest neighbour group, land provinces that
+share a border without a neighbour edge or link, and province or realm keys
+that =rules.scm= rejects.  The rules probe
+runs =setup=, tick-1 events and the first =tick= in a throwaway campaign, so
+keys used only in later ticks or unused code are not seen.  Geometry uses one
+sample per map unit up to 4,000,000 cells and scales down on larger maps, so a
+very thin sliver can be missed.  In Rust use =Map::check= (geometry) or
+=Scenario::check= (geometry plus rules probe); both return a =CheckReport=.
 
 * Why is the map written in Scheme/Lisp, and is it safe to load?
 
 =map.scm= is a Scheme program whose final value is a =(map ...)= datum.  It is
 evaluated in a fresh Guile =(ice-9 sandbox)= module with pure bindings, SRFI-1
-and =(ice-9 match)=: helper functions, =define-syntax= / =define-syntax-rule= /
-=define-macro= macros and quasiquote work, while file, network, process,
-clock/sleep and random bindings are absent.  Evaluation has a 2 second time
+and =(ice-9 match)=: helper functions, Guile keyword arguments (=#:name=),
+=define-syntax= / =define-syntax-rule= / =define-macro= macros and quasiquote
+work, while file, network, process, clock/sleep and random bindings are absent.
+The demo's helpers use keyword arguments so definitions read as named fields.  Evaluation has a 2 second time
 limit and a 128 MB allocation limit, and the sandbox module is severed after
 each load.  A single quoted =(map ...)= datum still takes the deterministic
 Rust data path (keeping 1-based line numbers), and Rust validates every map
@@ -124,9 +149,10 @@ preferred languages come from =--language= tags and an optional =--as-realm=
 
 Yes.  Each province has date-aware data: country, culture, religion,
 inhabitants, free-form properties and repeatable =division= units (cities,
-Dutch/Flemish =gemeente=, Walloon =commune=, bilingual Brussels
-=gemeente/commune=, historical counties, duchies and civitas, each with kind,
-local kind, inhabitants, role and localized names).  A =(history ...)= form
+Dutch/Flemish =gemeente=, Walloon and Luxembourgish =commune=, bilingual
+Brussels =gemeente/commune=, Danish =kommune= and German =stadt=, historical
+counties, duchies and civitas, each with kind, local kind, inhabitants, role
+and localized names).  A =(history ...)= form
 holds non-overlapping eras with inclusive year ranges, so the same province can
 be Roman with =latin= culture in year 100, Frisian or Flemish in the medieval
 period, and Belgian with a modern population today.  Query it with
@@ -147,20 +173,26 @@ Rust.
 * How do scheduled events work?
 
 Rules schedule a named event for a future tick with =(schedule-event! tick
-name)=, list pending events with =(scheduled-events)= and remove them with
-=(cancel-event! name)=.  On each tick the runner sets the clock, delivers every
-event due on that tick to the scenario's exported =(event name)= procedure in
-firing order (tick, then scheduling order), and then calls =tick=.  A handler
-can schedule new events for later ticks but not for the current one.  A due
-event without an =event= export is a clear error naming the event and tick.
-Pending events are saved in =kortr-save 2= files and covered by the state
-hash.
+name)= or =(schedule-event! tick name payload)=, where =payload= is an
+optional string.  They list pending events with =(scheduled-events)= or
+=(scheduled-events-detailed)= and remove them with =(cancel-event! name)=.
+On each tick the runner sets the
+clock, delivers every event due on that tick to the scenario's exported
+=event= procedure in firing order (tick, then scheduling order), and then
+calls =tick=.  The hook receives the event name, and the payload string as a
+second argument when the event has one; an event without a payload calls the
+hook with the name only, so one-argument hooks keep working.  A handler can
+schedule new events for later ticks but not for the current one.  A due event
+without an =event= export is a clear error naming the event and tick.  Pending
+events, including payloads, are saved in =kortr-save 2= files and covered by
+the state hash.
 
 * Can I save a game and resume it?
 
 Yes.  =--save FILE= writes a readable =kortr-save 2= file with the tick,
-pending events, realms, colours, realm languages and province owners by stable
-keys; version 1 saves still load.  =--load FILE= resumes it without running
+pending events (with optional payloads), realms, colours, realm languages and
+province owners by stable keys; version 1 saves and older version 2 saves
+without event payloads still load.  =--load FILE= resumes it without running
 =setup= and continues tick numbering and pending events from the saved clock
 and queue.  The map name, size and province count are checked, loading is
 atomic, and the CLI prints a deterministic =state:= hash that matches a fresh
@@ -191,11 +223,12 @@ machine.
 * What are the limits?
 
 Up to 65,535 provinces (16-bit IDs; 65,535 is reserved for "no province" in ID
-buffers).  No polygon holes yet; islands are several outer rings, the demo
-fills the Baarle enclave, and Brussels is drawn over Flemish Brabant with an
-explicit link.  Coordinates are integers, polygons with zero area are rejected,
-and overlapping or self-intersecting polygons are not repaired.  Output frames
-are at most 8,192 pixels per side and 16,777,216 pixels total.
+buffers).  Polygon holes are supported with =(hole ...)= forms: a hole must lie
+strictly inside exactly one outer ring and cannot touch, cross or nest with
+another ring.  Islands are several outer rings.  Coordinates are integers,
+rings with zero area are rejected, and overlapping or self-intersecting
+polygons are not repaired.  Output frames are at most 8,192 pixels per side
+and 16,777,216 pixels total.
 
 * Why is it called Kortr?
 
@@ -205,9 +238,11 @@ with a final =r= in the manner of other tools in this folder.  Say /KOR-ter/.
 * Can I use Kortr as a Rust library?
 
 Yes.  =Scenario=, =RunOptions=, =OutputOptions=, =RunReport=, =Campaign=,
-=ScheduledEvent=, =Map=, =Viewer=, =ScriptEngine=, =Frame=, =MapMode=,
-=MapRenderer= and =RendererHost= are public, along with the save helpers
-=save_text=, =save_to_file=, =load_save= and =load_save_file=.
+=ScheduledEvent=, =Map=, =CheckReport=, =CheckIssue=, =KeyProblem=, =Viewer=,
+=ScriptEngine=, =Frame=, =MapMode=, =MapRenderer= and =RendererHost= are
+public, along with the save helpers =save_text=, =save_to_file=, =load_save=
+and =load_save_file=, and the checker entry points =Map::check=,
+=check_map= and =Scenario::check=.
 =Scenario::run_with_host= accepts a host with your own registered backend.
 See the "Using Kortr from Rust" section of the [[file:guide.org][User guide]].
 

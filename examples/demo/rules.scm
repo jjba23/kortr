@@ -1,4 +1,4 @@
-;;; The Netherlands -- example game rules for Kortr.
+;;; The Low Countries -- example game rules for Kortr.
 ;;;
 ;;; Rust calls (setup) once after loading this file, then (tick n) once for
 ;;; every campaign tick.  The engine owns provinces and ownership storage;
@@ -53,7 +53,8 @@
       (else (loop (cdr keys))))))
 
 ;; Each tick, every realm takes the first unowned land province it can reach.
-;; Two ticks fill the Dutch provinces; later ticks cross into Belgium until
-;; every land province is claimed.
+;; Ticks 1-2 fill the Dutch provinces while Frisia crosses into Germany.
+;; Later ticks spread through Belgium, Luxembourg, Denmark and Germany until
+;; all 67 land provinces are claimed on tick 35.
 (define (tick _tick)
   (for-each claim-one! realms))

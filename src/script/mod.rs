@@ -9,7 +9,8 @@
 //! `(kortr map sandbox)` loader, and evaluates a scenario's `rules.scm`.  The
 //! scenario exports `setup` (run once after loading) and optionally `tick`
 //! (called once per campaign tick) and `event` (called for each scheduled
-//! event that comes due before the tick hook).  `map.scm` programs are evaluated in a
+//! event that comes due before the tick hook, with the event's optional
+//! payload as a second argument when present).  `map.scm` programs are evaluated in a
 //! fresh `(ice-9 sandbox)` module with pure bindings only.  Rules see stable
 //! province keys, not raw pointers and not array indices:
 //!
@@ -54,6 +55,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::campaign::Campaign;
 use crate::map::{Map, MapError};
 use callbacks::{ActiveCampaign, ENGINE_MODULE, init_engine_module};
+pub(crate) use callbacks::{end_key_capture, start_key_capture};
+
+/// What is wrong with a province or realm key used by a rules callback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum KeyProblem {
+    /// The key does not have the 1-64 ASCII letters, digits, `_` or `-` shape.
+    InvalidProvince,
+    /// The key has a valid shape but names no province in the map.
+    UnknownProvince,
+    /// A realm key does not have the valid key shape.
+    InvalidRealm,
+}
 
 const SCENARIO_MODULE: &CStr = c"kortr scenario";
 const SCENARIO_MODULE_EXISTS: &str =
@@ -137,11 +150,14 @@ const RESET_SCENARIO_MODULE: &str = r#"
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
-/// The single argument shape a scenario hook receives.
+/// The argument shape a scenario hook receives.
 enum HookArgument<'a> {
     None,
     Tick(u32),
-    Text(&'a str),
+    Event {
+        name: &'a str,
+        payload: Option<&'a str>,
+    },
 }
 
 /// One Scheme value kept reachable for the lifetime of the runtime.
@@ -371,29 +387,46 @@ impl ScriptEngine {
     /// scenario's exported `event` procedure.
     ///
     /// The event hook is called once per due event with its name as a string.
-    /// Each event is removed from the queue only after its handler returns, so
-    /// a missing `event` export leaves every due event pending and a handler
-    /// that raises leaves its own event and the later ones pending while the
-    /// events already delivered stay consumed.  A scenario with no due events
-    /// needs no `event` export and is untouched.  When an event is due but the
-    /// scenario exports no `event` procedure, this is an error that names the
-    /// event and the tick.  The caller sets the campaign clock to `tick`
-    /// before calling this, so an event handler can schedule new events for
-    /// later ticks but not for the current one.
+    /// When the event has a payload, the payload string is passed as a second
+    /// argument; an event without a payload calls the hook with the name only,
+    /// so existing one-argument handlers keep working.  Each event is removed
+    /// from the queue only after its handler returns, so a missing `event`
+    /// export leaves every due event pending and a handler that raises leaves
+    /// its own event and the later ones pending while the events already
+    /// delivered stay consumed.  A scenario with no due events needs no
+    /// `event` export and is untouched.  When an event is due but the scenario
+    /// exports no `event` procedure, this is an error that names the event and
+    /// the tick.  The caller sets the campaign clock to `tick` before calling
+    /// this, so an event handler can schedule new events for later ticks but
+    /// not for the current one.
     pub fn dispatch_events(
         &self,
         campaign: &mut Campaign,
         tick: u32,
     ) -> Result<usize, ScriptError> {
-        let due = campaign.due_events(tick);
+        let due = campaign.due_scheduled_events(tick);
         if due.is_empty() {
             return Ok(0);
         }
 
         let mut delivered = 0;
         let _active = ActiveCampaign::enter(campaign);
-        for name in &due {
-            if !self.call_hook(SCENARIO_MODULE, c"event", HookArgument::Text(name))? {
+        for event in &due {
+            let name = event.name.as_str();
+            let argument = HookArgument::Event {
+                name,
+                payload: event.payload.as_deref(),
+            };
+            let called = match self.call_hook(SCENARIO_MODULE, c"event", argument) {
+                Ok(called) => called,
+                Err(ScriptError::Evaluation(message)) if event.payload.is_some() => {
+                    return Err(ScriptError::Evaluation(format!(
+                        "{message} (event `{name}` has a payload, so the `event` hook must accept two arguments or a rest argument)"
+                    )));
+                }
+                Err(error) => return Err(error),
+            };
+            if !called {
                 return Err(ScriptError::Evaluation(format!(
                     "scenario scheduled event `{name}` for tick {tick}, but does not export an `event` procedure"
                 )));
@@ -445,7 +478,14 @@ impl ScriptEngine {
             called = true;
             let value = match argument {
                 HookArgument::Tick(tick) => sys::call_1(procedure, sys::from_uint32(tick)),
-                HookArgument::Text(text) => sys::call_1(procedure, sys::from_utf8(text)),
+                HookArgument::Event {
+                    name,
+                    payload: Some(payload),
+                } => sys::call_2(procedure, sys::from_utf8(name), sys::from_utf8(payload)),
+                HookArgument::Event {
+                    name,
+                    payload: None,
+                } => sys::call_1(procedure, sys::from_utf8(name)),
                 HookArgument::None => sys::call_0(procedure),
             };
             Ok(value)

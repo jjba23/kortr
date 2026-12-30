@@ -77,9 +77,11 @@ const RULES: &str = r#"
   #:export (setup tick event))
 (define (setup)
   (error "setup must not run when resuming a save"))
-(define (event name)
+(define (event name payload)
   (unless (string=? name "coronation")
     (error "unexpected event" name))
+  (unless (string=? payload "crowned by rome")
+    (error "wrong coronation payload" payload))
   (unless (set-province-owner! "east" "red")
     (error "could not assign east in the coronation event")))
 (define (tick n)
@@ -139,10 +141,10 @@ fn run_checks(root: &Path) -> Result<(), String> {
     // The coronation event comes due on the resumed tick; a later event must
     // stay pending across the run and the save.
     saved_campaign
-        .schedule_event(6, "coronation")
+        .schedule_event_with_payload(6, "coronation", Some("crowned by rome"))
         .map_err(|error| error.to_string())?;
     saved_campaign
-        .schedule_event(7, "later")
+        .schedule_event_with_payload(7, "later", Some("north"))
         .map_err(|error| error.to_string())?;
 
     let input_save = root.join("in.save");
@@ -150,8 +152,8 @@ fn run_checks(root: &Path) -> Result<(), String> {
     let input_text = std::fs::read_to_string(&input_save)
         .map_err(|error| format!("could not read the input save: {error}"))?;
     check(
-        input_text.contains("event 6 coronation\nevent 7 later\n"),
-        "input save should record the pending events in firing order",
+        input_text.contains("event 6 coronation \"crowned by rome\"\nevent 7 later \"north\"\n"),
+        "input save should record pending event payloads in firing order",
     )?;
 
     let mut expected = saved_campaign.clone();
@@ -234,13 +236,18 @@ fn run_checks(root: &Path) -> Result<(), String> {
         "written save should record the realm language",
     )?;
     check(
-        saved_text.contains("event 7 later\n") && !saved_text.contains("coronation"),
-        "written save should keep only the pending later event",
+        saved_text.contains("event 7 later \"north\"\n") && !saved_text.contains("coronation"),
+        "written save should keep only the pending later event with its payload",
     )?;
     check_eq(
         reloaded.events().len(),
         1,
         "pending event count in the written save",
+    )?;
+    check_eq(
+        reloaded.events()[0].payload.as_deref(),
+        Some("north"),
+        "pending event payload in the written save",
     )?;
     check(
         report.frame.is_none() && report.render_time.is_none(),

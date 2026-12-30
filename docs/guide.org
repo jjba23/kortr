@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.6.0 release provides.
+documents every file, callback and option the 0.7.0 release provides.
 
 * 1. Install and build
 
@@ -51,7 +51,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.6.0
+kortr --version                         # kortr 0.7.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -59,13 +59,18 @@ so other Unix-like systems with Guile 3.0 are expected to work.
 
 * 2. Your first run
 
-The repository ships with *The Low Countries* demo: a 1440×1140 map with 26
-provinces (23 land, 3 sea): the twelve Dutch provinces and the eleven Belgian
-NUTS 2021 regions, with detailed outlines including Texel, the Wadden islands,
-the Zeeland delta and Brussels, three realms and two ticks of Dutch expansion.
-The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions and
-share one equirectangular projection so the Dutch-Belgian border shares complete
-polygon edges.
+The repository ships with *The Low Countries* demo: a 2340×2880 map with 72
+provinces (67 land, 5 sea): the twelve Dutch provinces, the eleven Belgian NUTS
+2021 regions, Luxembourg, the five Danish regions and the 38 German NUTS 2021
+regions, with detailed outlines including Texel, the Wadden islands, the Zeeland
+delta, Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand, Lolland, Falster and Møn,
+Brussels (cut out of Flemish Brabant by a hole), the Antwerp exclave ring (a
+hole in Noord-Brabant filled by a later ring of Antwerpen), Berlin (a hole in
+Brandenburg) and Bremen's small exclave ring (a hole in Lüneburg), three realms
+and 35 ticks that
+claim every land province.  The outlines are adapted from the Eurostat GISCO
+NUTS 2021 level-2 regions for all five countries and share one equirectangular
+projection so every international border shares complete polygon edges.
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -73,19 +78,33 @@ cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 
 #+begin_example
 scenario: The Low Countries
-provinces: 26
-realms: 3 (12 owned provinces)
+provinces: 72
+realms: 3 (13 owned provinces)
 ticks: 2
-state: a5e0d58684bddb2d
+state: 9e3b0789c00e4945
 map-mode: political
 renderer: software
 wrote: /tmp/kortr-demo.bmp (1280x720, 9.3 ms)
 #+end_example
 
 The =state:= line is a deterministic 64-bit hash of the campaign state: map
-identity, clock, realms with colours and languages, pending events and
-province owners.  The same commands produce the same hash on every machine,
-which makes save files and replays easy to verify.
+identity, clock, realms with colours and languages, pending events (tick, name
+and optional payload) and province owners.  The same commands produce the same
+hash on every machine, which makes save files and replays easy to verify.
+
+Check a scenario before a run:
+
+#+begin_src sh
+kortr examples/demo --check
+#+end_src
+
+#+begin_example
+scenario: The Low Countries
+provinces: 72
+check: ok
+#+end_example
+
+See section 4 for what the checker reports.
 
 Open =/tmp/kortr-demo.bmp= in any image viewer, or convert it:
 
@@ -97,37 +116,44 @@ Watch the story tick by tick by changing =--ticks=:
 
 - =--ticks 0=: only =setup= runs.  Frisia holds Groningen, Friesland and
   Drenthe; Holland holds Noord-Holland, Zuid-Holland and Utrecht; Brabant holds
-  Noord-Brabant.  The other Dutch land provinces, the Belgian provinces and
-  the three sea zones are neutral.
+  Noord-Brabant.  The other Dutch, Belgian, Luxembourgish, Danish and German
+  provinces and the five sea zones are neutral.
 - =--ticks 1=: each realm claims its first frontier province: Frisia takes
   Overijssel, Holland takes Flevoland and Brabant takes Gelderland.
-- =--ticks 2=: Holland takes Zeeland and Brabant takes Limburg; all twelve Dutch
-  land provinces are claimed, while the sea and Belgium stay free.
-- =--ticks 3=: the expansion crosses the border: Holland claims Antwerpen and
-  Brabant claims Belgian Limburg, for 14 owned provinces.
-- =--ticks 4=: Holland takes Oost-Vlaanderen and Brabant takes Vlaams-Brabant,
-  for 16 owned provinces; later ticks keep filling Belgium.
+- =--ticks 2=: Holland takes Zeeland, Brabant takes Dutch Limburg and Frisia
+  crosses into Germany at Weser-Ems; all twelve Dutch land provinces are
+  claimed (13 owned), while the sea stays free.
+- =--ticks 3=: Holland claims Antwerp, Brabant claims Belgian Limburg and Frisia
+  claims Lüneburg (16 owned).
+- =--ticks 4=: Holland takes East Flanders, Brabant takes Flemish Brabant and
+  Frisia takes Schleswig-Holstein (19 owned); later ticks fill Flanders,
+  Wallonia, Luxembourg, Denmark and Germany, and all 67 land provinces are owned
+  on tick 35.
 
 The demo map also carries dated province data.  Each land province has default
 2024 country, culture, religion, inhabitants and major municipalities/cities
-(Dutch and Flemish =gemeente=, Walloon =commune=, bilingual Brussels
-=gemeente/commune=), plus historical eras.  For example:
+(Dutch and Flemish =gemeente=, Walloon and Luxembourgish =commune=, bilingual
+Brussels =gemeente/commune=, Danish =kommune= and German =stadt=), plus
+historical eras.  For example:
 
 #+begin_src scheme
-(province-data-at "liege" 100)       ; country rome, culture latin, religion roman-pagan
-(province-data-at "groningen" 1200)  ; country frisia, culture frisian, religion catholic
-(province-data "brussels")           ; country belgium, culture belgian, 1,270,000 inhabitants
+(province-data-at "liege" 100)        ; country rome, culture latin, religion roman-pagan
+(province-data-at "cologne" 1200)     ; country electorate_of_cologne, culture germanic, religion catholic
+(province-data-at "hovedstaden" 1600) ; country denmark_norway, culture danish, religion lutheran
+(province-data "upper_bavaria")       ; country germany, culture german, 4,720,000 inhabitants
 #+end_src
 
 The demo map also carries localised names.  Default names are English
-(=language en=); the map has Dutch, French, German and Frisian translations,
-Friesland declares its own language (=fy=) and endonym (=Fryslân=), and Brussels
-is bilingual (Dutch and French).  The rules give each realm a language, so the
+(=language en=); the map has Dutch, French, German, Frisian and Danish
+translations, Friesland declares its own language (=fy=) and endonym
+(=Fryslân=), Brussels is bilingual (Dutch and French), and Luxembourg declares
+Luxembourgish, French and German.  The rules give each realm a language, so the
 summary follows the viewer:
 
 #+begin_src sh
 kortr examples/demo --ticks 0 --language nl       # scenario: De Lage Landen
 kortr examples/demo --ticks 0 --as-realm frisia   # scenario: De Lege Lannen
+kortr examples/demo --ticks 0 --language de       # scenario: Die Niederen Lande
 #+end_src
 
 The same map can be coloured in five modes.  =--map-mode political= (the
@@ -171,7 +197,7 @@ A scenario is a directory with two files:
 
 #+begin_example
 examples/demo/
-  map.scm      geography: provinces, polygons, names and links (Scheme/Lisp data)
+  map.scm      geography: provinces, polygons, holes, names and links (Scheme/Lisp data)
   rules.scm    policy: realms, colours, languages, setup and tick
 #+end_example
 
@@ -235,6 +261,17 @@ S-expression fast path that preserves 1-based line numbers on schema errors.
   =(get-internal-real-time)= are unbound errors.  Evaluation is limited to 2
   seconds wall time and 128 MB allocation, and each map gets a fresh sandbox
   module that is severed afterwards.
+- *Keyword arguments.*  Guile keywords such as =#:name= and =#:kind= work in
+  map programs (the demo's helper calls use them for legibility).  The demo's helper functions accept keyword arguments and check
+  for missing or unknown ones, so each province, division, era and link
+  definition reads as named fields.  For example:
+  #+begin_src scheme
+  (province-form
+    #:key 'groningen
+    #:name "Groningen"
+    #:kind 'land
+    #:polygons '((120 80 300 70 320 200 140 220)))
+  #+end_src
 - *The result.*  The program's last expression must evaluate to a =(map ...)=
   list.  Definitions alone (or an unspecified value) are an error.  Rust then
   validates keys, bounds, area, data forms, eras, topology and links; errors in
@@ -243,7 +280,8 @@ S-expression fast path that preserves 1-based line numbers on schema errors.
 - *Static fast path.*  If =map.scm= is a single quoted =(map ...)= datum,
   Kortr reads it with its deterministic Rust S-expression reader without
   evaluating Guile code, keeping 1-based line numbers on every schema error.
-  The demo map uses the full program path with helper functions and macros.
+  The demo map uses the full program path with helper functions that take
+  keyword arguments.
 - *Errors.*  Evaluation errors (unbound names, type errors, =limit-exceeded=)
   come back as =map program failed: ...= with Guile's message; schema errors
   from generated data come back as =map program produced an invalid map: ...=;
@@ -279,7 +317,8 @@ S-expression fast path that preserves 1-based line numbers on schema errors.
 #+end_src
 
 The full demo map in =examples/demo/map.scm= uses the same forms for the
-Netherlands and Belgium, with dozens of shared edges along real land borders.
+Netherlands, Belgium, Luxembourg, Denmark and Germany, with shared edges along
+real land borders from the NUTS 2021 level-2 outlines.
 
 ** Reader syntax
 
@@ -333,6 +372,7 @@ in any order:
 | =(own-language TAG)= | Declares one of the province's own languages.  Optional, may repeat: call it once per language for a bilingual province such as Brussels.  Duplicate tags are errors. |
 | =(names (LANG "NAME") ...)= | Adds localised province names.  Optional, at most once; duplicate tags are errors. |
 | =(polygon X Y X Y ...)= | Adds an outer ring.  At least three =x y= pairs are required, every point must lie inside =size=, and the ring must have non-zero area.  A province needs at least one polygon. |
+| =(hole X Y X Y ...)= | Cuts a hole out of one outer ring of this province.  Same point, size and zero-area rules as =polygon=; the hole must lie strictly inside exactly one =polygon= ring of the same province and must not touch or cross an outer ring or another hole.  Holes cannot nest. |
 | =(country KEY)= | Default sovereign or polity key, e.g. =netherlands=, =belgium=, =rome=.  Optional, at most once. |
 | =(culture KEY)= | Default culture tag, e.g. =dutch=, =belgian=, =latin=.  Optional, at most once. |
 | =(religion KEY)= | Default religion tag, e.g. =secular=, =catholic=, =roman-pagan=.  Optional, at most once. |
@@ -342,7 +382,13 @@ in any order:
 | =(history (era ...) ...)= | Adds historical eras overriding the default data for inclusive year ranges.  Optional, at most once. |
 
 Each =polygon= property is one outer ring; a province with islands has several
-=polygon= properties.  There is no hole syntax yet.
+=polygon= properties.  Each =hole= property is a closed ring cut out of one
+outer ring.  A hole cuts the shape out of its province: earlier provinces show
+through the hole, and an enclave declared later with the same ring as a
+=polygon= fills it.  Hole edges count as shared edges, so the enclave and the
+province around it become neighbours without a =link=.  The demo cuts Brussels
+out of Flemish Brabant and the Antwerp exclave ring out of Noord-Brabant this
+way; both enclaves are declared later and fill their holes.
 
 ** Province data and historical eras
 
@@ -448,35 +494,97 @@ on them, and the renderer has no label pass yet.
   form, which is how islands are drawn.  Extra rings belong to the same
   province and need no link: Texel is a ring of Noord-Holland, the Wadden
   islands are rings of Friesland and Groningen, Zeeland's detached land is
-  split across three rings, and several Belgian provinces have exclaves.
-  Polygons do not have holes.  Declare the sea zone before the land so island
-  rings paint over the sea.
+  split across three rings, several Belgian provinces have exclaves, and the
+  German and Danish coasts add islands such as Rügen, Sylt, Fehmarn, Bornholm,
+  Funen, Zealand, Lolland, Falster and Møn.  A province can also have =hole=
+  forms that cut rings out of one outer ring.  Declare the sea zone before the
+  land so island rings paint over the sea.
 - *Separate islands, sea zones and straits need a link.*  A sea zone under the
   land, a separate island province or a strait shares no complete edge with its
   neighbour, so edge topology alone gives it no neighbours.  Add =(link A B)=
-  for coastal provinces and crossings.  The demo links the three sea zones to
-  the coast, and links =brussels= to =vlaams_brabant= because Brussels is a
-  hole inside Flemish Brabant in the source data: the hole is filled and
-  Brussels is declared last so it paints over it.
+  for coastal provinces and crossings.  The demo links the five sea zones to
+  each other and to the coast.  Enclaves cut out with =hole= need no link: the
+  shared hole edges make them neighbours (as with =brussels= and
+  =vlaams_brabant=, =antwerpen= and =noord_brabant=, =berlin= and
+  =brandenburg=, or the small =bremen= exclave ring and =lueneburg=).
 - *Links are bidirectional and checked.*  A duplicate link is harmless.  An
   unknown province key, a self-link, a malformed key or a wrong arity is an
   error that names the line.
 - *No overlap repair.*  Overlapping or self-intersecting polygons are not
   repaired; the renderer fills provinces in declaration order, so later
-  provinces paint over earlier ones where they overlap.
-- *Zero-area rings are rejected* at the =polygon= form, and a province without
-  a polygon is rejected at its =province= form.
+  provinces paint over earlier ones where they overlap.  Holes follow the same
+  rule: a self-intersecting hole ring is not repaired.
+- *Zero-area rings are rejected* at the =polygon= or =hole= form, and a
+  province without a polygon is rejected at its =province= form.  A hole is
+  rejected at its own line when it lies outside every polygon, touches or
+  crosses an outer ring or another hole, or is nested in another hole.
 
 ** Limits and error reporting
 
 - Up to 65,535 provinces (16-bit IDs; =65535= is reserved for "no province" in
   ID buffers).
-- No holes inside a polygon (the demo fills the Baarle enclave and draws
-  Brussels over Flemish Brabant with an explicit link), no automatic polygon
-  repair, no floating-point coordinates.
-- Map syntax, schema, range, topology and link errors carry a 1-based line
-  number.  A missing =size= form is a general error because there is no line
-  to point at.
+- A hole must lie strictly inside exactly one outer ring and cannot touch or
+  cross an outer ring or another hole; holes cannot nest.  No automatic repair
+  of overlapping or self-intersecting polygons or holes, no floating-point
+  coordinates.
+- Map syntax, schema, range, hole placement, topology and link errors carry a
+  1-based line number.  A missing =size= form is a general error because there
+  is no line to point at.
+
+** Map checker
+
+=kortr DIR --check= checks a scenario without a normal run; it writes no save,
+log or image.  It prints the scenario name and province count, then =check: ok=
+and exits with status 0, or prints one line per issue, =check: N issue(s)= and
+exits with status 1.  Errors such as a bad map or missing directory exit with
+status 2.  =--check= cannot be combined with run options (=--ticks=, =--load=,
+=--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=,
+=--map-mode=, =--language= or =--as-realm=).
+
+The geometry checks inspect the loaded map:
+
+- *Gaps.*  An uncovered area inside the map bounds is reported as
+  =gap at (X, Y) with size WxH=, in map units.  On a scaled grid the rectangle
+  marks the approximate sampled gap.
+- *Overlaps.*  The checker follows paint order: an earlier sea zone under a
+  later land province is the normal base-sea pattern and is allowed.  Two land
+  provinces that overlap, two sea provinces that overlap, and a sea province
+  declared after land that covers it are reported as =overlap: provinces ...=.
+  When three or more provinces cover the same cells, every overlapping pair is
+  reported.
+- *Unreachable provinces.*  Provinces outside the largest connected group of
+  the neighbour graph are reported as =unreachable province: ...=.  Ties
+  choose the component that starts with the earliest province.
+- *Missing neighbours.*  Two land provinces that share a border segment but
+  are not neighbours through a shared edge or a =link= are reported as
+  =missing neighbours: ...=.  Pairs already reported as overlaps are skipped.
+  The checker confirms real border contact, so a narrow gap that falls between
+  scaled samples is not reported as touching provinces.
+
+Geometry is sampled deterministically at one sample per map unit when the map
+has at most 4,000,000 cells; larger maps are sampled at a reduced resolution
+(=MAX_CHECK_SAMPLES=).  A very thin gap or sliver that falls between samples
+can be missed, and gaps are reported as bounding rectangles of uncovered
+samples.
+
+The rules probe creates a throwaway campaign and:
+
+1. loads =rules.scm= and calls =setup=;
+2. sets the clock to tick 1, dispatches events due on tick 1 and calls =tick=;
+3. records every province or realm key rejected by an engine callback.
+
+Rejected keys are reported as =rule key: callback ... uses invalid province
+key ...=, =unknown province key ...= or =invalid realm key ...=.  A rules
+load or runtime error is reported as =rule script failed: ...=.  The probe
+changes no files.  It runs only =setup= and the first tick, so a bad key used
+only by later ticks or by unused code is not seen.
+
+From Rust, =Map::check= (or =check_map=) runs the geometry checks and
+=Scenario::check= adds the rules probe.  Both return a =CheckReport= with
+=issues: Vec<CheckIssue>= and =is_ok()=.  =CheckIssue= variants are =Gap=,
+=Overlap=, =Unreachable=, =MissingNeighbour=, =RuleKey= (with a =KeyProblem=:
+=InvalidProvince=, =UnknownProvince= or =InvalidRealm=) and =RuleScript=.
+=CheckReport= prints as =check: ok= or one issue per line.
 
 * 5. Scheme rules reference
 
@@ -500,8 +608,8 @@ optionally, =tick= and =event=.  A minimal complete file:
     (set-province-owner! "overijssel" "frisia")))
 #+end_src
 
-Scheduled events use the same module: schedule a name for a future tick and
-export an =(event name)= procedure to handle it:
+Scheduled events use the same module: schedule a name for a future tick, with
+an optional payload string, and export an =event= procedure to handle it:
 
 #+begin_src scheme
 (define-module (kortr scenario)
@@ -509,13 +617,18 @@ export an =(event name)= procedure to handle it:
   #:export (setup event))
 
 (define (setup)
-  ;; A harvest happens two ticks from now; cancel-event! removes it again.
-  (schedule-event! 2 "harvest"))
+  ;; A harvest happens two ticks from now with a payload; cancel-event! removes it again.
+  (schedule-event! 2 "harvest" "north field"))
 
-(define (event name)
-  (when (string=? name "harvest")
+(define (event name payload)
+  (when (and (string=? name "harvest")
+             (string=? payload "north field"))
     (set-province-owner! "overijssel" "frisia")))
 #+end_src
+
+Events without a payload call the hook with the name only, so a one-argument
+=(event name)= procedure still works for them.  Use
+=(define (event name . payload) ...)= to handle both kinds of event.
 
 ** Lifecycle
 
@@ -530,8 +643,10 @@ export an =(event name)= procedure to handle it:
    only so =event= and =tick= exist.
 5. For each tick number it sets the campaign clock, dispatches every event
    scheduled for that tick to =event= in firing order (tick, then scheduling
-   order), and calls =tick= with that number.  If the module exports no
-   =tick=, the tick hook does nothing; if an event is due but the module
+   order), and calls =tick= with that number.  The hook receives the event
+   name, and the payload string as a second argument when the event has one;
+   events without a payload call it with the name only.  If the module exports
+   no =tick=, the tick hook does nothing; if an event is due but the module
    exports no =event=, that is an error naming the event and tick.  An event
    handler can schedule new events for later ticks but not for the current
    tick.  Without a save the numbers are 1…N; with a save they continue from
@@ -563,7 +678,8 @@ after a file with =tick= or =event= really removes the old hooks.
 | =(province-data key)= | key string | Association list of the province's default data, or =#f= for an unknown key. |
 | =(province-data-at key year)= | key string, exact integer year | Association list resolved for =year= (era or default), or =#f= for an unknown key or non-integer year. |
 | =(scheduled-events)= | none | Pending events as =((TICK . "name") ...)= in firing order. |
-| =(schedule-event! tick name)= | exact integer tick, name string | =#t= on success, =#f= on a non-integer tick, a tick not after the current clock, or a bad name. |
+| =(scheduled-events-detailed)= | none | Pending events as =((TICK NAME PAYLOAD) ...)= in firing order; =PAYLOAD= is a string or =#f= when the event has no payload. |
+| =(schedule-event! tick name [payload])= | exact integer tick, name string, optional payload string | =#t= on success, =#f= on a non-integer tick, a tick not after the current clock, a bad name, a non-string payload or extra arguments. |
 | =(cancel-event! name)= | name string | Number of pending events removed as an exact integer, or =#f= on a bad name. |
 | =(set-province-owner! key realm)= | two strings | =#t= on success, =#f= on an invalid key.  The realm is interned on first use. |
 | =(set-realm-color! realm "#rrggbb")= | key string, colour string | =#t= on success, =#f= on an invalid realm key or colour. |
@@ -598,17 +714,25 @@ Rules for callbacks:
     (unless (eq? 'rome (cdr (assq 'country data))) (error "not Roman"))
     (unless (eq? 'latin (cdr (assq 'culture data))) (error "not Latin")))
   #+end_src
-- Events have a tick and a name that follows the ASCII key rules (1–64 letters,
-  digits, =-=, =_=).  The tick must be after the current campaign clock; at
-  setup the clock is 0, so the first tick is 1.  Scheduling the same name twice
-  adds two events; =cancel-event!= removes every pending event with that name.
-  =scheduled-events= lists the queue as =(TICK . "name")= pairs in firing
-  order.
+- Events have a tick, a name that follows the ASCII key rules (1–64 letters,
+  digits, =-=, =_=), and an optional payload string.  The payload may be any
+  UTF-8 text, including empty text.  The tick must be after the current
+  campaign clock; at setup the clock is 0, so the first tick is 1.  Scheduling
+  the same name twice adds two events; =cancel-event!= removes every pending
+  event with that name.  =scheduled-events= lists the queue as
+  =(TICK . "name")= pairs in firing order, and =scheduled-events-detailed=
+  lists =((TICK NAME PAYLOAD) ...)= triples with =#f= for events without a
+  payload.  Payloads are kept in saves, logs and the state hash and delivered
+  to the event hook.
 - The scenario runner dispatches events before the =tick= hook for the same
-  tick.  The =event= hook receives the event name string; inside it the clock
-  is already at that tick, so scheduling for the current tick answers =#f=
-  while scheduling for a later tick works.  Pending events are saved and
-  hashed with the rest of the campaign state.
+  tick.  The =event= hook receives the event name string; when the event has a
+  payload it receives the payload string as a second argument, and an event
+  without a payload calls the hook with the name only so old one-argument
+  hooks keep working.  Use =(define (event name . payload) ...)= to handle
+  both.  Inside the hook the clock is already at that tick, so scheduling for
+  the current tick answers =#f= while scheduling for a later tick works.
+  Pending events, with their payloads, are saved and hashed with the rest of
+  the campaign state.
 - Callbacks never keep a pointer to Rust state after the call returns.  The
   active campaign exists only for the duration of one synchronous Scheme call.
 
@@ -633,6 +757,7 @@ kortr <SCENARIO_DIR> [OPTIONS]
   --save <FILE>        Write the campaign state to a save file after the ticks
   --log <FILE>         Write a command log of this run to a text file
   --replay <FILE>      Replay a command log without loading rules or ticking
+  --check              Check the map and rules script, then exit
   --out <FILE.bmp>     Render the map after the ticks and write a BMP
   --size <WxH>         Image size for --out (default: 1280x720)
   --renderer <NAME>    auto, software, compatibility or native (default: auto)
@@ -651,6 +776,7 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--save FILE= | Writes the campaign state to a =kortr-save 2= save file after the ticks, including pending events. |
 | =--log FILE= | Records every state change of this run and writes a =kortr-log 1= command log after the ticks.  Recording starts before a save is loaded, so a resumed run's log replays from a fresh map to the same state. |
 | =--replay FILE= | Applies a =kortr-log 1= file to a fresh campaign on the map instead of loading rules and ticking: =rules.scm= is not read, no rules or ticks run and the rules engine is not started (static map data needs no Guile; a program =map.scm= still uses the map sandbox when the scenario is opened).  Cannot be used with =--ticks=, =--load= or =--log=; =--save=, =--out=, =--size=, =--language=, =--as-realm= and =--map-mode= work on the replayed state.  The summary prints =ticks: 0= and =replayed: FILE=. |
+| =--check= | Checks the scenario instead of a normal run: geometry gaps, overlaps, unreachable provinces, missing neighbours and keys rejected by the rules.  Prints =check: ok= or one line per issue plus =check: N issue(s)=.  Cannot be combined with run options. |
 | =--out FILE= | Writes an uncompressed 24-bit BMP after the last tick.  Without =--out=, no frame is rendered and the summary omits the =wrote:= line. |
 | =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
@@ -658,10 +784,11 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.6.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.7.0= and exits with status 0. |
 
-Exit status is 0 on success and 2 for errors.  Errors are printed to standard
-error as =kortr: ...=.  Renderer selection happens before Guile starts, so an
+Exit status is 0 on success (or a clean =--check=), 1 when =--check= finds
+issues, and 2 for errors.  Errors are printed to standard error as
+=kortr: ...=.  Renderer selection happens before Guile starts, so an
 unavailable explicit =--renderer native= fails without running any rules.
 The map is read as Scheme/Lisp data by Rust before Guile starts too.
 
@@ -674,7 +801,7 @@ Examples:
 # Setup only, no image
 kortr examples/demo --ticks 0
 
-# Render a 1080p image after three ticks (tick 3 reaches into Belgium)
+# Render a 1080p image after three ticks (tick 3 reaches Belgium and northern Germany)
 kortr examples/demo --ticks 3 --size 1920x1080 --out /tmp/low-countries.bmp
 
 # Colour the same map by culture or country instead of owners
@@ -688,6 +815,9 @@ kortr examples/demo --ticks 0 --as-realm frisia
 # Save at tick 2, then resume and run one more tick
 kortr examples/demo --ticks 2 --save /tmp/low-countries.save
 kortr examples/demo --load /tmp/low-countries.save --ticks 1
+
+# Check the map and rules before a run
+kortr examples/demo --check
 
 # Record a command log and replay it without rules or Guile
 kortr examples/demo --ticks 3 --log /tmp/low-countries.log
@@ -715,8 +845,9 @@ kortr examples/demo --renderer native
   click or hover interface.
 - The CLI summary prints a deterministic =state:= hash.  =Campaign::state_hash=
   covers map identity, the clock, every realm with its colour and language,
-  every pending event in firing order, and every province's owner, using
-  explicit little-endian bytes and sorted realm keys.  The same commands
+  every pending event in firing order (tick, name and optional payload), and
+  every province's owner, using explicit little-endian bytes and sorted realm
+  keys.  The same commands
   therefore produce the same hash on every machine.
 - Map modes: =--map-mode= picks how the renderer colours the same province ID
   buffer.  =political= uses owner realm colours; =terrain= uses one land colour
@@ -736,10 +867,10 @@ A save is a readable UTF-8 text file in the =kortr-save 2= format:
 #+begin_example
 kortr-save 2
 map "The Low Countries"
-size 1440 1140
-provinces 26
+size 2340 2880
+provinces 72
 tick 2
-event 3 harvest
+event 3 harvest "north field"
 realm frisia "#3f7fd1"
 realm-language frisia fy
 realm holland "#cb5946"
@@ -753,16 +884,18 @@ owner friesland frisia
 - The header records the save version, map name, size and province count; the
   loader checks all of them, so a save cannot be applied to a different map by
   accident.  This build writes version 2 and still loads version 1 saves;
-  version 1 saves start with no pending events.
+  version 1 saves start with no pending events.  Older version 2 saves without
+  payload tokens also still load, with payload-less events.
 - =tick= stores the campaign clock.
-- =event TICK NAME= stores a pending event in firing order.  Every event tick
-  must be after the saved clock; =event= lines need version 2.
+- =event TICK NAME ["PAYLOAD"]= stores a pending event in firing order, with an
+  optional quoted payload string.  Every event tick must be after the saved
+  clock; =event= lines need version 2.
 - =realm KEY ["#rrggbb"]= declares realms and optional colours;
   =realm-language KEY TAG= stores a realm's preferred language.
 - =owner PROVINCE REALM= stores ownership by stable keys, never array indices.
 - Saves share the older simple token rules: bare tokens, quoted strings with
-  =\"= and =\\=, and =#= comments.  Colours are quoted because =#= outside quotes
-  starts a comment.
+  =\"=, =\\=, =\n=, =\t= and =\r= escapes, and =#= comments.  Colours are quoted
+  because =#= outside quotes starts a comment.
 - Loading is atomic: the whole save is parsed and validated before the campaign
   is cleared, so a bad save leaves the current state untouched.  Errors from a
   known line carry its 1-based line number.
@@ -774,10 +907,10 @@ A command log is a readable UTF-8 text file in the =kortr-log 1= format:
 #+begin_example
 kortr-log 1
 map "The Low Countries"
-size 1440 1140
-provinces 26
+size 2340 2880
+provinces 72
 realm-color frisia "#3f7fd1"
-event 2 harvest
+event 2 harvest "north field"
 tick 1
 owner groningen frisia
 tick 2
@@ -789,8 +922,10 @@ owner overijssel frisia
   replay checks all of them against the map.
 - =tick N= sets the clock.  =owner P R=, =realm-color R "#rrggbb"= and
   =realm-language R TAG= are the same changes the callbacks make.
-  =event T N= schedules an event, =cancel-event N= removes every pending event
-  with that name, and =event-fired T N= removes one fired event.
+  =event T N ["PAYLOAD"]= schedules an event with an optional quoted payload,
+  =cancel-event N= removes every pending event with that name, and
+  =event-fired T N= removes one fired event.  Logs written before payloads
+  existed still load.
 - Only successful changes are recorded.  A refused call, a no-op cancellation
   or setting the same tick twice adds no line.
 - Replay applies the commands to a fresh campaign from the map alone.  The
@@ -811,12 +946,14 @@ owner overijssel frisia
 
 Setup runs at tick 0.  Before each tick the runner sets the clock to the tick
 number, dispatches every event scheduled for that tick to the =event= hook in
-firing order, then calls =tick= with the tick number.  A save stores the clock
-and pending events, and resuming continues from both; an event scheduled for
-the first resumed tick fires before that tick's =tick= hook.  The state hash
-covers the clock and pending events, which makes a resumed run and a fresh run
-comparable: resuming from tick 2 and running one tick produces the same state
-hash as a fresh three-tick run.
+firing order (passing the payload string as a second argument when the event
+has one), then calls =tick= with the tick number.  A save stores the clock and
+pending events with their payloads, and resuming continues from both; an event
+scheduled for the first resumed tick fires before that tick's =tick= hook.
+The state hash covers the clock and pending events (tick, name and optional
+payload), which makes a resumed run and a fresh run comparable: resuming from
+tick 2 and running one tick produces the same state hash as a fresh three-tick
+run.
 
 * 8. Using Kortr from Rust
 
@@ -885,11 +1022,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   game.
   =Map::parse= parses a static Scheme/Lisp map datum with
   the Rust reader (line-numbered errors, no Guile); =Map::from_file= evaluates
-  a =map.scm= program in the sandbox and returns a =Map=.
+  a =map.scm= program in the sandbox and returns a =Map=.  =Map::check= (or
+  =check_map=) returns a =CheckReport= of geometry issues; =Scenario::check=
+  also probes the rules and reports rejected province and realm keys.
+  =CheckIssue= and =KeyProblem= name each kind of issue, and
+  =MAX_CHECK_SAMPLES= is the geometry sampling limit.
   =ScriptEngine::load_map_source= and =load_map_file= do the same through an
   existing Guile handle, and =Map::from_provinces= /
   =from_provinces_with_names= / =from_provinces_with_metadata= build a map
-  programmatically.
+  programmatically.  =Province::holes= lists each hole as a =ProvinceHole=
+  (its =outer= ring index and =ring=), and =ProvinceDraft::with_hole= adds one
+  to a draft.
 - Province data is public as =ProvinceData=, =Division=, =HistoricalEra=,
   =Map::year=, =Map::province_data=, =Map::province_data_at=,
   =Province::era_at= and =Province::data_at=.  =ProvinceData= carries
@@ -897,11 +1040,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   =Division= carries kind, country-specific local kind, name, inhabitants,
   role and localized names; =HistoricalEra= carries inclusive =from=/=to=
   years and a complete data snapshot.
-- =Campaign= exposes ownership, realm colours and languages, =tick= /
+-   =Campaign= exposes ownership, realm colours and languages, =tick= /
   =set_tick=, =clear=, =ensure_realm=, the scheduled event queue (=events=,
-  =schedule_event=, =cancel_events=, =due_events=, =remove_event=,
-  =take_due_events=, =ScheduledEvent=), command recording (=start_recording=,
-  =is_recording=, =command_log=, =Command=) and =state_hash=.  =Viewer=, =Map::name_for=, =Map::province_name_for=,
+  =schedule_event=, =schedule_event_with_payload=, =cancel_events=,
+  =due_events=, =due_scheduled_events=, =remove_event=, =take_due_events=,
+  =take_due_scheduled_events=, =ScheduledEvent= with its optional =payload=),
+  command recording
+  (=start_recording=, =is_recording=, =command_log=, =Command=) and
+  =state_hash=.  =Viewer=, =Map::name_for=, =Map::province_name_for=,
   =province_endonym= and =province_exonym= resolve localized names.
 - =ScriptEngine::load_scenario= evaluates a rules file and calls =setup=;
   =ScriptEngine::load_rules= evaluates the rules module without calling
@@ -924,13 +1070,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.6.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.7.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
+| =--check cannot be used with run options= | Check mode only checks; it does not run, save, log or render | Remove =--ticks=, =--load=, =--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=, =--map-mode=, =--language= and =--as-realm= |
+| =check: N issue(s)= and exit status 1 | The checker found geometry or rule-key problems | Read the issue lines above; run =kortr DIR --check= again after the fix |
+| =rule script failed: ...= | Under =--check=, =rules.scm= failed to load, =setup= failed or the first =tick= failed | Fix the reported Scheme error or key; the same error would stop a normal run |
+| =rule key: callback ... uses ...= | A rules callback rejected a province or realm key during =setup= or the first tick | Fix the key in =rules.scm=; check the spelling against the map's province keys |
 | =log is for map `...`= or =log map size ... does not match= | The log was written for a different map | Replay it against the same =map.scm=, or use a log written for this map |
 | =line N: event-fired names event `...` for tick T, but it is not pending= | The log fires an event that is not scheduled at that point | Fix or regenerate the log; a replay never changes state when a command fails |
 | =campaign is not recording a command log= | =write_log_file= was called without =Campaign::start_recording= | Call =start_recording= on a fresh campaign before the first change, as =Scenario::run= does |
 | =unknown map mode `...`= | The =--map-mode= value is not one of the five names | Use =political=, =terrain=, =culture=, =religion= or =country= |
-| =scenario scheduled event `x` for tick N, but does not export an `event` procedure= | Rules scheduled an event but =(kortr scenario)= exports no =event= hook | Add an =(event name)= procedure and export =event=, or cancel the event in =rules.scm= |
+| =scenario scheduled event `x` for tick N, but does not export an `event` procedure= | Rules scheduled an event but =(kortr scenario)= exports no =event= hook | Add an =(event name [payload])= procedure and export =event=, or cancel the event in =rules.scm= |
 | =event `x` is scheduled for tick N, which is not after the saved tick M= | A save holds an event that is no longer in the future | Resume from a save made before that tick, or remove the event line |
 | =scenario does not define the (kortr scenario) module= | The rules file lacks =(define-module (kortr scenario) ...)= | Add the module definition; see the example above |
 | =scenario does not export a `setup` procedure= | The module does not export =setup=, or a reload file lacks it | Export =setup= from =(kortr scenario)= |

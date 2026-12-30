@@ -284,15 +284,9 @@ impl Scenario {
                         start: start_tick,
                         count: options.ticks,
                     })?;
-                campaign.set_tick(tick);
-                let fired = engine
-                    .dispatch_events(&mut campaign, tick)
-                    .map_err(RunError::Script)?;
+                let fired = step_tick(&engine, &mut campaign, tick).map_err(RunError::Script)?;
                 events_fired =
                     events_fired.saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
-                engine
-                    .run_tick(&mut campaign, tick)
-                    .map_err(RunError::Script)?;
             }
             ticks_run = options.ticks;
         }
@@ -360,6 +354,19 @@ impl Scenario {
 /// Combine optional realm perspective with the viewer's explicit language
 /// preferences.  The realm's language comes first; an unknown realm is an
 /// error rather than silently ignored.
+/// Set the clock, dispatch due events and run one tick hook.  The scenario
+/// runner and the checker probe share this order.
+pub(crate) fn step_tick(
+    engine: &ScriptEngine,
+    campaign: &mut Campaign,
+    tick: u32,
+) -> Result<usize, ScriptError> {
+    campaign.set_tick(tick);
+    let fired = engine.dispatch_events(campaign, tick)?;
+    engine.run_tick(campaign, tick)?;
+    Ok(fired)
+}
+
 fn resolve_viewer(campaign: &Campaign, options: &RunOptions) -> Result<Viewer, RunError> {
     let mut languages: Vec<String> = Vec::new();
     if let Some(realm_key) = &options.viewer_realm {

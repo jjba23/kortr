@@ -5,7 +5,7 @@
 
 [package]
 name = "kortr"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -65,4 +65,11 @@ harness = false
 [[test]]
 name = "replay"
 path = "tests/replay.rs"
+harness = false
+
+# Checking a scenario runs its rules in a throwaway campaign, so this
+# integration test also has its own main and process.
+[[test]]
+name = "check"
+path = "tests/check.rs"
 harness = false

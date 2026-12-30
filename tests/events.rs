@@ -82,15 +82,19 @@ const RULES: &str = r#"
   ;; Scheduling order is not firing order: tick 3 is scheduled before tick 2.
   (unless (schedule-event! 3 "festival")
     (error "could not schedule festival"))
-  (unless (schedule-event! 2 "plague")
+  (unless (schedule-event! 2 "plague" "north wind")
     (error "could not schedule plague"))
-  (unless (schedule-event! 3 "harvest")
+  (unless (schedule-event! 3 "harvest" "south field")
     (error "could not schedule harvest"))
   (unless (schedule-event! 2 "cancel-me")
     (error "could not schedule cancel-me"))
   (unless (equal? '((2 . "plague") (2 . "cancel-me") (3 . "festival") (3 . "harvest"))
                   (scheduled-events))
     (error "unexpected pending events" (scheduled-events)))
+  (unless (equal? '((2 "plague" "north wind") (2 "cancel-me" #f)
+                    (3 "festival" #f) (3 "harvest" "south field"))
+                  (scheduled-events-detailed))
+    (error "unexpected detailed pending events" (scheduled-events-detailed)))
 
   ;; Cancelling removes matching events and reports how many went away.
   (unless (= 1 (cancel-event! "cancel-me"))
@@ -111,6 +115,12 @@ const RULES: &str = r#"
     (error "scheduled an event with a bad name"))
   (unless (not (schedule-event! 2 7))
     (error "scheduled an event with a non-string name"))
+  (unless (not (schedule-event! 2 "plague" 7))
+    (error "scheduled an event with a non-string payload"))
+  (unless (not (schedule-event! 2 "plague" "a" "b"))
+    (error "scheduled an event with extra payload arguments"))
+  (unless (not (schedule-event! 0 "plague" "payload"))
+    (error "scheduled a payload event for the current tick"))
   (unless (not (schedule-event! "2" "plague"))
     (error "scheduled an event with a non-integer tick"))
   ;; Out-of-range exact integers answer #f like other bad arguments.
@@ -122,28 +132,40 @@ const RULES: &str = r#"
     (error "province-data-at accepted an out-of-range year"))
   (unless (equal? '((2 . "plague") (3 . "festival") (3 . "harvest"))
                   (scheduled-events))
-    (error "invalid schedules changed the queue" (scheduled-events))))
+    (error "invalid schedules changed the queue" (scheduled-events)))
+  (unless (equal? '((2 "plague" "north wind") (3 "festival" #f)
+                    (3 "harvest" "south field"))
+                  (scheduled-events-detailed))
+    (error "invalid schedules changed detailed events" (scheduled-events-detailed))))
 
-(define (event name)
+(define (event name . payload)
   (set! log (cons name log))
   (cond
     ((string=? name "plague")
+     (unless (equal? payload '("north wind"))
+       (error "plague payload missing" payload))
      ;; The clock is already at the event's tick, so the current tick is refused.
      (unless (not (schedule-event! 2 "same-tick"))
        (error "scheduled an event for the current tick inside a handler"))
      ;; A handler can schedule a new event for a later tick; it joins the
      ;; events already queued for that tick, after them.
-     (unless (schedule-event! 3 "consequence")
+     (unless (schedule-event! 3 "consequence" "after plague")
        (error "could not schedule consequence"))
      (unless (set-province-owner! "a" "red")
        (error "plague could not claim a")))
     ((string=? name "festival")
+     (unless (null? payload)
+       (error "festival should have no payload" payload))
      (unless (set-province-owner! "b" "red")
        (error "festival could not claim b")))
     ((string=? name "harvest")
+     (unless (equal? payload '("south field"))
+       (error "harvest payload missing" payload))
      (unless (set-province-owner! "c" "red")
        (error "harvest could not claim c")))
     ((string=? name "consequence")
+     (unless (equal? payload '("after plague"))
+       (error "consequence payload missing" payload))
      (unless (equal? "red" (province-owner "c"))
        (error "consequence ran before harvest")))
     (else
@@ -183,6 +205,33 @@ const RULES_WITH_EVENT: &str = r#"
     (error "unexpected event" name))
   (unless (set-province-owner! "a" "red")
     (error "ping could not claim a")))
+"#;
+
+const RULES_WITH_PAYLOAD_EVENT: &str = r#"
+(define-module (kortr scenario)
+  #:use-module (kortr engine)
+  #:export (setup event))
+(define (setup)
+  (unless (schedule-event! 1 "ping" "hello \"payload\" é")
+    (error "could not schedule payload ping")))
+(define (event name payload)
+  (unless (string=? name "ping")
+    (error "unexpected payload event" name))
+  (unless (string=? payload "hello \"payload\" é")
+    (error "wrong event payload" payload))
+  (unless (set-province-owner! "b" "red")
+    (error "ping could not claim b")))
+"#;
+
+const RULES_ONE_ARG_PAYLOAD: &str = r#"
+(define-module (kortr scenario)
+  #:use-module (kortr engine)
+  #:export (setup event))
+(define (setup)
+  (unless (schedule-event! 1 "ping" "payload")
+    (error "could not schedule payload ping")))
+(define (event name)
+  (set-province-owner! "a" "red"))
 "#;
 
 const RULES_WITHOUT_EVENT: &str = r#"
@@ -331,6 +380,85 @@ fn run_checks(root: &Path) -> Result<(), String> {
             .map_err(|error| format!("second dispatch_events failed: {error}"))?,
         0,
         "an event fires only once",
+    )?;
+
+    // 2b. A payload string reaches a two-argument event hook, and a pending
+    // event with a payload survives a save round-trip with the same hash.
+    let with_payload = root.join("with-payload");
+    write_scenario(&with_payload, RULES_WITH_PAYLOAD_EVENT)?;
+    let mut payload_campaign = Campaign::new(scenario.map().clone());
+    engine
+        .load_scenario(&mut payload_campaign, &with_payload.join("rules.scm"))
+        .map_err(|error| format!("load with-payload rules failed: {error}"))?;
+    check_eq(
+        payload_campaign.events().len(),
+        1,
+        "payload event after setup",
+    )?;
+    check_eq(
+        payload_campaign.events()[0].payload.as_deref(),
+        Some("hello \"payload\" é"),
+        "stored event payload",
+    )?;
+    let payload_save = save_text(&payload_campaign);
+    check(
+        payload_save.contains("event 1 ping \"hello \\\"payload\\\" é\"\n"),
+        format!("payload save line missing: {payload_save}"),
+    )?;
+    let mut payload_reloaded = Campaign::new(scenario.map().clone());
+    load_save(&mut payload_reloaded, &payload_save)
+        .map_err(|error| format!("payload save did not load: {error}"))?;
+    check_eq(
+        payload_reloaded.state_hash(),
+        payload_campaign.state_hash(),
+        "payload save hash",
+    )?;
+    check_eq(
+        payload_reloaded.events()[0].payload.as_deref(),
+        Some("hello \"payload\" é"),
+        "reloaded event payload",
+    )?;
+    payload_reloaded.set_tick(1);
+    check_eq(
+        engine
+            .dispatch_events(&mut payload_reloaded, 1)
+            .map_err(|error| format!("payload dispatch_events failed: {error}"))?,
+        1,
+        "dispatched payload events on tick 1",
+    )?;
+    let b = payload_reloaded
+        .map()
+        .id_of("b")
+        .ok_or_else(|| "map has no b province".to_owned())?;
+    check_eq(
+        payload_reloaded.owner_key(b),
+        Some("red"),
+        "payload event hook claimed b",
+    )?;
+
+    // 2c. A payload event sent to a one-argument hook gets a clear hint and
+    // stays pending.
+    let one_arg = root.join("one-arg-payload");
+    write_scenario(&one_arg, RULES_ONE_ARG_PAYLOAD)?;
+    let mut one_arg_campaign = Campaign::new(scenario.map().clone());
+    engine
+        .load_scenario(&mut one_arg_campaign, &one_arg.join("rules.scm"))
+        .map_err(|error| format!("load one-arg rules failed: {error}"))?;
+    one_arg_campaign.set_tick(1);
+    let error = engine
+        .dispatch_events(&mut one_arg_campaign, 1)
+        .err()
+        .ok_or_else(|| "a payload event with a one-argument hook was accepted".to_owned())?;
+    check(
+        error
+            .to_string()
+            .contains("must accept two arguments or a rest argument"),
+        format!("payload arity error lacks a hint: {error}"),
+    )?;
+    check_eq(
+        one_arg_campaign.events().len(),
+        1,
+        "a failed payload hook leaves its event pending",
     )?;
 
     // 3. A due event without an `event` export is a clear error, and

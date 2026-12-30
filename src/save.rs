@@ -20,6 +20,7 @@
 //! provinces 15
 //! tick 2
 //! event 3 harvest
+//! event 4 festival "north field"
 //! realm frisia "#3f7fd1"
 //! realm holland "#cb5946"
 //! owner groningen frisia
@@ -27,7 +28,9 @@
 //! ```
 //!
 //! Version 2 adds `event TICK NAME` lines for events scheduled for future
-//! ticks.  Version 1 saves still load; they simply have no pending events.
+//! ticks.  A pending event with a payload writes a quoted fourth token:
+//! `event TICK NAME "PAYLOAD"`.  Old version 2 saves without payloads and
+//! version 1 saves still load; version 1 saves simply have no pending events.
 //!
 //! Saves share the map format's lexical rules: blank lines, `#` comments,
 //! quoted strings with `\"` and `\\`, and bare ASCII keys.  Colours are quoted
@@ -93,15 +96,16 @@ impl std::error::Error for SaveError {}
 struct ParsedSave {
     realms: Vec<(String, Option<Rgb>, Option<String>)>,
     owners: Vec<Option<String>>,
-    events: Vec<(usize, u32, String)>,
+    events: Vec<(usize, u32, String, Option<String>)>,
     tick: u32,
 }
 
 /// Serialise a campaign to the `kortr-save 2` text format.
 ///
-/// The output is deterministic: pending events follow firing order, realms
-/// follow the campaign's realm order, owned provinces follow map order, and
-/// map names are quoted with the same escapes the map parser accepts.
+/// The output is deterministic: pending events follow firing order (payloads
+/// are quoted strings), realms follow the campaign's realm order, owned
+/// provinces follow map order, and map names are quoted with the same escapes
+/// the map parser accepts.
 pub fn save_text(campaign: &Campaign) -> String {
     let map = campaign.map();
     let mut out = String::new();
@@ -113,7 +117,11 @@ pub fn save_text(campaign: &Campaign) -> String {
     let _ = writeln!(out, "tick {}", campaign.tick());
 
     for event in campaign.events() {
-        let _ = writeln!(out, "event {} {}", event.tick, event.name);
+        let _ = writeln!(
+            out,
+            "{}",
+            format_event_line(event.tick, &event.name, event.payload.as_deref())
+        );
     }
 
     for realm in campaign.realms() {
@@ -173,7 +181,7 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
     let mut seen_size = false;
     let mut seen_provinces = false;
     let mut tick: Option<u32> = None;
-    let mut events: Vec<(usize, u32, String)> = Vec::new();
+    let mut events: Vec<(usize, u32, String, Option<String>)> = Vec::new();
     let mut realms: Vec<(String, Option<Rgb>, Option<String>)> = Vec::new();
     let mut declared_realms: HashSet<String> = HashSet::new();
     let mut realm_languages: Vec<(usize, String, String)> = Vec::new();
@@ -292,20 +300,9 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
                 if save_version < 2 {
                     return Err(SaveError::at(line, "event lines need `kortr-save 2`"));
                 }
-                if tokens.len() != 3 {
-                    return Err(SaveError::at(line, "event needs TICK and NAME"));
-                }
-                let event_tick = parse_whole_u32(&tokens[1], line, "event tick")?;
-                let name = &tokens[2];
-                if !is_valid_key(name) {
-                    return Err(SaveError::at(
-                        line,
-                        format!(
-                            "invalid event name `{name}` (use 1-64 ASCII letters, digits, `_` or `-`)"
-                        ),
-                    ));
-                }
-                events.push((line, event_tick, name.clone()));
+                let (event_tick, name, payload) =
+                    parse_event_tokens(&tokens).map_err(|message| SaveError::at(line, message))?;
+                events.push((line, event_tick, name, payload));
             }
             "realm" => {
                 if tokens.len() != 2 && tokens.len() != 3 {
@@ -422,7 +419,7 @@ fn parse_save(map: &Map, source: &str) -> Result<ParsedSave, SaveError> {
     };
 
     // Pending events must still be in the future for the saved clock.
-    for (line, event_tick, name) in &events {
+    for (line, event_tick, name, _) in &events {
         if *event_tick <= tick {
             return Err(SaveError::at(
                 *line,
@@ -504,9 +501,9 @@ fn apply_save(campaign: &mut Campaign, parsed: ParsedSave) -> Result<(), SaveErr
 
     campaign.set_tick(parsed.tick);
 
-    for (line, event_tick, name) in parsed.events {
+    for (line, event_tick, name, payload) in parsed.events {
         campaign
-            .schedule_event(event_tick, &name)
+            .schedule_event_with_payload(event_tick, &name, payload.as_deref())
             .map_err(|error| SaveError::at(line, error.to_string()))?;
     }
 
@@ -554,6 +551,7 @@ pub(crate) fn tokenize(line: &str) -> Result<Vec<String>, String> {
                         Some('\\') => token.push('\\'),
                         Some('n') => token.push('\n'),
                         Some('t') => token.push('\t'),
+                        Some('r') => token.push('\r'),
                         Some(other) => {
                             token.push('\\');
                             token.push(other);
@@ -594,7 +592,38 @@ pub(crate) fn tokenize(line: &str) -> Result<Vec<String>, String> {
     Ok(tokens)
 }
 
-/// Quote text for the save and log tokenizer, escaping the four sequences it
+/// Format one `event TICK NAME ["PAYLOAD"]` save or log line without its
+/// trailing newline.  Payloads are always quoted so spaces, escapes and an
+/// empty payload round-trip through the shared tokenizer.
+pub(crate) fn format_event_line(tick: u32, name: &str, payload: Option<&str>) -> String {
+    match payload {
+        Some(payload) => format!("event {tick} {name} {}", quote(payload)),
+        None => format!("event {tick} {name}"),
+    }
+}
+
+/// Parse the tokens of an `event` save or log line after the directive check.
+/// The caller adds its own line-number wrapper, so both formats share the
+/// exact arity, tick and name rules and error wording.
+pub(crate) fn parse_event_tokens(
+    tokens: &[String],
+) -> Result<(u32, String, Option<String>), String> {
+    if tokens.len() != 3 && tokens.len() != 4 {
+        return Err("event needs TICK, NAME and an optional PAYLOAD".to_owned());
+    }
+    let tick = tokens[1]
+        .parse::<u32>()
+        .map_err(|_| format!("event tick `{}` is not a whole number", tokens[1]))?;
+    let name = &tokens[2];
+    if !is_valid_key(name) {
+        return Err(format!(
+            "invalid event name `{name}` (use 1-64 ASCII letters, digits, `_` or `-`)"
+        ));
+    }
+    Ok((tick, name.clone(), tokens.get(3).cloned()))
+}
+
+/// Quote text for the save and log tokenizer, escaping the five sequences it
 /// understands inside a string.
 pub(crate) fn quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -605,6 +634,7 @@ pub(crate) fn quote(text: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
             other => out.push(other),
         }
     }
@@ -702,6 +732,58 @@ mod tests {
             .map(|event| (event.tick, event.name.as_str()))
             .collect();
         assert_eq!(events, vec![(8, "plague"), (9, "harvest"), (9, "festival")]);
+    }
+
+    #[test]
+    fn round_trips_event_payloads_and_keeps_old_event_lines_loading() {
+        let map = tiny_map();
+        let mut campaign = Campaign::new(map.clone());
+        campaign.set_tick(3);
+        campaign
+            .schedule_event_with_payload(4, "quoted", Some("line \"one\"\n\ttwo\r\\é"))
+            .unwrap();
+        campaign
+            .schedule_event_with_payload(5, "empty", Some(""))
+            .unwrap();
+        campaign.schedule_event(6, "plain").unwrap();
+
+        let text = save_text(&campaign);
+        assert!(
+            text.contains(
+                "event 4 quoted \"line \\\"one\\\"\\n\\ttwo\\r\\\\é\"\nevent 5 empty \"\"\nevent 6 plain\n"
+            ),
+            "{text}"
+        );
+
+        let mut loaded = Campaign::new(map.clone());
+        load_save(&mut loaded, &text).unwrap();
+        assert_eq!(loaded.state_hash(), campaign.state_hash());
+        let events: Vec<(u32, &str, Option<&str>)> = loaded
+            .events()
+            .iter()
+            .map(|event| (event.tick, event.name.as_str(), event.payload.as_deref()))
+            .collect();
+        assert_eq!(
+            events,
+            vec![
+                (4, "quoted", Some("line \"one\"\n\ttwo\r\\é")),
+                (5, "empty", Some("")),
+                (6, "plain", None),
+            ]
+        );
+        assert_eq!(save_text(&loaded), text);
+
+        // An older version 2 save without payload tokens still loads.
+        let old = "kortr-save 2\n\
+                   map \"Tiny\"\n\
+                   size 20 10\n\
+                   provinces 2\n\
+                   tick 3\n\
+                   event 4 harvest\n";
+        let mut old_loaded = Campaign::new(map);
+        load_save(&mut old_loaded, old).unwrap();
+        assert_eq!(old_loaded.events().len(), 1);
+        assert_eq!(old_loaded.events()[0].payload, None);
     }
 
     #[test]
@@ -901,9 +983,19 @@ mod tests {
                 "event lines need `kortr-save 2`",
             ),
             (
+                "kortr-save 1\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1 harvest \"x\"\n",
+                Some(6),
+                "event lines need `kortr-save 2`",
+            ),
+            (
                 "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1\n",
                 Some(6),
-                "event needs TICK and NAME",
+                "event needs TICK, NAME and an optional PAYLOAD",
+            ),
+            (
+                "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent 1 harvest \"x\" extra\n",
+                Some(6),
+                "event needs TICK, NAME and an optional PAYLOAD",
             ),
             (
                 "kortr-save 2\nmap \"Tiny\"\nsize 20 10\nprovinces 2\ntick 0\nevent tomorrow harvest\n",

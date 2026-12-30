@@ -77,16 +77,22 @@ const RULES: &str = r##"
   (set-realm-color! "red" "#cb5946")
   (set-realm-language! "red" "NL_nl")
   (schedule-event! 1 "plague")
-  (schedule-event! 2 "harvest")
+  (schedule-event! 2 "harvest" "south field")
   (schedule-event! 2 "cancel-me"))
-(define (event name)
+(define (event name . payload)
   (cond
     ((string=? name "plague")
+     (unless (null? payload)
+       (error "plague should have no payload" payload))
      (set-province-owner! "a" "red")
-     (schedule-event! 3 "consequence"))
+     (schedule-event! 3 "consequence" "after plague"))
     ((string=? name "harvest")
+     (unless (equal? payload '("south field"))
+       (error "harvest payload missing" payload))
      (set-province-owner! "b" "red"))
     ((string=? name "consequence")
+     (unless (equal? payload '("after plague"))
+       (error "consequence payload missing" payload))
      (set-province-owner! "c" "red"))
     (else
      (error "unexpected event" name))))
@@ -254,11 +260,11 @@ fn run_checks(root: &Path) -> Result<(), String> {
                         realm-color red \"#cb5946\"\n\
                         realm-language red nl-nl\n\
                         event 1 plague\n\
-                        event 2 harvest\n\
+                        event 2 harvest \"south field\"\n\
                         event 2 cancel-me\n\
                         tick 1\n\
                         owner a red\n\
-                        event 3 consequence\n\
+                        event 3 consequence \"after plague\"\n\
                         event-fired 1 plague\n\
                         cancel-event cancel-me\n\
                         owner c blue\n\
@@ -405,7 +411,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
         .schedule_event(5, "harvest")
         .map_err(|error| error.to_string())?;
     start
-        .schedule_event(7, "later")
+        .schedule_event_with_payload(7, "later", Some("from the north"))
         .map_err(|error| error.to_string())?;
     save_to_file(&start, &start_save).map_err(|error| error.to_string())?;
 
@@ -455,7 +461,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
                                owner a red\n\
                                tick 4\n\
                                event 5 harvest\n\
-                               event 7 later\n\
+                               event 7 later \"from the north\"\n\
                                tick 5\n\
                                owner b red\n\
                                event-fired 5 harvest\n\
@@ -483,12 +489,16 @@ fn run_checks(root: &Path) -> Result<(), String> {
         resumed.state_hash,
         "state hash from the resumed log",
     )?;
-    let pending: Vec<(u32, &str)> = resumed_fresh
+    let pending: Vec<(u32, &str, Option<&str>)> = resumed_fresh
         .events()
         .iter()
-        .map(|event| (event.tick, event.name.as_str()))
+        .map(|event| (event.tick, event.name.as_str(), event.payload.as_deref()))
         .collect();
-    check_eq(pending, vec![(7, "later")], "pending events after replay")?;
+    check_eq(
+        pending,
+        vec![(7, "later", Some("from the north"))],
+        "pending events after replay",
+    )?;
 
     // The resumed log also replays through Scenario::run without rules.
     let mut resume_replay_options = base_options();

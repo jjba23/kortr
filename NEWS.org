@@ -10,6 +10,87 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.7.0 — 2026-12-30
+
+The worked example now covers the whole of the Netherlands, Belgium,
+Luxembourg, Denmark and Germany, with complete geography from the Eurostat
+GISCO NUTS 2021 level-2 regions, islands, enclaves, localised names, cities and
+dated history.  The release also adds polygon holes and enclaves, optional event
+payloads, a map checker and a refreshed 36-frame README demo GIF.
+
+** Added
+
+- *Complete Low Countries geography*: =examples/demo/map.scm= now has 72
+  provinces (67 land and five sea zones): the twelve Dutch provinces, eleven
+  Belgian NUTS 2021 regions, Luxembourg, the five Danish regions and the 38
+  German NUTS 2021 regions.  All outlines come from one GISCO NUTS 2021
+  projection and share complete edges across every international border.
+  Coastal islands and detached land (Texel, the Wadden islands, Zeeland, Rügen,
+  Sylt, Fehmarn, Bornholm, Funen, Zealand, Lolland, Falster, Møn and others)
+  are extra rings of their provinces.  Five sea zones (=north_sea=,
+  =wadden_sea=, =skagerrak=, =kattegat=, =baltic_sea=) lie under the land.
+- *Metadata for every province*: English default names, own-language endonyms
+  (Dutch, French, Frisian, German, Luxembourgish and Danish as appropriate),
+  Dutch/French/German/Danish exonyms, four major cities per land province, and
+  three historical eras from antiquity to 1829.  The existing Dutch and Belgian
+  province keys, names, data and geometry are unchanged.
+- *Islands and enclaves*: the demo uses =hole= forms for Berlin in Brandenburg
+  and a small Bremen exclave ring in Lüneburg alongside Brussels in Flemish
+  Brabant and the Antwerp exclave ring in Noord-Brabant.  These enclave and
+  exclave rings are filled by later provinces with the same ring, so shared
+  hole edges create neighbours without a link.
+- *Polygon holes*: provinces accept repeatable =(hole x y ...)= forms.  A hole
+  must lie strictly inside one outer ring and cannot touch, cross or nest.  The
+  renderer skips holes, topology connects an enclave that shares the hole ring,
+  and the map checker understands them.
+- *Map checker*: =kortr DIR --check= checks a scenario without ticking or
+  writing files.  It reports gaps, overlaps (an earlier sea zone under land is
+  allowed, and every pair in a multi-way overlap is listed), provinces outside
+  the largest neighbour group, land neighbours without an edge or link, and
+  province or realm keys rejected by =rules.scm=.  Exit status is 0 when clean,
+  1 when issues are found and 2 on errors.  Rust entry points are =Map::check=,
+  =check_map=, =Scenario::check=, =CheckReport=, =CheckIssue= and =KeyProblem=.
+- *Optional event payloads*: =(schedule-event! tick name payload)=,
+  =(scheduled-events-detailed)=, =Campaign::schedule_event_with_payload=,
+  =due_scheduled_events= and =take_due_scheduled_events=.  The =event= hook
+  receives the payload string as a second argument; events without a payload
+  keep calling one-argument hooks.  Payloads are stored in saves, logs and the
+  state hash.
+- *Keyword-argument map helpers*: the demo =map.scm= builds its definitions
+  with Scheme helpers that take =#:name= style keyword arguments, so each
+  province reads as named fields.  The sandboxed map loader still supports
+  quoted ='(map ...)= data and the Rust fast path.
+- *README demo GIF*: =docs/demo.gif= now has 36 frames for setup and ticks 0–35
+  at 650×844 with tick captions, and =docs/demo.png= is the tick-35 still at
+  1170×1440.
+
+** Changed
+
+- Save format is now =kortr-save 2=.  Version 1 saves and older version 2
+  saves without event payloads still load.  Event lines with a payload require
+  version 2.
+- The state hash tag is now =kortr-state-3=, covering event payloads; hashes
+  differ from 0.6.0 even for campaigns without payloads.
+- =ScheduledEvent= has a public =payload: Option<String>= field.
+- Command logs stay =kortr-log 1=; =event= lines gain an optional quoted
+  payload token, and old logs still parse.
+- The demo rules now describe the 35-tick story that fills all 67 land
+  provinces.  Rules behaviour for the Dutch and Belgian provinces is unchanged.
+- The crate version is 0.7.0.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
+  =cargo test --locked= pass: 84 unit tests (79 library plus 5 CLI) and six
+  integration processes (=script=, =scenario=, =resume=, =events=, =replay= and
+  =check=).
+- =kortr examples/demo --check= reports 72 provinces and =check: ok=.
+- The demo at tick 2 reports 13 owned provinces and state
+  =9e3b0789c00e4945=; at tick 35 it reports 67 owned provinces and state
+  =7456e6528788a02c=.
+
 * 0.6.0 — 2026-12-30
 
 Campaigns can now record every state change as a readable command log and

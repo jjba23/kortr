@@ -7,9 +7,9 @@
 //!
 //! A campaign with recording enabled captures each successful state change
 //! as a [`Command`]: the clock, province owners, realm colours and languages,
-//! scheduled events, cancelled events and fired events.  The log names
-//! provinces and realms by their stable keys, never by array index, so a log
-//! replays on any copy of the same map.
+//! scheduled events with optional payloads, cancelled events and fired events.
+//! The log names provinces and realms by their stable keys, never by array
+//! index, so a log replays on any copy of the same map.
 //!
 //! ```text
 //! kortr-log 1
@@ -18,6 +18,7 @@
 //! provinces 15
 //! realm-color frisia "#3f7fd1"
 //! event 2 harvest
+//! event 3 festival "north field"
 //! tick 1
 //! owner groningen frisia
 //! tick 2
@@ -45,7 +46,7 @@ use std::path::Path;
 
 use crate::campaign::{Campaign, Rgb};
 use crate::map::{Map, is_valid_key, is_valid_language_tag, normalize_language_tag};
-use crate::save::{quote, tokenize};
+use crate::save::{format_event_line, parse_event_tokens, quote, tokenize};
 
 /// The command log format version written by this build.
 pub const LOG_FORMAT_VERSION: u32 = 1;
@@ -61,8 +62,13 @@ pub enum Command {
     RealmColor { realm: String, color: Rgb },
     /// A realm's preferred language was set, already in canonical form.
     RealmLanguage { realm: String, language: String },
-    /// A named event was scheduled for a future tick.
-    ScheduleEvent { tick: u32, name: String },
+    /// A named event was scheduled for a future tick, with an optional
+    /// payload string.
+    ScheduleEvent {
+        tick: u32,
+        name: String,
+        payload: Option<String>,
+    },
     /// Every pending event with this name was cancelled.
     CancelEvents { name: String },
     /// One pending event was removed because it fired.
@@ -136,7 +142,15 @@ fn write_command(out: &mut String, command: &Command) {
         Command::RealmLanguage { realm, language } => {
             writeln!(out, "realm-language {realm} {language}")
         }
-        Command::ScheduleEvent { tick, name } => writeln!(out, "event {tick} {name}"),
+        Command::ScheduleEvent {
+            tick,
+            name,
+            payload,
+        } => writeln!(
+            out,
+            "{}",
+            format_event_line(*tick, name, payload.as_deref())
+        ),
         Command::CancelEvents { name } => writeln!(out, "cancel-event {name}"),
         Command::EventFired { tick, name } => writeln!(out, "event-fired {tick} {name}"),
     };
@@ -438,12 +452,12 @@ fn parse_command(
             })
         }
         "event" => {
-            expect_tokens(tokens, 3, line, "event needs TICK and NAME")?;
-            let tick = parse_whole_u32(&tokens[1], line, "event tick")?;
-            check_key(&tokens[2], line, "event name")?;
+            let (tick, name, payload) =
+                parse_event_tokens(tokens).map_err(|message| LogError::at(line, message))?;
             Ok(Command::ScheduleEvent {
                 tick,
-                name: tokens[2].clone(),
+                name,
+                payload,
             })
         }
         "cancel-event" => {
@@ -491,8 +505,12 @@ fn apply_command(campaign: &mut Campaign, command: &Command) -> Result<(), Strin
         Command::RealmLanguage { realm, language } => campaign
             .set_realm_language(realm, language)
             .map_err(|error| error.to_string()),
-        Command::ScheduleEvent { tick, name } => campaign
-            .schedule_event(*tick, name)
+        Command::ScheduleEvent {
+            tick,
+            name,
+            payload,
+        } => campaign
+            .schedule_event_with_payload(*tick, name, payload.as_deref())
             .map_err(|error| error.to_string()),
         Command::CancelEvents { name } => {
             campaign.cancel_events(name);
@@ -644,15 +662,18 @@ mod tests {
                 },
                 Command::ScheduleEvent {
                     tick: 2,
-                    name: "plague".to_owned()
+                    name: "plague".to_owned(),
+                    payload: None
                 },
                 Command::ScheduleEvent {
                     tick: 2,
-                    name: "cancel-me".to_owned()
+                    name: "cancel-me".to_owned(),
+                    payload: None
                 },
                 Command::ScheduleEvent {
                     tick: 3,
-                    name: "harvest".to_owned()
+                    name: "harvest".to_owned(),
+                    payload: None
                 },
                 Command::CancelEvents {
                     name: "cancel-me".to_owned()
@@ -692,6 +713,46 @@ mod tests {
             replayed.realm_by_key("red").unwrap().color,
             Some(Rgb::new(0x11, 0x22, 0x33))
         );
+    }
+
+    #[test]
+    fn replays_event_payloads_and_keeps_old_logs_loading() {
+        let map = tiny_map();
+        let mut campaign = Campaign::new(map.clone());
+        campaign.start_recording();
+        campaign
+            .schedule_event_with_payload(2, "harvest", Some("north \"field\"\nline\r\\é"))
+            .unwrap();
+        campaign
+            .schedule_event_with_payload(3, "empty", Some(""))
+            .unwrap();
+        campaign.schedule_event(4, "plain").unwrap();
+        let text = campaign.command_log().text();
+        assert!(
+            text.contains(
+                "event 2 harvest \"north \\\"field\\\"\\nline\\r\\\\é\"\nevent 3 empty \"\"\nevent 4 plain\n"
+            ),
+            "{text}"
+        );
+        let mut replayed = Campaign::new(map.clone());
+        apply_log(&mut replayed, &text).unwrap();
+        assert_eq!(replayed.state_hash(), campaign.state_hash());
+        let payloads: Vec<Option<&str>> = replayed
+            .events()
+            .iter()
+            .map(|event| event.payload.as_deref())
+            .collect();
+        assert_eq!(
+            payloads,
+            vec![Some("north \"field\"\nline\r\\é"), Some(""), None]
+        );
+
+        // An old log without payload tokens still replays.
+        let old = format!("{}event 2 harvest\n", header(&map));
+        let mut old_replayed = Campaign::new(map);
+        apply_log(&mut old_replayed, &old).unwrap();
+        assert_eq!(old_replayed.events().len(), 1);
+        assert_eq!(old_replayed.events()[0].payload, None);
     }
 
     #[test]
@@ -933,7 +994,14 @@ mod tests {
                 "event 2 \"bad name\"\n",
                 "line 5: invalid event name `bad name`",
             ),
-            ("event 2\n", "line 5: event needs TICK and NAME"),
+            (
+                "event 2\n",
+                "line 5: event needs TICK, NAME and an optional PAYLOAD",
+            ),
+            (
+                "event 2 harvest \"x\" extra\n",
+                "line 5: event needs TICK, NAME and an optional PAYLOAD",
+            ),
             (
                 "cancel-event \"bad name\"\n",
                 "line 5: invalid event name `bad name`",

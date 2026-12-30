@@ -76,12 +76,15 @@ pub struct Realm {
 }
 
 /// One event waiting for a future tick.  The scenario runner delivers the
-/// event's name to the scenario's `event` procedure when the clock reaches
-/// `tick`.
+/// event's name, and its payload string when one is present, to the scenario's
+/// `event` procedure when the clock reaches `tick`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduledEvent {
     pub tick: u32,
     pub name: String,
+    /// Optional string carried by the event.  Any UTF-8 text is allowed,
+    /// including empty text; `None` means the event has no payload.
+    pub payload: Option<String>,
 }
 
 /// A campaign that does not fit its map or the key rules.
@@ -127,7 +130,7 @@ impl std::error::Error for CampaignError {}
 /// on Rust's randomly seeded hasher or on map lookup order.
 const STATE_HASH_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const STATE_HASH_PRIME: u64 = 0x0000_0100_0000_01b3;
-const STATE_HASH_TAG: &[u8] = b"kortr-state-2";
+const STATE_HASH_TAG: &[u8] = b"kortr-state-3";
 
 /// Mutable campaign state for one map.
 #[derive(Debug, Clone)]
@@ -252,11 +255,24 @@ impl Campaign {
         &self.events
     }
 
-    /// Schedule `name` for a future `tick`.  The tick must be after the
-    /// current campaign clock; scheduling for the current or a past tick is
-    /// an error.  Events on the same tick fire in the order they were
-    /// scheduled.  Scheduling the same name twice adds two events.
+    /// Schedule `name` for a future `tick` without a payload.  The tick must
+    /// be after the current campaign clock; scheduling for the current or a
+    /// past tick is an error.  Events on the same tick fire in the order they
+    /// were scheduled.  Scheduling the same name twice adds two events.
     pub fn schedule_event(&mut self, tick: u32, name: &str) -> Result<(), CampaignError> {
+        self.schedule_event_with_payload(tick, name, None)
+    }
+
+    /// Schedule `name` for a future `tick` with an optional payload string.
+    /// The payload is kept in saves, logs and the state hash, and the scenario
+    /// runner passes it to the `event` hook after the name.  Any UTF-8 text is
+    /// allowed, including empty text; `None` means no payload.
+    pub fn schedule_event_with_payload(
+        &mut self,
+        tick: u32,
+        name: &str,
+        payload: Option<&str>,
+    ) -> Result<(), CampaignError> {
         if !is_valid_key(name) {
             return Err(CampaignError::InvalidEventName(name.to_owned()));
         }
@@ -275,11 +291,13 @@ impl Campaign {
             ScheduledEvent {
                 tick,
                 name: name.to_owned(),
+                payload: payload.map(str::to_owned),
             },
         );
         self.record(Command::ScheduleEvent {
             tick,
             name: name.to_owned(),
+            payload: payload.map(str::to_owned),
         });
         Ok(())
     }
@@ -300,12 +318,22 @@ impl Campaign {
     }
 
     /// The names of every event scheduled for `tick`, in firing order,
-    /// without changing the queue.
+    /// without changing the queue.  Use [`Campaign::due_scheduled_events`] to
+    /// include payloads.
     pub fn due_events(&self, tick: u32) -> Vec<String> {
+        self.due_scheduled_events(tick)
+            .into_iter()
+            .map(|event| event.name)
+            .collect()
+    }
+
+    /// Every event scheduled for `tick`, in firing order, without changing
+    /// the queue, including each event's optional payload.
+    pub fn due_scheduled_events(&self, tick: u32) -> Vec<ScheduledEvent> {
         self.events
             .iter()
             .filter(|event| event.tick == tick)
-            .map(|event| event.name.clone())
+            .cloned()
             .collect()
     }
 
@@ -329,37 +357,48 @@ impl Campaign {
         true
     }
 
-    /// Remove and return, in firing order, the names of every event
-    /// scheduled for `tick`.  Useful for runners and tests that consume a
-    /// whole tick's events at once.  Each removed event is recorded as an
-    /// `EventFired` command when recording is enabled.
-    pub fn take_due_events(&mut self, tick: u32) -> Vec<String> {
+    /// Remove and return, in firing order, the events scheduled for `tick`,
+    /// including their optional payloads.  Each removed event is recorded as
+    /// an `EventFired` command when recording is enabled.
+    pub fn take_due_scheduled_events(&mut self, tick: u32) -> Vec<ScheduledEvent> {
         let mut due = Vec::new();
         self.events.retain(|event| {
             if event.tick == tick {
-                due.push(event.name.clone());
+                due.push(event.clone());
                 false
             } else {
                 true
             }
         });
-        for name in &due {
+        for event in &due {
             self.record(Command::EventFired {
                 tick,
-                name: name.clone(),
+                name: event.name.clone(),
             });
         }
         due
     }
 
+    /// Remove and return, in firing order, the names of every event
+    /// scheduled for `tick`.  Useful for runners and tests that consume a
+    /// whole tick's events at once.  Each removed event is recorded as an
+    /// `EventFired` command when recording is enabled.  Use
+    /// [`Campaign::take_due_scheduled_events`] to keep payloads.
+    pub fn take_due_events(&mut self, tick: u32) -> Vec<String> {
+        self.take_due_scheduled_events(tick)
+            .into_iter()
+            .map(|event| event.name)
+            .collect()
+    }
+
     /// A deterministic 64-bit hash of the changeable campaign state.
     ///
     /// The hash covers the map identity, the tick, every realm with its
-    /// colour and language, every pending event in firing order, and every
-    /// province's owner.  Realms are hashed in sorted key order and provinces
-    /// in map order, so the same logical state hashes the same no matter
-    /// which realm was interned first.  Same commands therefore produce the
-    /// same hash on every machine.
+    /// colour and language, every pending event in firing order (tick, name
+    /// and optional payload), and every province's owner.  Realms are hashed
+    /// in sorted key order and provinces in map order, so the same logical
+    /// state hashes the same no matter which realm was interned first.  Same
+    /// commands therefore produce the same hash on every machine.
     pub fn state_hash(&self) -> u64 {
         let mut hash = STATE_HASH_OFFSET;
         hash_bytes(&mut hash, STATE_HASH_TAG);
@@ -392,6 +431,13 @@ impl Campaign {
         for event in &self.events {
             hash_u32(&mut hash, event.tick);
             hash_text(&mut hash, &event.name);
+            match event.payload.as_deref() {
+                Some(payload) => {
+                    hash_bytes(&mut hash, &[1]);
+                    hash_text(&mut hash, payload);
+                }
+                None => hash_bytes(&mut hash, &[0]),
+            }
         }
 
         for province in self.map.provinces() {
@@ -695,6 +741,81 @@ mod tests {
         campaign.clear();
         assert!(campaign.events().is_empty());
         assert_eq!(campaign.state_hash(), initial);
+    }
+
+    #[test]
+    fn carries_event_payloads_in_the_queue_and_state_hash() {
+        let mut campaign = Campaign::new(tiny_map());
+        campaign.set_tick(1);
+        campaign.schedule_event(4, "plain").unwrap();
+        campaign
+            .schedule_event_with_payload(2, "plague", Some("north wind"))
+            .unwrap();
+        campaign
+            .schedule_event_with_payload(2, "plague", Some("south wind"))
+            .unwrap();
+        campaign
+            .schedule_event_with_payload(3, "empty", Some(""))
+            .unwrap();
+        let events: Vec<(u32, &str, Option<&str>)> = campaign
+            .events()
+            .iter()
+            .map(|event| (event.tick, event.name.as_str(), event.payload.as_deref()))
+            .collect();
+        assert_eq!(
+            events,
+            vec![
+                (2, "plague", Some("north wind")),
+                (2, "plague", Some("south wind")),
+                (3, "empty", Some("")),
+                (4, "plain", None),
+            ]
+        );
+        assert_eq!(
+            campaign.due_events(2),
+            vec!["plague".to_owned(), "plague".to_owned()]
+        );
+        let due = campaign.due_scheduled_events(2);
+        assert_eq!(due.len(), 2);
+        assert_eq!(due[0].payload.as_deref(), Some("north wind"));
+        assert_eq!(due[1].payload.as_deref(), Some("south wind"));
+        assert!(campaign.due_scheduled_events(9).is_empty());
+
+        let hashed = campaign.state_hash();
+        let mut no_payload = Campaign::new(tiny_map());
+        no_payload.set_tick(1);
+        no_payload.schedule_event(2, "plague").unwrap();
+        assert_ne!(hashed, no_payload.state_hash());
+        let mut empty_payload = Campaign::new(tiny_map());
+        empty_payload.set_tick(1);
+        empty_payload
+            .schedule_event_with_payload(2, "plague", Some(""))
+            .unwrap();
+        assert_ne!(empty_payload.state_hash(), no_payload.state_hash());
+        let mut same = Campaign::new(tiny_map());
+        same.set_tick(1);
+        same.schedule_event(4, "plain").unwrap();
+        same.schedule_event_with_payload(2, "plague", Some("north wind"))
+            .unwrap();
+        same.schedule_event_with_payload(2, "plague", Some("south wind"))
+            .unwrap();
+        same.schedule_event_with_payload(3, "empty", Some(""))
+            .unwrap();
+        assert_eq!(same.state_hash(), hashed);
+        let taken = same.take_due_scheduled_events(2);
+        assert_eq!(taken.len(), 2);
+        assert_eq!(taken[0].name, "plague");
+        assert_eq!(taken[0].payload.as_deref(), Some("north wind"));
+        assert_eq!(taken[1].payload.as_deref(), Some("south wind"));
+        assert_eq!(
+            same.take_due_events(3),
+            vec!["empty".to_owned()],
+            "take_due_events keeps returning names"
+        );
+        same.set_tick(5);
+        same.clear();
+        assert!(same.events().is_empty());
+        assert_ne!(same.state_hash(), hashed);
     }
 
     #[test]

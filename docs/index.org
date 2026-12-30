@@ -28,19 +28,25 @@ colours and what each tick does.  This page is the map of the documentation.
 * The short version
 
 - *Maps* are Scheme/Lisp data: =map.scm= is a quoted =(map ...)= form holding
-  provinces, polygons, localised names, own languages, date-aware province data
+  provinces, polygons and holes, localised names, own languages, date-aware province data
   (country, culture, religion, inhabitants, cities/municipalities/counties),
   historical eras and =link= forms.  Map programs are evaluated in a pure Guile
-  sandbox (helpers, macros, SRFI-1 and match; no file/network/process/clock or
-  random bindings) and their final value is validated by Rust; a static quoted
-  datum keeps a fast line-numbered Rust reader.  Up to 65,535 provinces are
-  supported.
+  sandbox (helpers, Guile keyword arguments, macros, SRFI-1 and match; no
+  file/network/process/clock or random bindings) and their final value is
+  validated by Rust; a static quoted datum keeps a fast line-numbered Rust
+  reader.  Up to 65,535 provinces are supported.  The demo's helpers use
+  keyword arguments (=#:name= style) so definitions read as named fields.
+- *Map checking*: =kortr DIR --check= (or =Map::check= / =Scenario::check= in
+  Rust) reports gaps, overlaps, unreachable provinces, missing neighbours and
+  province or realm keys rejected by the rules.  It exits 0 when clean, 1 with
+  issues and 2 on errors.
 - *Rules* are Scheme: =rules.scm= defines =(kortr scenario)= and exports
   =setup= and optionally =tick= and =event=.  The engine provides a small
   =(kortr engine)= module of callbacks.
 - *State* includes a campaign clock, deterministic state hash, a scheduled
-  event queue with a Scheme =event= hook, atomic =kortr-save 2= save/load
-  (version 1 files still load), a =kortr-log 1= command log that replays a run
+  event queue with optional payload strings and a Scheme =event= hook, atomic
+  =kortr-save 2= save/load (version 1 files and old version 2 files without
+  event payloads still load), a =kortr-log 1= command log that replays a run
   without the rules, and realm languages so names follow the viewer or the
   realm being played.
 - *Pictures* come from an always-available software renderer that uses the same
@@ -50,7 +56,7 @@ colours and what each tick does.  This page is the map of the documentation.
   religion and country.
 - *Hardware tiers* are chosen by policy: =auto= tries =native=, then
   =compatibility=, then =software=.  Only the software tier is implemented in
-  0.6.0; the other two are contracts with a tested fallback ladder and backend
+  0.7.0; the other two are contracts with a tested fallback ladder and backend
   seam.
 
 * Documentation pages
@@ -58,8 +64,9 @@ colours and what each tick does.  This page is the map of the documentation.
 ** [[file:guide.org][User guide]]
 
 The practical handbook: requirements, building, the first run, scenario layout,
-the complete =map.scm= Scheme/Lisp map format, the =(kortr engine)= Scheme API, lifecycle
-and error rules, CLI reference, output limits, library use and troubleshooting.
+the complete =map.scm= Scheme/Lisp map format, the map checker, the =(kortr engine)=
+Scheme API, lifecycle and error rules, CLI reference, output limits, library
+use and troubleshooting.
 
 ** [[file:rendering.org][Rendering & performance]]
 
