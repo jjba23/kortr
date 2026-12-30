@@ -23,8 +23,5 @@ max_line_length = 100
 indent_size = 2
 max_line_length = 96
 
-[*.py]
-indent_size = 4
-
 [*.{yml,yaml}]
 indent_size = 2

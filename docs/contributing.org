@@ -182,7 +182,7 @@ green run.
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
 | =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
 | =examples/demo/= | The Low Countries =map.scm= (Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland: 84 land provinces and 5 sea zones), rules and walkthrough |
-| =tools/= | Demo map generator =build_demo_map.py= (Python 3 standard library only) and the bundled six-country NUTS 2021 level-2 GeoJSON subset it reads |
+| =tools/= | Demo map generator =build_demo_map.scm= (Guile 3, bundled modules only) and the bundled six-country NUTS 2021 level-2 GeoJSON subset it reads |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
@@ -195,10 +195,12 @@ green run.
 from the repository root with:
 
 #+begin_src sh
-python3 tools/build_demo_map.py
+guile tools/build_demo_map.scm
 #+end_src
 
-The script uses only the Python 3 standard library.  It reads
+The script is a Guile 3 program that uses only modules shipped with Guile,
+including its own small JSON reader, so the toolchain is the same one Kortr
+already needs: no Python and no extra Guile libraries.  It reads
 =tools/nuts2-2021-level2.geojson= and writes =examples/demo/map.scm=.  The
 GeoJSON holds the 84 NUTS 2021 level-2 regions of the six demo countries
 (Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland).  It is a
@@ -214,7 +216,7 @@ The output is deterministic.  On a clean checkout the command leaves
 =examples/demo/map.scm= unchanged.  Check the rebuild and the map with:
 
 #+begin_src sh
-python3 tools/build_demo_map.py
+guile tools/build_demo_map.scm
 git diff --exit-code -- examples/demo/map.scm
 kortr examples/demo --check
 #+end_src
@@ -224,13 +226,13 @@ a change to the metadata tables, sea zones or links, update the tests that
 count provinces, rings, holes and neighbours (=tests/script.rs= and
 =tests/check.rs=).  To add a country, add each region as one feature line in
 =tools/nuts2-2021-level2.geojson= (each feature needs a =NUTS_ID= property),
-add its metadata in =build_metadata()= plus its sea zones and links, and
+add its metadata in =build-metadata= plus its sea zones and links, and
 rebuild.  The script checks that the GeoJSON and the script metadata list the
 same NUTS IDs and names any missing, extra or duplicate ID.
 
 ** Add or change a map
 
-To change the demo map, edit =tools/build_demo_map.py= and rebuild it as
+To change the demo map, edit =tools/build_demo_map.scm= and rebuild it as
 above; =examples/demo/map.scm= is generated.  For your own scenario:
 
 1. Create =map.scm= as one quoted Scheme datum: ='(map ...)=.
@@ -345,7 +347,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0 and 0.8.1 follow the same steps.
+0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1 and 0.9.0 follow the same steps.
 
 * Commit messages and style
 

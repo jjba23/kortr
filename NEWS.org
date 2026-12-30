@@ -10,6 +10,61 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.9.0 — 2026-12-30
+
+The demo map generator is a Guile program now.  =tools/build_demo_map.scm=
+reads the bundled NUTS 2021 subset and rewrites =examples/demo/map.scm= with
+the same Guile toolchain the engine already needs, so the repository contains
+no Python, and the generated map is byte for byte the map the Python script
+wrote.
+
+** Changed
+
+- *Demo map generator in Guile*: =tools/build_demo_map.scm= replaces
+  =tools/build_demo_map.py=.  It is a Guile 3 script that uses only modules
+  shipped with Guile (=ice-9 match=, =ice-9 textual-ports=, =ice-9 iconv=,
+  =rnrs bytevectors= and SRFI-1) plus its own small RFC 8259 JSON reader for
+  the GeoJSON, and it carries the same metadata tables: the Dutch and Belgian
+  provinces, Luxembourg, the Danish regions, the German and Polish regions
+  with their cities, and the history tables.  The projection, ring cleaning,
+  enclave-hole matching, NUTS ID check, sea zones, links and output formatting
+  keep their behaviour, the generated file keeps its shape and the script
+  prints the same summary line.  Helpers are named =make-province=,
+  =make-division= and =make-era=, and errors name the offending table or key.
+- *No Python in the tree*: =tools/build_demo_map.py= is gone, along with the
+  =[*.py]= block in =.editorconfig= and the =__pycache__/= and =*.pyc= lines
+  in =.gitignore=.
+- *CI*: the map check installs GNU Guile 3 first and then runs
+  =guile --no-auto-compile -s tools/build_demo_map.scm=, instead of
+  =python3 tools/build_demo_map.py=.
+- *Documentation*: [[file:docs/contributing.org][Contributing]], the README
+  and the user guide point at the Guile script and give the rebuild as
+  =guile tools/build_demo_map.scm=.
+- =examples/demo/map.scm= is unchanged except the header line that names the
+  generator.
+- The crate version is 0.9.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
+  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm=, also from another directory and from =tools/=,
+  and those bytes match the map the Python generator produced except the
+  generator name in the header.
+- A GeoJSON with a dropped feature, a duplicate feature and an unknown
+  =NUTS_ID= exits 1 and prints the unnamed, duplicate, missing and extra
+  =NUTS_ID= values.
+- =kortr examples/demo --check= reports 89 provinces and =check: ok=.
+- The demo at tick 2 reports 13 owned provinces and state
+  =12d88484f38cf3fa=; at tick 35 it reports 84 owned provinces and state
+  =2a777685215d4b0e=.
+
 * 0.8.1 — 2026-12-30
 
 The demo map now builds from files in the repository.  A new generator and a

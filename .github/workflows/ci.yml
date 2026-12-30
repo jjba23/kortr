@@ -35,15 +35,15 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Rebuild demo map
-        run: |
-          python3 tools/build_demo_map.py
-          git diff --exit-code -- examples/demo/map.scm
-
       - name: Install GNU Guile 3 and pkg-config
         run: |
           sudo apt-get update
-          sudo apt-get install --yes pkg-config guile-3.0-dev
+          sudo apt-get install --yes pkg-config guile-3.0 guile-3.0-dev
+
+      - name: Rebuild demo map
+        run: |
+          guile --no-auto-compile -s tools/build_demo_map.scm
+          git diff --exit-code -- examples/demo/map.scm
 
       - name: Use current stable Rust with rustfmt and clippy
         run: |
