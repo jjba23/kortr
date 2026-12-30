@@ -3805,6 +3805,379 @@
              'features 'geojson))
 
 
+;;; --- water cut-outs ---
+;;;
+;;; The NUTS 2021 regions include inland water in the provinces around it: the
+;;; IJsselmeer and the Markermeer belong to Flevoland, Friesland and
+;;; Noord-Holland, and big lakes such as Vänern, Saimaa or Balaton sit inside a
+;;; single region.  In real life there is water there, so the bundled lake
+;;; outlines in tools/lakes-10m.geojson (Natural Earth 1:10m lakes) are cut out
+;;; of the provinces: a "water" ring is subtracted from every province it
+;;; crosses and an "island" ring (land inside a lake) is put back into the
+;;; province it lies in.  Everything the lake rings do not touch keeps the NUTS
+;;; outline exactly, and the sea zone underneath shows through the water.
+;;;
+;;; The clipping below works on exact rationals: the projected rings are
+;;; integers, so split points and inside tests are exact, and two provinces cut
+;;; by the same lake always get the same point where it crosses their shared
+;;; border.
+
+(define lakes-file-name "lakes-10m.geojson")
+(define lakes-path (string-append tools-dir "/" lakes-file-name))
+
+(define (read-water-rings)
+  ;; Return (values water islets): the projected water rings to cut out of the
+  ;; provinces, and the rings of land inside a lake to keep.
+  (define features
+    (table-ref (json-parse (call-with-input-file lakes-path get-string-all))
+               'features 'lakes))
+  (let loop ((rest features) (water '()) (islets '()))
+    (if (null? rest)
+        (values (reverse water) (reverse islets))
+        (let* ((feature (car rest))
+               (ring (clean-ring
+                      (car (table-ref (table-ref feature 'geometry 'lakes)
+                                      'coordinates 'lakes)))))
+          (if (not ring)
+              (loop (cdr rest) water islets)
+              (if (string=? (table-ref (table-ref feature 'properties 'lakes)
+                                       'role 'lakes)
+                            "water")
+                  (loop (cdr rest) (cons ring water) islets)
+                  (loop (cdr rest) water (cons ring islets))))))))
+
+(define (ring-bounds ring)
+  ;; (min-x min-y max-x max-y) of a ring.
+  (let loop ((rest (cdr ring))
+             (min-x (car (car ring))) (min-y (cadr (car ring)))
+             (max-x (car (car ring))) (max-y (cadr (car ring))))
+    (if (null? rest)
+        (list min-x min-y max-x max-y)
+        (let ((x (car (car rest))) (y (cadr (car rest))))
+          (loop (cdr rest) (min min-x x) (min min-y y) (max max-x x) (max max-y y))))))
+
+(define (bounds-overlap? a b)
+  (and (<= (first a) (third b)) (<= (first b) (third a))
+       (<= (second a) (fourth b)) (<= (second b) (fourth a))))
+
+(define (edge-bounds a b)
+  (list (min (car a) (car b)) (min (cadr a) (cadr b))
+        (max (car a) (car b)) (max (cadr a) (cadr b))))
+
+(define (ring-edges ring)
+  ;; The directed edges of RING as (from . to) pairs.
+  (let loop ((rest ring) (edges '()))
+    (if (null? rest)
+        (reverse edges)
+        (let ((next (if (null? (cdr rest)) (car ring) (cadr rest))))
+          (loop (cdr rest) (cons (cons (car rest) next) edges))))))
+
+(define (ring-contains? ring x y)
+  ;; Even-odd test.  X and Y may be exact rationals, so the answer is exact.
+  (let loop ((rest ring) (inside? #f))
+    (if (null? rest)
+        inside?
+        (let* ((a (car rest))
+               (b (if (null? (cdr rest)) (car ring) (cadr rest)))
+               (x0 (car a)) (y0 (cadr a))
+               (x1 (car b)) (y1 (cadr b)))
+          (loop (cdr rest)
+                (if (and (not (eq? (< y0 y) (< y1 y)))
+                         (< x (+ x0 (/ (* (- x1 x0) (- y y0)) (- y1 y0)))))
+                    (not inside?)
+                    inside?))))))
+
+(define (ring-positive ring)
+  ;; RING oriented so that its signed area is positive.
+  (if (< (ring-area2 ring) 0) (reverse ring) ring))
+
+(define (cross ax ay bx by)
+  (- (* ax by) (* ay bx)))
+
+(define (segment-crossing p0 p1 q0 q1)
+  ;; Where segment P0->P1 meets Q0->Q1, as a (t . u) parameter pair, or #f when
+  ;; they are parallel or apart.  Exact rationals.
+  (let* ((px (- (car p1) (car p0))) (py (- (cadr p1) (cadr p0)))
+         (qx (- (car q1) (car q0))) (qy (- (cadr q1) (cadr q0)))
+         (rx (- (car q0) (car p0))) (ry (- (cadr q0) (cadr p0)))
+         (denom (cross px py qx qy)))
+    (and (not (zero? denom))
+         (let ((t (/ (cross rx ry qx qy) denom))
+               (u (/ (cross rx ry px py) denom)))
+           (and (<= 0 t 1) (<= 0 u 1) (cons t u))))))
+
+(define (edge-parameter edge point)
+  ;; Where POINT falls along EDGE, as an exact rational.  POINT must lie on the
+  ;; line of the edge; the caller has checked that.
+  (let* ((p0 (car edge)) (p1 (cdr edge))
+         (dx (- (car p1) (car p0))) (dy (- (cadr p1) (cadr p0))))
+    (/ (+ (* (- (car point) (car p0)) dx) (* (- (cadr point) (cadr p0)) dy))
+       (+ (* dx dx) (* dy dy)))))
+
+(define (collinear-overlap? p0 p1 q0 q1)
+  ;; True when the two segments lie on one line and share more than a point.
+  ;; A water outline can run along a province edge; the shared stretch is then
+  ;; split at both segments' ends so it cancels out cleanly.
+  (let* ((px (- (car p1) (car p0))) (py (- (cadr p1) (cadr p0))))
+    (and (zero? (cross px py (- (car q0) (car p0)) (- (cadr q0) (cadr p0))))
+         (zero? (cross px py (- (car q1) (car p0)) (- (cadr q1) (cadr p0))))
+         (bounds-overlap? (edge-bounds p0 p1) (edge-bounds q0 q1)))))
+
+(define (split-edge edge cuts)
+  ;; Split EDGE at the parameters in CUTS, returning (from . to) sub-edges with
+  ;; exact rational endpoints.
+  (let* ((p0 (car edge)) (p1 (cdr edge))
+         (dx (- (car p1) (car p0))) (dy (- (cadr p1) (cadr p0)))
+         (params (delete-duplicates
+                  (sort (cons 0 (cons 1 (filter (lambda (t) (< 0 t 1)) cuts))) <)))
+         (points (map (lambda (t) (list (+ (car p0) (* t dx))
+                                        (+ (cadr p0) (* t dy))))
+                      params)))
+    (map cons points (cdr points))))
+
+(define (split-against edges other)
+  ;; Split every edge of EDGES where it crosses an edge of OTHER, and at the
+  ;; ends of any stretch the two share.
+  (let* ((other-edges (ring-edges other))
+         (other-boxes (map (lambda (edge) (edge-bounds (car edge) (cdr edge)))
+                           other-edges)))
+    (append-map
+     (lambda (edge)
+       (let ((box (edge-bounds (car edge) (cdr edge))))
+         (split-edge
+          edge
+          (let loop ((rest other-edges) (boxes other-boxes) (cuts '()))
+            (if (null? rest)
+                cuts
+                (if (not (bounds-overlap? box (car boxes)))
+                    (loop (cdr rest) (cdr boxes) cuts)
+                    (let* ((o (car rest))
+                           (hit (segment-crossing (car edge) (cdr edge) (car o) (cdr o))))
+                      (loop (cdr rest) (cdr boxes)
+                            (cond
+                             (hit (cons (car hit) cuts))
+                             ((collinear-overlap? (car edge) (cdr edge) (car o) (cdr o))
+                              (append (list (edge-parameter edge (car o))
+                                            (edge-parameter edge (cdr o)))
+                                      cuts))
+                             (else cuts))))))))))
+     edges)))
+
+(define (midpoint edge)
+  (let ((a (car edge)) (b (cdr edge)))
+    (list (/ (+ (car a) (car b)) 2) (/ (+ (cadr a) (cadr b)) 2))))
+
+(define (stitch-segments segments)
+  ;; Join (from . to) segments into closed rings.  Where several kept segments
+  ;; leave one vertex - a water outline can pass through a province corner -
+  ;; the walk takes the sharpest left turn, which keeps the region on the left
+  ;; of every edge and so never jumps between touching rings.
+  (define outgoing (make-hash-table))
+  (for-each (lambda (segment)
+              (hash-set! outgoing (car segment)
+                         (append (hash-ref outgoing (car segment) '())
+                                 (list segment))))
+            segments)
+  (define (take-any point)
+    ;; Remove and return one of the segments starting at POINT.
+    (let ((here (hash-ref outgoing point '())))
+      (and (pair? here)
+           (begin
+             (hash-set! outgoing point (cdr here))
+             (car here)))))
+  (define (take-turning point previous)
+    ;; Remove and return the segment starting at POINT that turns furthest to
+    ;; the left after arriving from PREVIOUS.
+    (let ((here (hash-ref outgoing point '())))
+      (if (null? here)
+          #f
+          (let* ((half-turn (acos -1))
+                 (incoming (+ (atan (- (cadr point) (cadr previous))
+                                    (- (car point) (car previous)))
+                              half-turn))
+                 (turn (lambda (segment)
+                         (let* ((angle (atan (- (cadr (cdr segment)) (cadr point))
+                                             (- (car (cdr segment)) (car point))))
+                                (offset (- incoming angle))
+                                (period (* 2 half-turn)))
+                           (- offset (* period (floor (/ offset period)))))))
+                 (best (fold (lambda (segment chosen)
+                               (if (or (not chosen) (< (turn segment) (car chosen)))
+                                   (cons (turn segment) segment)
+                                   chosen))
+                             #f
+                             here)))
+            (hash-set! outgoing point (delete (cdr best) here))
+            (cdr best)))))
+  (let loop ((rest segments) (rings '()))
+    (if (null? rest)
+        (reverse rings)
+        (let* ((first (car rest))
+               (start (car first)))
+          (if (not (member first (hash-ref outgoing start '())))
+              (loop (cdr rest) rings)
+              (let walk ((segment (take-any start)) (path (list start)))
+                (let ((point (cdr segment)))
+                  (if (equal? point start)
+                      (loop (cdr rest) (cons (reverse path) rings))
+                      (let ((next (take-turning point (car segment))))
+                        (if (not next)
+                            (error "water cut left an open ring" point)
+                            (walk next (cons point path))))))))))))
+
+(define (round-ring ring)
+  ;; Round an exact-rational ring to integer map units and drop it when fewer
+  ;; than three distinct points or no area is left.
+  (let* ((rounded (dedup-points
+                   (map (lambda (point)
+                          (list (inexact->exact (round (car point)))
+                                (inexact->exact (round (cadr point)))))
+                        ring)))
+         (ring* (drop-closing rounded)))
+    (if (or (< (length ring*) 3) (= (ring-area2 ring*) 0))
+        #f
+        ring*)))
+
+(define (segment-key edge)
+  ;; A segment's key, the same in either direction.
+  (let ((from (car edge)) (to (cdr edge)))
+    (if (or (< (car from) (car to))
+            (and (= (car from) (car to)) (<= (cadr from) (cadr to))))
+        (cons from to)
+        (cons to from))))
+
+(define (clip-ring ring water mode)
+  ;; Clip RING against WATER: 'difference removes the water, 'intersection
+  ;; keeps only what lies inside it.  Returns (values outers holes) as integer
+  ;; rings, outer rings first.
+  (define a (ring-positive ring))
+  (define b (ring-positive water))
+  (define a-edges (ring-edges a))
+  (define b-edges (ring-edges b))
+  (define a-parts (split-against a-edges b))
+  (define b-parts (split-against b-edges a))
+  (define difference? (eq? mode 'difference))
+  ;; Stretches that both rings cover with the same segment are shared, not
+  ;; crossed.  Both rings are wound the same way, so two shared segments that
+  ;; run the same way have their interiors on the same side: the province is
+  ;; inside the water there, and only an intersection keeps the stretch.  Two
+  ;; that run opposite ways have their interiors on opposite sides: the
+  ;; province edge survives a difference and is not part of an intersection.
+  (define a-by-key (make-hash-table))
+  (define b-by-key (make-hash-table))
+  (for-each (lambda (part) (hash-set! a-by-key (segment-key part) part)) a-parts)
+  (for-each (lambda (part) (hash-set! b-by-key (segment-key part) part)) b-parts)
+  (define (finish rings)
+    (let loop ((rest rings) (outers '()) (holes '()))
+      (if (null? rest)
+          (values (reverse outers) (reverse holes))
+          (let ((rounded (round-ring (car rest))))
+            (cond
+             ((not rounded) (loop (cdr rest) outers holes))
+             ((> (ring-area2 rounded) 0) (loop (cdr rest) (cons rounded outers) holes))
+             (else (loop (cdr rest) outers (cons rounded holes))))))))
+  (if (or (> (length a-parts) (length a-edges))
+          (> (length b-parts) (length b-edges)))
+      (finish
+       (stitch-segments
+        (append
+         (filter-map
+          (lambda (part)
+            (let ((shared (hash-ref b-by-key (segment-key part) #f)))
+              (if shared
+                  (and (eq? (equal? (car part) (car shared)) (not difference?))
+                       part)
+                  (let ((mid (midpoint part)))
+                    (and (eq? (ring-contains? b (car mid) (cadr mid))
+                              (not difference?))
+                         part)))))
+          a-parts)
+         (filter-map
+          (lambda (part)
+            ;; The water's arcs inside the province walk the other way round
+            ;; for a difference, and keep their direction for an intersection.
+            (and (not (hash-ref a-by-key (segment-key part) #f))
+                 (ring-contains? a (car (midpoint part)) (cadr (midpoint part)))
+                 (if difference? (cons (cdr part) (car part)) part)))
+          b-parts))))
+      ;; No crossings: one ring lies wholly inside the other, or they are apart.
+      (let ((a-in-b (ring-contains? b (car (car a)) (cadr (car a))))
+            (b-in-a (ring-contains? a (car (car b)) (cadr (car b)))))
+        (cond
+         (difference?
+          (cond (a-in-b (finish '()))
+                (b-in-a (finish (list a b)))
+                (else (finish (list a)))))
+         (else
+          (cond (a-in-b (finish (list a)))
+                (b-in-a (finish (list b)))
+                (else (finish '()))))))))
+
+(define (cut-water polygons holes water islets)
+  ;; Cut the WATER rings out of a province's outer rings, put the ISLET rings
+  ;; (land inside a lake) back, and keep only the dry part of its holes.
+  ;; Returns (values polygons holes).
+  (define (cut rings water-ring)
+    (let ((box (ring-bounds water-ring)))
+      (let loop ((rest rings) (outers '()) (cut-holes '()))
+        (if (null? rest)
+            (values (reverse outers) (reverse cut-holes))
+            (if (not (bounds-overlap? (ring-bounds (car rest)) box))
+                (loop (cdr rest) (cons (car rest) outers) cut-holes)
+                (call-with-values
+                    (lambda () (clip-ring (car rest) water-ring 'difference))
+                  (lambda (out new-holes)
+                    (loop (cdr rest)
+                          (append (reverse out) outers)
+                          (append (reverse new-holes) cut-holes)))))))))
+  (define (islet-pieces islet rings)
+    ;; The parts of the province that lie inside ISLET: land the lake outline
+    ;; had left out of the water ring, so it is put back as land.
+    (let ((box (ring-bounds islet)))
+      (append-map
+       (lambda (ring)
+         (if (not (bounds-overlap? (ring-bounds ring) box))
+             '()
+             (call-with-values
+                 (lambda () (clip-ring ring islet 'intersection))
+               (lambda (out kept-holes) (append out kept-holes)))))
+       rings)))
+  (define (dry-holes)
+    ;; A hole (an enclave, or a gap the NUTS outline leaves) that the water
+    ;; swallows is dropped, and one the water crosses keeps only its dry part.
+    (fold (lambda (water-ring holes)
+            (append-map
+             (lambda (hole)
+               (if (not (bounds-overlap? (ring-bounds hole) (ring-bounds water-ring)))
+                   (list hole)
+                   (call-with-values
+                       (lambda () (clip-ring hole water-ring 'difference))
+                     (lambda (out kept-holes) (append out kept-holes)))))
+             holes))
+          holes
+          water))
+  (define (restored)
+    ;; Intersections are taken with the province rings as they came from the
+    ;; NUTS outline, because the water cut has already removed the lake.
+    (fold (lambda (islet acc) (append acc (islet-pieces islet polygons)))
+          '()
+          islets))
+  ;; Most water rings are nowhere near a given province: skip them on their
+  ;; bounding boxes before any clipping work.
+  (define province-box
+    (let ((boxes (map ring-bounds polygons)))
+      (list (apply min (map first boxes)) (apply min (map second boxes))
+            (apply max (map third boxes)) (apply max (map fourth boxes)))))
+  (let loop ((rest water) (outers polygons) (cut-holes '()))
+    (if (null? rest)
+        (values (append outers (restored)) (append (dry-holes) cut-holes))
+        (if (not (bounds-overlap? province-box (ring-bounds (car rest))))
+            (loop (cdr rest) outers cut-holes)
+            (call-with-values
+                (lambda () (cut outers (car rest)))
+              (lambda (out new-holes)
+                (loop (cdr rest) out (append cut-holes new-holes))))))))
+
 ;;; --- history builders ---
 
 (define (rounded-population pop fraction)
@@ -4117,13 +4490,31 @@
                   (ref meta 'polygons)))
           '()
           with-geometry))
-  (map (lambda (meta)
-         (set meta 'holes
-              (map (lambda (hole)
-                     (let ((entry (assoc (cycle-key hole) polygon-by-ring)))
-                       (if entry (cdr entry) hole)))
-                   (ref meta 'holes))))
-       with-geometry))
+  (define with-enclaves
+    (map (lambda (meta)
+           (set meta 'holes
+                (map (lambda (hole)
+                       (let ((entry (assoc (cycle-key hole) polygon-by-ring)))
+                         (if entry (cdr entry) hole)))
+                     (ref meta 'holes))))
+         with-geometry))
+  ;; Cut the inland water that the NUTS regions include out of every land
+  ;; province, so the sea zone underneath shows through (see "water cut-outs").
+  (call-with-values
+      (lambda () (read-water-rings))
+    (lambda (water islets)
+      (map (lambda (meta)
+             (if (not (eq? (ref meta 'kind) 'land))
+                 meta
+                 (call-with-values
+                     (lambda () (cut-water (ref meta 'polygons) (ref meta 'holes)
+                                           water islets))
+                   (lambda (polygons holes)
+                     (when (null? polygons)
+                       (error "water cut removed every polygon of a province"
+                              (ref meta 'key)))
+                     (set (set meta 'polygons polygons) 'holes holes)))))
+           with-enclaves))))
 
 (define (check-feature-ids features metadata)
   ;; Check that the GeoJSON features and the script metadata list the same NUTS
@@ -4524,6 +4915,15 @@
      ";;; Croatian archipelago, the Swedish skerries and the Norwegian fjord"
      ";;; coast.  Corsica, Sardinia, Sicily and the Balearic Islands are"
      ";;; single-province islands joined to the mainland by strait links."
+     ";;;"
+     ";;; Inland water is cut out of the provinces that the NUTS regions give it"
+     ";;; to: the IJsselmeer and the Markermeer out of Flevoland, Friesland and"
+     ";;; Noord-Holland, and lakes such as Vänern, Saimaa, Balaton, Lake Geneva"
+     ";;; and Bodensee out of the regions around them.  The lake outlines come"
+     ";;; from Natural Earth 1:10m lakes (tools/lakes-10m.geojson); the sea"
+     ";;; zone underneath shows through, and land inside a lake is put back."
+     ";;; Lakes and microstates the NUTS outline leaves as a gap with no water"
+     ";;; outline show the sea zone too."
      ";;;"
      ";;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions"
      ";;; (1:3 million generalisation), projected with an equirectangular"

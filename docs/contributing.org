@@ -184,7 +184,7 @@ green run.
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
 | =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
 | =examples/demo/= | The Europe =map.scm= (20 countries, Portugal to Finland: 208 land provinces and 8 sea zones), rules and walkthrough |
-| =tools/= | Demo map generator =build_demo_map.scm= and demo GIF builder =build_demo_gif.scm= (both Guile 3, bundled modules only), and the bundled 20-country NUTS 2021 level-2 GeoJSON subset the map generator reads |
+| =tools/= | Demo map generator =build_demo_map.scm= and demo GIF builder =build_demo_gif.scm= (both Guile 3, bundled modules only), the bundled 20-country NUTS 2021 level-2 GeoJSON subset and the Natural Earth lake outlines the map generator cuts inland water out with |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
@@ -203,7 +203,8 @@ guile tools/build_demo_map.scm
 The script is a Guile 3 program that uses only modules shipped with Guile,
 including its own small JSON reader, so the toolchain is the same one Kortr
 already needs: no Python and no extra Guile libraries.  It reads
-=tools/nuts2-2021-level2.geojson= and writes =examples/demo/map.scm=.  The
+=tools/nuts2-2021-level2.geojson= and =tools/lakes-10m.geojson= and writes
+=examples/demo/map.scm=.  The
 GeoJSON holds the 208 NUTS 2021 level-2 regions of the 20 demo countries: the
 Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, with France,
 Switzerland, Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy,
@@ -217,6 +218,21 @@ the Azores, Madeira, Jan Mayen and Svalbard, and Åland).  The script holds the
 province metadata (including the Dutch and Belgian data carried over from the
 0.7.0 map), the projection (equirectangular at standard parallel 52.15 degrees,
 255 units per degree of latitude), the eight sea zones and the links.
+
+The NUTS regions include inland water in the provinces around it: the
+IJsselmeer and the Markermeer belong to Flevoland, Friesland and
+Noord-Holland, and big lakes such as Vänern, Saimaa or Balaton sit inside a
+single region.  =tools/lakes-10m.geojson= holds the Natural Earth 1:10m lake
+outlines (lakes of 20 km² or more inside the map that a province includes, one
+ring per feature, marked =water= or =island=), and the generator clips them
+out of the provinces with an exact-rational polygon difference: a water ring
+is subtracted from every province it crosses, an island ring is put back into
+the province it lies in, and a hole the water swallows is dropped.  Everything
+the lake rings do not touch keeps the NUTS outline, and the sea zone
+underneath shows through the water.  The clipping handles the cases the data
+throws at it -- edges that cross at a shared vertex, and lake edges that run
+along a province edge -- and a lake edge that overlaps a province border is
+split at both ends so the shared stretch cancels out.
 
 The output is deterministic.  On a clean checkout the command leaves
 =examples/demo/map.scm= unchanged.  Check the rebuild and the map with:
@@ -388,7 +404,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0 and 0.11.0 follow the same steps.
+0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.11.0 and 0.12.0 follow the same steps.
 
 * Commit messages and style
 

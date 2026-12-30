@@ -3157,11 +3157,11 @@ fn run() -> Result<(), String> {
         ("mediterranean_sea", 1),
         ("aegean_sea", 1),
         ("groningen", 3),
-        ("friesland", 6),
+        ("friesland", 7),
         ("drenthe", 1),
-        ("overijssel", 1),
-        ("flevoland", 1),
-        ("gelderland", 1),
+        ("overijssel", 3),
+        ("flevoland", 5),
+        ("gelderland", 2),
         ("utrecht", 1),
         ("noord_holland", 2),
         ("zuid_holland", 1),
@@ -3186,14 +3186,14 @@ fn run() -> Result<(), String> {
         ("midtjylland", 14),
         ("nordjylland", 7),
         ("weser_ems", 10),
-        ("schleswig_holstein", 18),
+        ("schleswig_holstein", 19),
         ("hamburg", 3),
         ("lueneburg", 1),
         ("hanover", 1),
         ("brunswick", 1),
         ("bremen", 3),
-        ("mecklenburg_vorpommern", 10),
-        ("brandenburg", 2),
+        ("mecklenburg_vorpommern", 12),
+        ("brandenburg", 3),
         ("berlin", 1),
         ("saxony_anhalt", 1),
         ("leipzig", 1),
@@ -3215,7 +3215,7 @@ fn run() -> Result<(), String> {
         ("karlsruhe", 1),
         ("stuttgart", 2),
         ("freiburg", 3),
-        ("tuebingen", 1),
+        ("tuebingen", 4),
         ("swabia", 1),
         ("middle_franconia", 1),
         ("lower_franconia", 2),
@@ -3223,20 +3223,20 @@ fn run() -> Result<(), String> {
         ("upper_palatinate", 1),
         ("lower_bavaria", 1),
         ("upper_bavaria", 1),
-        ("west_pomerania", 1),
+        ("west_pomerania", 2),
         ("lubusz", 1),
         ("greater_poland", 1),
         ("kuyavia_pomerania", 1),
         ("pomerania", 3),
-        ("warmia_masuria", 1),
-        ("podlasie", 1),
+        ("warmia_masuria", 7),
+        ("podlasie", 2),
         ("warsaw_capital", 2),
         ("mazovia", 3),
         ("lodz", 1),
         ("lublin", 1),
         ("lower_silesia", 1),
         ("opole", 1),
-        ("silesia", 2),
+        ("silesia", 3),
         ("lesser_poland", 1),
         ("holy_cross", 1),
         ("subcarpathia", 1),
@@ -3316,7 +3316,7 @@ fn run() -> Result<(), String> {
         ("toscana", 10),
         ("umbria", 2),
         ("marche", 1),
-        ("lazio", 6),
+        ("lazio", 7),
         ("abruzzo", 1),
         ("molise", 1),
         ("campania", 4),
@@ -3334,8 +3334,8 @@ fn run() -> Result<(), String> {
         ("aragon", 1),
         ("madrid", 2),
         ("castilla_y_leon", 4),
-        ("castilla_la_mancha", 2),
-        ("extremadura", 1),
+        ("castilla_la_mancha", 5),
+        ("extremadura", 3),
         ("cataluna", 3),
         ("comunitat_valenciana", 2),
         ("illes_balears", 12),
@@ -3346,24 +3346,24 @@ fn run() -> Result<(), String> {
         ("lisboa", 2),
         ("alentejo", 1),
         ("algarve", 4),
-        ("stockholm", 112),
-        ("ostra_mellansverige", 56),
-        ("smaland_med_oarna", 42),
+        ("stockholm", 114),
+        ("ostra_mellansverige", 64),
+        ("smaland_med_oarna", 43),
         ("sydsverige", 18),
-        ("vastsverige", 60),
-        ("norra_mellansverige", 26),
-        ("mellersta_norrland", 31),
-        ("ovre_norrland", 117),
-        ("oslo_og_viken", 22),
-        ("innlandet", 1),
+        ("vastsverige", 64),
+        ("norra_mellansverige", 34),
+        ("mellersta_norrland", 37),
+        ("ovre_norrland", 133),
+        ("oslo_og_viken", 26),
+        ("innlandet", 3),
         ("agder", 48),
         ("vestlandet", 247),
-        ("trondelag", 114),
-        ("nord_norge", 387),
-        ("helsinki_uusimaa", 58),
-        ("lansi_suomi", 83),
-        ("etela_suomi", 209),
-        ("pohjois_ja_ita_suomi", 30),
+        ("trondelag", 120),
+        ("nord_norge", 390),
+        ("helsinki_uusimaa", 59),
+        ("lansi_suomi", 91),
+        ("etela_suomi", 216),
+        ("pohjois_ja_ita_suomi", 60),
     ] {
         check_eq(
             ring_count(key),
@@ -4392,6 +4392,51 @@ fn run() -> Result<(), String> {
         terrain_frame.pixel(groningen_at.0, groningen_at.1)
             != terrain_frame.pixel(north_sea_at.0, north_sea_at.1),
         "terrain mode must colour land differently from sea",
+    )?;
+
+    // The NUTS regions include inland water: the IJsselmeer and the
+    // Markermeer sit inside Flevoland, Friesland and Noord-Holland, and lakes
+    // such as Vänern, Balaton, Geneva and Saimaa sit inside a region.  The
+    // generator cuts the bundled lake outlines out of the provinces, so the
+    // sea zone underneath shows through.  At one fifth of the canvas
+    // (1336x1868) these pixels land on water, not on land.
+    let water_frame = render_software(&campaign, 1336, 1868, MapMode::Political)
+        .map_err(|error| error.to_string())?;
+    for (label, x, y) in [
+        ("the Markermeer", 485, 974),
+        ("the IJsselmeer", 490, 959),
+        ("Vänern", 734, 650),
+        ("Lake Balaton", 887, 1257),
+        ("Lake Geneva", 525, 1287),
+        ("Lake Saimaa", 1214, 528),
+    ] {
+        let picked = water_frame.province_at(x, y).map(|id| {
+            let province = campaign.map().province(id).unwrap();
+            (province.key.clone(), province.kind.as_str())
+        });
+        check(
+            matches!(picked, Some((_, "sea"))),
+            format!("{label} should be water, picked {picked:?}"),
+        )?;
+    }
+    // Flevoland keeps its polders as land: the Noordoostpolder, the southern
+    // polders that the lake outline leaves as an island, and three small
+    // polder rings.
+    check_eq(
+        campaign
+            .map()
+            .province_by_key("flevoland")
+            .map(|province| province.polygons.len()),
+        Some(5),
+        "Flevoland polder rings after the water cut",
+    )?;
+    check_eq(
+        campaign
+            .map()
+            .province_by_key("etela_suomi")
+            .map(|province| province.holes.len()),
+        Some(0),
+        "Etelä-Suomi keeps no hole once its lake is cut",
     )?;
 
     // The built-in renderer host resolves Auto to the one backend built today

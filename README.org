@@ -82,18 +82,16 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.11.0 gives the Europe demo fifteen realms instead of three: Frisia,
-Holland and Brabant in the Low Countries, Denmark and Sweden in the north,
-Prussia, Bavaria, Austria, Bohemia, Poland and Hungary in the centre, Venice
-in Italy, France in the west, and Castile and Portugal in Iberia.  The story
-now fills all 208 land provinces from fifteen directions in 26 ticks, and the
-demo GIF is rebuilt by a Guile script, =tools/build_demo_gif.scm=, that renders
-every frame with =kortr=, draws the captions with ImageMagick and assembles
-the animation with gifsicle.  The 0.10.0 map still covers 216 provinces (208
-land and eight sea zones) across 20 countries, and the 0.9.0 generator rewrite
-stands: =tools/build_demo_map.scm= reads the bundled NUTS 2021 subset and
-rebuilds =examples/demo/map.scm= with the same tools Kortr already needs, so
-the repository has no Python.  Command logs and replay from 0.6.0 still work
+Version 0.12.0 cuts the inland water out of the Europe demo.  The NUTS regions
+hand the IJsselmeer and the Markermeer to Flevoland, Friesland and
+Noord-Holland, and big lakes such as Vänern, Saimaa, Balaton, Lake Geneva and
+Bodensee to the regions around them; the generator now clips the bundled
+Natural Earth lake outlines out of the provinces with an exact-rational polygon
+difference, so the sea shows through the water and the polders stay land.  The
+0.11.0 demo plays fifteen realms from Frisia and Castile to Sweden and Venice
+for 26 ticks until all 208 land provinces are claimed, the demo GIF is built by
+a Guile script, and the 0.10.0 map covers 216 provinces (208 land and eight sea
+zones) across 20 countries.  Command logs and replay from 0.6.0 still work
 without changes.  It is still a vertical slice, not a finished engine.
 
 ** Works now
@@ -281,7 +279,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.11.0
+kortr --version        # kortr 0.12.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -337,10 +335,15 @@ enclave or exclave ring is filled by a later province with the same ring, so
 the shared hole edges make the neighbours without a link.  Islands that are
 regions of their own — Corsica, Sardinia, Sicily and the Balearic Islands — are
 joined to the mainland by strait links, as Zealand is joined to Scania across
-the Øresund.  Lakes and microstates that the NUTS outline cuts out but no
-province fills show the sea zone underneath.  =tools/build_demo_map.scm=
-rebuilds this map from the bundled NUTS 2021 subset and the metadata tables in
-the script; see [[file:docs/contributing.org][Contributing]] for the recipe.
+the Øresund.  Inland water that the NUTS regions hand to a province is cut out
+again: the IJsselmeer and the Markermeer come out of Flevoland, Friesland and
+Noord-Holland, and lakes such as Vänern, Saimaa, Balaton, Lake Geneva and
+Bodensee come out of the regions around them, using the bundled Natural Earth
+lake outlines, so the sea zone underneath shows through and the polders and
+lake islands stay land.  Lakes and microstates the NUTS outline leaves as a
+gap show the sea zone too.  =tools/build_demo_map.scm= rebuilds this map from
+the bundled NUTS 2021 subset, the lake outlines and the metadata tables in the
+script; see [[file:docs/contributing.org][Contributing]] for the recipe.
 The output is a 24-bit BMP that any image viewer opens.  To convert it to PNG
 (ImageMagick 7; use =convert= on ImageMagick 6):
 
@@ -513,7 +516,7 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.11.0=. |
+| =-V=, =--version= | Print =kortr 0.12.0=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -806,7 +809,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.11.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.12.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to

@@ -10,6 +10,83 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.12.0 — 2026-12-30
+
+The demo map now cuts inland water out of the provinces the NUTS regions hand it
+to.  The IJsselmeer and the Markermeer are no longer part of Flevoland,
+Friesland and Noord-Holland, and lakes such as Vänern, Saimaa, Balaton, Lake
+Geneva and Bodensee are no longer part of the regions around them.
+
+** Added
+
+- *Water cut-outs*: =tools/build_demo_map.scm= reads
+  =tools/lakes-10m.geojson= and subtracts each lake outline from the provinces
+  it crosses, so the sea zone underneath shows through.  A lake ring marked
+  =island= (land inside a lake) is put back into the province it lies in, and a
+  hole the water swallows is dropped, so the polders of Flevoland, the islands
+  of Vänern and the Finnish lake islands stay land.  Anything the lake outlines
+  do not touch keeps the NUTS outline exactly.
+- *A real polygon difference in Guile*: the generator clips rings with exact
+  rational arithmetic (no floating point), splitting edges at crossings, at
+  vertices that land on an edge and at the ends of stretches a lake edge shares
+  with a province edge, cancelling shared stretches by direction, classifying
+  each piece by its midpoint, and stitching the pieces back into rings by
+  always taking the sharpest left turn.  Two provinces cut by the same lake get
+  the same point on their shared border, because the arithmetic is exact.
+- *Bundled lake outlines*: =tools/lakes-10m.geojson= holds 131 Natural Earth
+  1:10m lake rings (52 lakes of 20 km² or more inside the map window that a
+  province includes), one ring per feature, marked =water= or =island=, with
+  the source and licence in the file header.
+
+** Changed
+
+- *Demo map*: =examples/demo/map.scm= grows from 1.09 MB to 1.23 MB.  Flevoland
+  is now five rings (the Noordoostpolder, the southern polders and three small
+  polder pieces) instead of one blob, and the IJsselmeer, Markermeer, Vänern,
+  Vättern, Mälaren, Saimaa, Päijänne, Balaton, Lake Geneva, Bodensee, Garda,
+  Como and the other large lakes are water.
+- *Neighbour graph and rings*: provinces no longer touch across a lake, so the
+  locked neighbour table and ring counts in =tests/script.rs= are regenerated.
+  The rules story is unchanged: the fifteen realms still claim the same
+  provinces on ticks 1 to 4 and all 208 land provinces on tick 26.
+- *Map header and docs*: the generated map's header names the lake source and
+  the cut, and [[file:docs/contributing.org][Contributing]], the README and
+  the user guide explain the water cut-outs and the exact clipping.
+- *Demo GIF and still*: rebuilt with =tools/build_demo_gif.scm=, now with the
+  lakes showing as water.
+- The crate version is 0.12.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
+  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).  The script test now
+  also picks the Markermeer, the IJsselmeer, Vänern, Balaton, Lake Geneva and
+  Saimaa at one fifth of the canvas and finds sea there, and checks that
+  Flevoland keeps five polder rings.
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (216 provinces, 8 sea zones, 1.23 MB).
+- =kortr examples/demo --check= reports 216 provinces and =check: ok=.
+- =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (27 frames,
+  668×978) and =docs/demo.png= (1670×2335).
+- The demo at setup holds 32 provinces in 15 realms; tick 2 reports 62 owned
+  provinces and state =99c13cf3ceee94a8=; tick 26 reports 208 owned provinces
+  and state =af6323acb371f34b=.
+
+** Limits
+
+- The lake outlines are Natural Earth 1:10m, generalised: a lake narrower than
+  about a kilometre, a reservoir below 20 km² and small islands are not in the
+  bundle, and the coast of a cut lake is the Natural Earth shoreline rather
+  than the NUTS outline it replaced.
+- Coastal water beyond the lakes (the Wadden shallows, river estuaries, the
+  Venetian lagoon) is already outside the provinces in the NUTS data, so it
+  needs no cut.
+
 * 0.11.0 — 2026-12-30
 
 The Europe demo is played by fifteen realms instead of three, the demo GIF is
