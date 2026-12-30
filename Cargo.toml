@@ -5,7 +5,7 @@
 
 [package]
 name = "kortr"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
@@ -58,4 +58,11 @@ harness = false
 [[test]]
 name = "events"
 path = "tests/events.rs"
+harness = false
+
+# Recording and replaying command logs; the recording run starts Guile once,
+# so this integration test also has its own main and process.
+[[test]]
+name = "replay"
+path = "tests/replay.rs"
 harness = false

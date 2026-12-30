@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::campaign::Campaign;
+use crate::log::{LogError, apply_log_file, write_log_file};
 use crate::map::{Map, MapError, Viewer};
 use crate::render::plan::{PlanError, RenderPlan, RendererRequest};
 use crate::render::{Frame, FrameError, MapMode, RendererHost, write_bmp};
@@ -46,6 +47,19 @@ pub struct RunOptions {
     pub load: Option<PathBuf>,
     /// When set, write the campaign state to this save file after the ticks.
     pub save: Option<PathBuf>,
+    /// When set, record every state change of this run and write the command
+    /// log to this file after the ticks.  Recording starts before a save is
+    /// loaded, so a resumed run's log replays from a fresh map to the same
+    /// state.  Ignored when [`RunOptions::replay`] is set.
+    pub log: Option<PathBuf>,
+    /// When set, apply this command log to a fresh campaign instead of
+    /// loading the rules and running ticks.  The rules file is not read, no
+    /// rules run and the rules engine is not started; a program `map.scm`
+    /// still uses the map sandbox when the scenario is opened, while static
+    /// map data needs no Guile.  `ticks`, `load` and `log` are ignored;
+    /// `save`, `output`, `languages`, `viewer_realm` and `map_mode` work on
+    /// the replayed state.
+    pub replay: Option<PathBuf>,
     /// Preferred viewer languages for localized map and province names, most
     /// preferred first.  An empty list shows the map's default names.
     pub languages: Vec<String>,
@@ -67,6 +81,8 @@ impl Default for RunOptions {
             output: None,
             load: None,
             save: None,
+            log: None,
+            replay: None,
             languages: Vec::new(),
             viewer_realm: None,
             map_mode: MapMode::Political,
@@ -91,13 +107,15 @@ pub struct RunReport {
     pub provinces: usize,
     pub realms: usize,
     pub owned: usize,
-    /// Ticks run in this invocation.
+    /// Ticks run in this invocation; 0 for a replay run.
     pub ticks: u32,
     /// Events dispatched to the scenario's `event` procedure during this
-    /// invocation, across all ticks run.
+    /// invocation, across all ticks run.  For a replay, this is the number of
+    /// `event-fired` commands applied from the log.
     pub events_fired: u32,
-    /// The campaign clock after the run.  Equals `ticks` without a save, or
-    /// the saved tick plus `ticks` when resuming.
+    /// The campaign clock after the run.  Equals `ticks` without a save, the
+    /// saved tick plus `ticks` when resuming, and the final tick recorded in
+    /// the log for a replay.
     pub campaign_tick: u32,
     /// The map mode used for rendering.
     pub map_mode: MapMode,
@@ -112,6 +130,12 @@ pub struct RunReport {
     pub written: Option<PathBuf>,
     /// Save file written after the ticks, when [`RunOptions::save`] was set.
     pub saved: Option<PathBuf>,
+    /// Command log written after the ticks, when [`RunOptions::log`] was set
+    /// and this was not a replay run.
+    pub logged: Option<PathBuf>,
+    /// Command log applied instead of running rules and ticks, when
+    /// [`RunOptions::replay`] was set.
+    pub replayed: Option<PathBuf>,
     pub render_time: Option<Duration>,
 }
 
@@ -121,6 +145,7 @@ pub enum RunError {
     Map(MapError),
     Script(ScriptError),
     Save(SaveError),
+    Log(LogError),
     RenderPlan(PlanError),
     Frame(FrameError),
     ViewerRealm(String),
@@ -133,6 +158,7 @@ impl fmt::Display for RunError {
             Self::Map(error) => write!(formatter, "{error}"),
             Self::Script(error) => write!(formatter, "{error}"),
             Self::Save(error) => write!(formatter, "{error}"),
+            Self::Log(error) => write!(formatter, "{error}"),
             Self::RenderPlan(error) => write!(formatter, "{error}"),
             Self::Frame(error) => write!(formatter, "{error}"),
             Self::ViewerRealm(realm) => {
@@ -156,6 +182,7 @@ impl std::error::Error for RunError {
             Self::Map(error) => Some(error),
             Self::Script(error) => Some(error),
             Self::Save(error) => Some(error),
+            Self::Log(error) => Some(error),
             Self::RenderPlan(error) => Some(error),
             Self::Frame(error) => Some(error),
             Self::ViewerRealm(_) | Self::TickOverflow { .. } => None,
@@ -208,6 +235,12 @@ impl Scenario {
     /// scheduled for that tick to the scenario's `event` procedure in firing
     /// order, then calls the `tick` hook.  Rendering uses
     /// [`RunOptions::map_mode`].
+    ///
+    /// With [`RunOptions::log`] every state change of a normal run is recorded
+    /// and written after the ticks.  With [`RunOptions::replay`] the campaign
+    /// is rebuilt from a command log and the map instead: `rules.scm` is not
+    /// read and no rules or ticks run.  A program `map.scm` still uses the map
+    /// sandbox when the scenario is opened; static map data needs no Guile.
     pub fn run_with_host(
         &self,
         options: &RunOptions,
@@ -219,35 +252,49 @@ impl Scenario {
         let render_plan = renderer.plan();
 
         let mut campaign = Campaign::new(self.map.clone());
-        let engine = ScriptEngine::new().map_err(RunError::Script)?;
-        if let Some(path) = &options.load {
-            engine
-                .load_rules(&mut campaign, &self.rules)
-                .map_err(RunError::Script)?;
-            load_save_file(&mut campaign, path).map_err(RunError::Save)?;
-        } else {
-            engine
-                .load_scenario(&mut campaign, &self.rules)
-                .map_err(RunError::Script)?;
-        }
-
-        let start_tick = campaign.tick();
+        let mut ticks_run = 0u32;
         let mut events_fired = 0u32;
-        for offset in 1..=options.ticks {
-            let tick = start_tick
-                .checked_add(offset)
-                .ok_or(RunError::TickOverflow {
-                    start: start_tick,
-                    count: options.ticks,
-                })?;
-            campaign.set_tick(tick);
-            let fired = engine
-                .dispatch_events(&mut campaign, tick)
-                .map_err(RunError::Script)?;
-            events_fired = events_fired.saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
-            engine
-                .run_tick(&mut campaign, tick)
-                .map_err(RunError::Script)?;
+        let mut replayed = None;
+
+        if let Some(path) = &options.replay {
+            let summary = apply_log_file(&mut campaign, path).map_err(RunError::Log)?;
+            events_fired = summary.events_fired;
+            replayed = Some(path.clone());
+        } else {
+            if options.log.is_some() {
+                campaign.start_recording();
+            }
+            let engine = ScriptEngine::new().map_err(RunError::Script)?;
+            if let Some(path) = &options.load {
+                engine
+                    .load_rules(&mut campaign, &self.rules)
+                    .map_err(RunError::Script)?;
+                load_save_file(&mut campaign, path).map_err(RunError::Save)?;
+            } else {
+                engine
+                    .load_scenario(&mut campaign, &self.rules)
+                    .map_err(RunError::Script)?;
+            }
+
+            let start_tick = campaign.tick();
+            for offset in 1..=options.ticks {
+                let tick = start_tick
+                    .checked_add(offset)
+                    .ok_or(RunError::TickOverflow {
+                        start: start_tick,
+                        count: options.ticks,
+                    })?;
+                campaign.set_tick(tick);
+                let fired = engine
+                    .dispatch_events(&mut campaign, tick)
+                    .map_err(RunError::Script)?;
+                events_fired =
+                    events_fired.saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
+                engine
+                    .run_tick(&mut campaign, tick)
+                    .map_err(RunError::Script)?;
+            }
+            ticks_run = options.ticks;
         }
 
         let viewer = resolve_viewer(&campaign, options)?;
@@ -256,6 +303,14 @@ impl Scenario {
         if let Some(path) = &options.save {
             save_to_file(&campaign, path).map_err(RunError::Save)?;
             saved = Some(path.clone());
+        }
+
+        let mut logged = None;
+        if let Some(path) = &options.log
+            && options.replay.is_none()
+        {
+            write_log_file(&campaign, path).map_err(RunError::Log)?;
+            logged = Some(path.clone());
         }
 
         let mut frame = None;
@@ -285,7 +340,7 @@ impl Scenario {
             provinces,
             realms,
             owned,
-            ticks: options.ticks,
+            ticks: ticks_run,
             events_fired,
             campaign_tick,
             map_mode: options.map_mode,
@@ -295,6 +350,8 @@ impl Scenario {
             frame,
             written,
             saved,
+            logged,
+            replayed,
             render_time,
         })
     }

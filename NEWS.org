@@ -10,6 +10,97 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.6.0 — 2026-12-30
+
+Campaigns can now record every state change as a readable command log and
+replay it on any copy of the same map.  Replaying rebuilds the state, save
+and image without loading the rules or running ticks; static maps need no
+Guile at all.  The log format is `kortr-log 1`; save format, state hash and
+rendering are unchanged.
+
+** Added
+
+- *Command logs*: =Campaign::start_recording= captures each successful state
+  change as a =Command= (=Tick=, =Owner=, =RealmColor=, =RealmLanguage=,
+  =ScheduleEvent=, =CancelEvents=, =EventFired=).  Failed calls, no-op
+  cancellations and setting the same tick twice are not recorded.
+  =Campaign::command_log= returns a =CommandLog= whose =text()= writes the
+  deterministic =kortr-log 1= format (map name, size and province count, then
+  one line per command: =tick N=, =owner P R=, =realm-color R "#rrggbb"=,
+  =realm-language R TAG=, =event T N=, =cancel-event N= and =event-fired T N=).
+  =write_log_file= writes a campaign's log to disk and refuses a campaign
+  that never started recording, so a missing log cannot look like an empty
+  game.
+- *Replay*: =apply_log= and =apply_log_file= rebuild a campaign from a log and
+  the map alone and answer a =ReplaySummary= (=commands=, =events_fired=).
+  Logs name provinces and realms by stable keys and record the map identity;
+  applying is atomic (commands run on a fresh staging campaign, and errors
+  carry line numbers).  =CommandLog= and the log functions are re-exported
+  from the crate root.
+- *CLI*: =--log FILE= records a run and writes its command log after the
+  ticks; =--replay FILE= applies a log to a fresh campaign instead of loading
+  rules and ticking.  The rules file is not read, no rules or ticks run and
+  the rules engine is not started; static map data needs no Guile (a program
+  =map.scm= still uses the map sandbox when the scenario opens).  =--replay=
+  rejects =--ticks=, =--load= and
+  =--log=, and works with =--save=, =--out=, =--size=, =--language=,
+  =--as-realm= and =--map-mode=.  The summary adds =logged: FILE= and
+  =replayed: FILE=, and reports =ticks: 0= for a replay.
+- *Run API*: =RunOptions::log= and =RunOptions::replay=; =RunReport::logged=
+  and =RunReport::replayed=; =RunError::Log= wraps =LogError=.  A resumed
+  run's log starts with the loaded save state, so it replays from a fresh map
+  to the same state, including pending events.
+- *Tests and docs*: a new =tests/replay.rs= integration process proves that a
+  logged event run replays (with a rules file that would raise if loaded) to
+  the same state hash, save bytes and BMP bytes; that a resumed run's log
+  replays to the same state and keeps its pending later event; and that
+  wrong-map, missing-file and bad =event-fired= logs fail cleanly with
+  =RunError::Log=.  Unit tests cover recording, text output, quoting, replay,
+  every bad-log error with line numbers, atomic failure, the not-recording
+  refusal and I/O errors that name the path; =tests/replay.rs= also proves a
+  failed run leaves no log file.  CLI tests cover the new flags and conflicts.
+  README, guide, architecture, contributing, FAQ and index describe command
+  logs and replay.
+
+** Changed
+
+- =Campaign::clear= also clears the recorded command log (recording stays
+  enabled), so a save loaded into a recording campaign logs the loaded state.
+- The binary's =Action::Run= holds a boxed =Cli= (internal; keeps the enum
+  small).
+- The crate version is 0.6.0.  Save format, state hash tag, callbacks and
+  rendering are unchanged: the demo's tick-3 state hash is still
+  =3b30b35f04741f04=.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
+  =cargo test --locked= pass: 64 unit tests (60 library plus 4 CLI) and five
+  integration processes (=script=, =scenario=, =resume=, =events=, =replay=).
+- The demo run at three ticks writes a =kortr-log 1= file with 23 commands and
+  state =3b30b35f04741f04=.  Replaying that log with a copy of the demo whose
+  =rules.scm= would raise produces the same state, an identical save file and
+  an identical 1280×720 BMP, with =ticks: 0=.
+- The demo political tick-4 1280×720 BMP still compares equal to
+  =docs/demo.png= (pixel difference count 0).
+- CLI conflict checks (=--replay= with =--ticks=, =--load= or =--log=) exit
+  with status 2 and a clear message; a missing replay file names the path.
+
+** Known limitations
+
+- Command logs record state changes only; time, random numbers and
+  Scheme-side variables are not captured.  Rules that read a clock, random
+  source or external input need their own snapshot or seed for an exact
+  replay.
+- Replay applies recorded commands and does not run rules, so it verifies
+  engine state, not rule logic.
+- Logs grow with every state change and are kept in memory during a run.
+- No window, input, UI, GPU renderer, map importer, event payloads or
+  diplomacy or terrain-relief map modes yet.
+- Tested on Linux only.
+
 * 0.5.0 — 2026-12-30
 
 Map modes colour the same geography from owners or map data, and the campaign

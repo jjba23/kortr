@@ -13,7 +13,7 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.5.0
+* Status in 0.6.0
 
 - The *software* tier is implemented and registered.
 - The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /

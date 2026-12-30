@@ -74,11 +74,14 @@ instead.
 
 `cargo test` builds and runs:
 
-- *54 library unit tests and 3 binary unit tests* in =src/= covering the
+- *60 library unit tests and 4 binary unit tests* in =src/= covering the
   Scheme/Lisp S-expression reader, map schema, topology, links, language forms,
   province data and historical eras, line errors, the campaign clock, event
-  queue and state hash, save version 1 loading and version 2 events, map mode
-  names and shared palette and border-group builders, renderer policy, the host seam,
+  queue and state hash, save version 1 loading and version 2 events, command
+  recording, log text, map-name quoting, replay, every bad-log error with
+  line numbers, atomic replay failure, the not-recording refusal and log file
+  I/O errors naming the path, map mode names and shared palette and
+  border-group builders, renderer policy, the host seam,
   the software renderer, the 5,000-province case, BMP encoding, CLI parsing,
   static map loading without starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
@@ -112,12 +115,21 @@ instead.
 event and later events pending, module reset dropping the old =event= hook,
 out-of-range exact integers answering =#f=, and saving fired and pending
 events.
+- *=tests/replay.rs=*: a custom-main process that runs a scenario with
+  events and a resumed run with =log= set, then replays both logs through
+  =Scenario::run= and =apply_log_file= / =apply_log=.  The replay scenario's
+  =rules.scm= would raise if it ran, proving Guile and the rules are not
+  used; replayed state hash, save bytes and BMP bytes equal the original
+  run, a pending later event survives the resumed log, the options a replay
+  ignores (=ticks=, =load=, =log=) do nothing, a failed run leaves no log
+  file, and wrong-map, missing-file and bad =event-fired= logs fail with
+  =RunError::Log=.
 
-The four integration binaries use `harness = false` in =Cargo.toml= because
+The five integration binaries use `harness = false` in =Cargo.toml= because
 libguile is global and thread-affine; libtest's worker threads cannot own it.
 Run them directly with `cargo test --test script`, `cargo test --test scenario`,
-`cargo test --test resume` or `cargo test --test events`.  Do not start two
-=ScriptEngine= instances in one process.
+`cargo test --test resume`, `cargo test --test events` or `cargo test --test
+replay`.  Do not start two =ScriptEngine= instances in one process.
 
 Regression tests are expected for behaviour changes: make the test fail for the
 right reason first, then fix the cause.  Never weaken or skip a test to get a
@@ -129,8 +141,9 @@ green run.
 |------+----------------|
 | =src/sexp.rs= | Deterministic Scheme/Lisp data reader for =map.scm=: lists, symbols, strings, integers, quotes, =;= and =#|= comments, line numbers |
 | =src/map.rs= | Static Scheme map reader and schema, keys, polygons, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
-| =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, scheduled event queue, tick clock, deterministic state hash |
-| =src/save.rs= | =kortr-save 2= text saves (version 1 still loads), validation, atomic load, save tokenizer |
+| =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, scheduled event queue, tick clock, deterministic state hash, optional command recording |
+| =src/save.rs= | =kortr-save 2= text saves (version 1 still loads), validation, atomic load, shared save/log tokenizer |
+| =src/log.rs= | =kortr-log 1= command logs: =Command=, =CommandLog=, text writer, parser with line-numbered errors, atomic replay (=apply_log=/=apply_log_file=, =ReplaySummary=) |
 | =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
 | =src/script/callbacks.rs= | The twenty-one =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow |
 | =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, =dispatch_events= for the =event= hook, rules-only load for resume, exception catching |
@@ -139,11 +152,11 @@ green run.
 | =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
 | =src/render/mod.rs= | =MapRenderer= trait (receives a =MapMode=), =RendererHost=, =SelectedRenderer=, factories, host tests |
 | =src/render/software.rs= | Software backend: viewport, scanline rasteriser, per-mode palette and border groups, picking frame |
-| =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks, resolve viewer, save, render, report |
-| =src/main.rs= | Command line parsing, summary printing, exit codes |
+| =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
+| =src/main.rs= | Command line parsing (including =--log= and =--replay= and their conflicts), summary printing, exit codes |
 | =examples/demo/= | The Low Countries =map.scm= (Netherlands and Belgium, 23 land provinces and 3 sea zones), rules and walkthrough |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
-| =tests/= | The four Guile integration tests (=script=, =scenario=, =resume=, =events=) |
+| =tests/= | The five integration tests (=script=, =scenario=, =resume=, =events=, =replay=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
 
 * Recipes
@@ -249,7 +262,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0 and 0.5.0 follow the same steps.
+0.4.0, 0.5.0 and 0.6.0 follow the same steps.
 
 * Commit messages and style
 

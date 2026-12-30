@@ -169,6 +169,8 @@ fn run_checks(root: &Path) -> Result<(), String> {
         output: None,
         load: Some(input_save),
         save: Some(output_save.clone()),
+        log: None,
+        replay: None,
         languages: vec!["fy".to_owned()],
         viewer_realm: Some("red".to_owned()),
         map_mode: MapMode::Political,

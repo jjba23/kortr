@@ -523,9 +523,9 @@ fn parse_whole_u32(token: &str, line: usize, label: &str) -> Result<u32, SaveErr
         .map_err(|_| SaveError::at(line, format!("{label} `{token}` is not a whole number")))
 }
 
-/// Split a save line into words, with `"quoted strings"`, backslash escapes
-/// and `#` comments.  A quoted token can contain spaces.
-fn tokenize(line: &str) -> Result<Vec<String>, String> {
+/// Split a save or command log line into words, with `"quoted strings"`,
+/// backslash escapes and `#` comments.  A quoted token can contain spaces.
+pub(crate) fn tokenize(line: &str) -> Result<Vec<String>, String> {
     let mut tokens = Vec::new();
     let mut chars = line.chars().peekable();
 
@@ -594,9 +594,9 @@ fn tokenize(line: &str) -> Result<Vec<String>, String> {
     Ok(tokens)
 }
 
-/// Quote text for the save tokenizer, escaping the four sequences it
+/// Quote text for the save and log tokenizer, escaping the four sequences it
 /// understands inside a string.
-fn quote(text: &str) -> String {
+pub(crate) fn quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
     for character in text.chars() {

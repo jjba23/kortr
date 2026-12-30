@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.5.0 release provides.
+documents every file, callback and option the 0.6.0 release provides.
 
 * 1. Install and build
 
@@ -51,7 +51,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.5.0
+kortr --version                         # kortr 0.6.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -150,6 +150,15 @@ kortr examples/demo --load /tmp/low-countries.save --ticks 1
 Resuming evaluates the rules without running =setup=, restores the saved
 state and clock, and runs one more tick at tick 3.
 
+Record every state change in a readable command log, and replay it later on
+a fresh campaign from the map alone.  Replay does not read the rules or start
+the rules engine:
+
+#+begin_src sh
+kortr examples/demo --ticks 3 --log /tmp/low-countries.log
+kortr examples/demo --replay /tmp/low-countries.log --out /tmp/replayed.bmp
+#+end_src
+
 Run the test suite with:
 
 #+begin_src sh
@@ -178,6 +187,11 @@ A save file (=kortr-save 2=; version 1 files still load) is not part of the
 scenario; it is written by =--save= or =save_to_file= and read by =--load= or
 =load_save_file=.  It names provinces and realms by their stable keys, so it
 can be resumed against the same map even if the map file is reordered.
+
+A command log (=kortr-log 1=) is also not part of the scenario; it is written
+by =--log= or =write_log_file= and replayed by =--replay= or =apply_log_file=.
+It records the state changes of one run, or of a resumed run from its loaded
+state onward.
 
 * 4. Map format reference
 
@@ -617,6 +631,8 @@ kortr <SCENARIO_DIR> [OPTIONS]
   --ticks <N>          Run N Scheme ticks (default: 2)
   --load <FILE>        Resume a saved campaign instead of running setup
   --save <FILE>        Write the campaign state to a save file after the ticks
+  --log <FILE>         Write a command log of this run to a text file
+  --replay <FILE>      Replay a command log without loading rules or ticking
   --out <FILE.bmp>     Render the map after the ticks and write a BMP
   --size <WxH>         Image size for --out (default: 1280x720)
   --renderer <NAME>    auto, software, compatibility or native (default: auto)
@@ -633,6 +649,8 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--ticks N= | =N= is a whole number.  Calls =tick= N times: 1..=N after setup, or N more ticks from the saved clock with =--load=.  =0= runs setup only (or no ticks when resuming). |
 | =--load FILE= | Resumes a =kortr-save 1= or =kortr-save 2= file instead of calling =setup=.  The rules file is still evaluated so its =event= and =tick= hooks exist.  A bad or mismatched save is an error and leaves the campaign untouched. |
 | =--save FILE= | Writes the campaign state to a =kortr-save 2= save file after the ticks, including pending events. |
+| =--log FILE= | Records every state change of this run and writes a =kortr-log 1= command log after the ticks.  Recording starts before a save is loaded, so a resumed run's log replays from a fresh map to the same state. |
+| =--replay FILE= | Applies a =kortr-log 1= file to a fresh campaign on the map instead of loading rules and ticking: =rules.scm= is not read, no rules or ticks run and the rules engine is not started (static map data needs no Guile; a program =map.scm= still uses the map sandbox when the scenario is opened).  Cannot be used with =--ticks=, =--load= or =--log=; =--save=, =--out=, =--size=, =--language=, =--as-realm= and =--map-mode= work on the replayed state.  The summary prints =ticks: 0= and =replayed: FILE=. |
 | =--out FILE= | Writes an uncompressed 24-bit BMP after the last tick.  Without =--out=, no frame is rendered and the summary omits the =wrote:= line. |
 | =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
@@ -640,7 +658,7 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.5.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.6.0= and exits with status 0. |
 
 Exit status is 0 on success and 2 for errors.  Errors are printed to standard
 error as =kortr: ...=.  Renderer selection happens before Guile starts, so an
@@ -671,6 +689,10 @@ kortr examples/demo --ticks 0 --as-realm frisia
 kortr examples/demo --ticks 2 --save /tmp/low-countries.save
 kortr examples/demo --load /tmp/low-countries.save --ticks 1
 
+# Record a command log and replay it without rules or Guile
+kortr examples/demo --ticks 3 --log /tmp/low-countries.log
+kortr examples/demo --replay /tmp/low-countries.log --out /tmp/replayed.bmp
+
 # Request software explicitly
 kortr examples/demo --renderer software --out /tmp/low-countries.bmp
 
@@ -678,7 +700,7 @@ kortr examples/demo --renderer software --out /tmp/low-countries.bmp
 kortr examples/demo --renderer native
 #+end_src
 
-* 7. Output, picking, saves and the clock
+* 7. Output, picking, saves, logs and the clock
 
 - Frames are written as 24-bit uncompressed BMP, bottom-up rows, at the
   requested =--size=.  The map keeps its aspect ratio, is centred, and spare
@@ -704,6 +726,8 @@ kortr examples/demo --renderer native
   mode's group: realm borders are strong in political mode, and borders
   between different cultures, religions or countries are strong in the data
   modes.  The summary prints =map-mode: NAME=; picking is unchanged.
+- A run with =--log= prints =logged: FILE= after =saved:=; a replay run prints
+  =ticks: 0=, =replayed: FILE= and the event count read from the log.
 
 ** Save files
 
@@ -743,6 +767,46 @@ owner friesland frisia
   is cleared, so a bad save leaves the current state untouched.  Errors from a
   known line carry its 1-based line number.
 
+** Command logs and replay
+
+A command log is a readable UTF-8 text file in the =kortr-log 1= format:
+
+#+begin_example
+kortr-log 1
+map "The Low Countries"
+size 1440 1140
+provinces 26
+realm-color frisia "#3f7fd1"
+event 2 harvest
+tick 1
+owner groningen frisia
+tick 2
+event-fired 2 harvest
+owner overijssel frisia
+#+end_example
+
+- The header records the log version, map name, size and province count;
+  replay checks all of them against the map.
+- =tick N= sets the clock.  =owner P R=, =realm-color R "#rrggbb"= and
+  =realm-language R TAG= are the same changes the callbacks make.
+  =event T N= schedules an event, =cancel-event N= removes every pending event
+  with that name, and =event-fired T N= removes one fired event.
+- Only successful changes are recorded.  A refused call, a no-op cancellation
+  or setting the same tick twice adds no line.
+- Replay applies the commands to a fresh campaign from the map alone.  The
+  rules file is not read, no rules or ticks run and the rules engine is not
+  started; static map data needs no Guile, while a program =map.scm= still
+  uses the map sandbox when the scenario is opened.  The final state hash,
+  save file and image match the run that wrote the log.
+- =write_log_file= refuses a campaign that never started recording, so a
+  missing recording cannot look like an empty game.
+- A resumed run's log starts with the loaded save state, so it replays from a
+  fresh map to the same state, including pending events.
+- Loading is atomic and errors carry line numbers, like saves.
+- Replay checks engine state, not rule logic: rules that read a clock, random
+  numbers or external input need their own snapshot or seed for an exact
+  replay.
+
 ** The campaign clock and events
 
 Setup runs at tick 0.  Before each tick the runner sets the clock to the tick
@@ -776,6 +840,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         load: None,
         save: Some("/tmp/low-countries.save".into()),
+        log: Some("/tmp/low-countries.log".into()),
+        replay: None,
         languages: vec!["nl".into()],
         viewer_realm: Some("frisia".into()),
         map_mode: MapMode::Political,
@@ -796,15 +862,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   software backend.  =Scenario::run_with_host= lets a host that has probed real
   adapters register GPU backends and drive the same scenario path.
 - =RunReport= carries the resolved scenario name, province/realm/owned counts,
-  ticks run, events fired, the final campaign tick, the map mode, the resolved
-  viewer, the state hash, the chosen =RenderPlan=, the optional =Frame=, the
-  written BMP path, the saved path and the render duration.
+  ticks run (0 for a replay), events fired, the final campaign tick, the map
+  mode, the resolved viewer, the state hash, the chosen =RenderPlan=, the
+  optional =Frame=, the written BMP path, the saved path, the logged log path,
+  the replayed log path and the render duration.  The final campaign tick is
+  the saved tick plus the ticks run, or the last tick recorded in a replayed
+  log.
 - =RunOptions::load= resumes from a save without running =setup=;
-  =RunOptions::save= writes a save after the ticks.  =languages= and
-  =viewer_realm= select the viewer for localized names; =map_mode= selects
-  the palette (=MapMode=).
+  =RunOptions::save= writes a save after the ticks.  =log= records a command
+  log; =replay= rebuilds the campaign from a command log instead of loading
+  the rules or running ticks (the rules engine is not started; static maps
+  need no Guile).  =languages= and =viewer_realm= select the viewer for
+  localized names; =map_mode= selects the palette (=MapMode=).
 - Save helpers are =save_text=, =save_to_file=, =load_save= and
-  =load_save_file=.  =Map::parse= parses a static Scheme/Lisp map datum with
+  =load_save_file=.  Log helpers are =Campaign::start_recording=,
+  =Campaign::command_log=, =CommandLog::text=, =write_log_file=, =apply_log=
+  and =apply_log_file=; =apply_log= answers a =ReplaySummary= with the command
+  count and the number of fired events, and =RunError::Log= wraps =LogError=.
+  A log must start from the beginning of the campaign: call =start_recording=
+  on a fresh campaign, as =Scenario::run= does.  =write_log_file= refuses a
+  campaign that is not recording, so a missing log cannot look like an empty
+  game.
+  =Map::parse= parses a static Scheme/Lisp map datum with
   the Rust reader (line-numbered errors, no Guile); =Map::from_file= evaluates
   a =map.scm= program in the sandbox and returns a =Map=.
   =ScriptEngine::load_map_source= and =load_map_file= do the same through an
@@ -820,8 +899,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   years and a complete data snapshot.
 - =Campaign= exposes ownership, realm colours and languages, =tick= /
   =set_tick=, =clear=, =ensure_realm=, the scheduled event queue (=events=,
-  =schedule_event=, =cancel_events=, =take_due_events=, =ScheduledEvent=) and
-  =state_hash=.  =Viewer=, =Map::name_for=, =Map::province_name_for=,
+  =schedule_event=, =cancel_events=, =due_events=, =remove_event=,
+  =take_due_events=, =ScheduledEvent=), command recording (=start_recording=,
+  =is_recording=, =command_log=, =Command=) and =state_hash=.  =Viewer=, =Map::name_for=, =Map::province_name_for=,
   =province_endonym= and =province_exonym= resolve localized names.
 - =ScriptEngine::load_scenario= evaluates a rules file and calls =setup=;
   =ScriptEngine::load_rules= evaluates the rules module without calling
@@ -844,7 +924,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.5.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.6.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
+| =log is for map `...`= or =log map size ... does not match= | The log was written for a different map | Replay it against the same =map.scm=, or use a log written for this map |
+| =line N: event-fired names event `...` for tick T, but it is not pending= | The log fires an event that is not scheduled at that point | Fix or regenerate the log; a replay never changes state when a command fails |
+| =campaign is not recording a command log= | =write_log_file= was called without =Campaign::start_recording= | Call =start_recording= on a fresh campaign before the first change, as =Scenario::run= does |
 | =unknown map mode `...`= | The =--map-mode= value is not one of the five names | Use =political=, =terrain=, =culture=, =religion= or =country= |
 | =scenario scheduled event `x` for tick N, but does not export an `event` procedure= | Rules scheduled an event but =(kortr scenario)= exports no =event= hook | Add an =(event name)= procedure and export =event=, or cancel the event in =rules.scm= |
 | =event `x` is scheduled for tick N, which is not after the saved tick M= | A save holds an event that is no longer in the future | Resume from a save made before that tick, or remove the event line |

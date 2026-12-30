@@ -23,6 +23,8 @@ OPTIONS:
     --ticks <N>          Run N Scheme ticks after setup (default: 2)
     --load <FILE>        Resume a saved campaign instead of running setup
     --save <FILE>        Write the campaign state to a save file after the ticks
+    --log <FILE>         Write a command log of this run to a text file
+    --replay <FILE>      Replay a command log without loading rules or ticking
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --size <WxH>         Image size for --out (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
@@ -36,6 +38,15 @@ OPTIONS:
 With --load the rules file is evaluated without running setup, the save file
 supplies the owners, realms, pending events and clock, and --ticks N runs N
 more ticks from the saved tick.
+
+--log records every state change (clock, owners, realm colours and languages,
+scheduled, cancelled and fired events) in a readable text log.  --replay
+rebuilds the state from a log and the map instead of loading rules and
+ticking: the rules file is not read, no rules or ticks run and the rules
+engine is not started (a program map.scm still uses the map sandbox when the
+scenario is opened; static map data needs no Guile).  --ticks, --load and
+--log cannot be used with it, while --save, --out, --language, --as-realm
+and --map-mode work on the replayed state.
 
 Localized names are resolved for the viewer: --as-realm puts that realm's
 language (set by rules.scm) first, then --language tags in order, then the
@@ -54,13 +65,15 @@ EXAMPLES:
     kortr examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
     kortr examples/demo --ticks 2 --save /tmp/kortr.save
     kortr examples/demo --load /tmp/kortr.save --ticks 1
+    kortr examples/demo --ticks 2 --log /tmp/kortr.log
+    kortr examples/demo --replay /tmp/kortr.log --out /tmp/replayed.bmp
 ";
 
 #[derive(Debug)]
 enum Action {
     Help,
     Version,
-    Run(Cli),
+    Run(Box<Cli>),
 }
 
 #[derive(Debug)]
@@ -79,7 +92,7 @@ fn main() -> ExitCode {
             println!("kortr {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        Ok(Action::Run(cli)) => match execute(cli) {
+        Ok(Action::Run(cli)) => match execute(*cli) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
                 eprintln!("kortr: {message}");
@@ -129,16 +142,27 @@ fn execute(cli: Cli) -> Result<(), String> {
         println!("saved: {}", path.display());
     }
 
+    if let Some(path) = &report.logged {
+        println!("logged: {}", path.display());
+    }
+
+    if let Some(path) = &report.replayed {
+        println!("replayed: {}", path.display());
+    }
+
     Ok(())
 }
 
 fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut scenario: Option<PathBuf> = None;
     let mut ticks = 2u32;
+    let mut ticks_given = false;
     let mut renderer = RendererRequest::Auto;
     let mut output_path: Option<PathBuf> = None;
     let mut load_path: Option<PathBuf> = None;
     let mut save_path: Option<PathBuf> = None;
+    let mut log_path: Option<PathBuf> = None;
+    let mut replay_path: Option<PathBuf> = None;
     let mut languages: Vec<String> = Vec::new();
     let mut viewer_realm: Option<String> = None;
     let mut map_mode = MapMode::Political;
@@ -154,6 +178,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
                 ticks = value
                     .parse::<u32>()
                     .map_err(|_| format!("--ticks needs a whole number, got `{value}`"))?;
+                ticks_given = true;
             }
             "--out" => {
                 let value = next_value(&mut args, "--out")?;
@@ -175,6 +200,20 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
                     return Err("--save needs a file path".to_owned());
                 }
                 save_path = Some(PathBuf::from(value));
+            }
+            "--log" => {
+                let value = next_value(&mut args, "--log")?;
+                if value.is_empty() {
+                    return Err("--log needs a file path".to_owned());
+                }
+                log_path = Some(PathBuf::from(value));
+            }
+            "--replay" => {
+                let value = next_value(&mut args, "--replay")?;
+                if value.is_empty() {
+                    return Err("--replay needs a file path".to_owned());
+                }
+                replay_path = Some(PathBuf::from(value));
             }
             "--size" => {
                 let value = next_value(&mut args, "--size")?;
@@ -218,6 +257,18 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
         }
     }
 
+    if replay_path.is_some() {
+        if ticks_given {
+            return Err("--ticks cannot be used with --replay".to_owned());
+        }
+        if load_path.is_some() {
+            return Err("--load cannot be used with --replay".to_owned());
+        }
+        if log_path.is_some() {
+            return Err("--log cannot be used with --replay".to_owned());
+        }
+    }
+
     let scenario = scenario.ok_or_else(|| "missing scenario directory".to_owned())?;
     let output = output_path.map(|path| OutputOptions {
         width: size.0,
@@ -225,7 +276,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
         path,
     });
 
-    Ok(Action::Run(Cli {
+    Ok(Action::Run(Box::new(Cli {
         scenario,
         options: RunOptions {
             ticks,
@@ -233,11 +284,13 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
             output,
             load: load_path,
             save: save_path,
+            log: log_path,
+            replay: replay_path,
             languages,
             viewer_realm,
             map_mode,
         },
-    }))
+    })))
 }
 
 fn next_value(args: &mut impl Iterator<Item = String>, option: &str) -> Result<String, String> {
@@ -350,6 +403,55 @@ mod tests {
 
         let error = parse_args(args(&["demo", "--map-mode"])).unwrap_err();
         assert!(error.contains("--map-mode needs a value"), "{error}");
+    }
+
+    #[test]
+    fn parses_log_and_replay_options_and_rejects_conflicts() {
+        let Action::Run(cli) = parse_args(args(&["demo", "--log", "/tmp/run.log"])).unwrap() else {
+            panic!("expected a run action");
+        };
+        assert_eq!(cli.options.log, Some(PathBuf::from("/tmp/run.log")));
+        assert_eq!(cli.options.replay, None);
+
+        let Action::Run(cli) = parse_args(args(&[
+            "demo",
+            "--replay",
+            "/tmp/run.log",
+            "--out",
+            "/tmp/out.bmp",
+        ]))
+        .unwrap() else {
+            panic!("expected a run action");
+        };
+        assert_eq!(cli.options.replay, Some(PathBuf::from("/tmp/run.log")));
+        assert_eq!(cli.options.log, None);
+        assert!(cli.options.output.is_some());
+
+        let cases: &[(&[&str], &str)] = &[
+            (
+                &["demo", "--replay", "/tmp/run.log", "--ticks", "2"],
+                "--ticks cannot be used with --replay",
+            ),
+            (
+                &["demo", "--replay", "/tmp/run.log", "--load", "/tmp/a.save"],
+                "--load cannot be used with --replay",
+            ),
+            (
+                &["demo", "--replay", "/tmp/run.log", "--log", "/tmp/a.log"],
+                "--log cannot be used with --replay",
+            ),
+            (&["demo", "--log"], "--log needs a value"),
+            (&["demo", "--replay"], "--replay needs a value"),
+            (&["demo", "--log", ""], "--log needs a file path"),
+            (&["demo", "--replay", ""], "--replay needs a file path"),
+        ];
+        for (arguments, needle) in cases {
+            let error = parse_args(args(arguments)).unwrap_err();
+            assert!(
+                error.contains(needle),
+                "{arguments:?}: expected {needle:?}, got {error}"
+            );
+        }
     }
 
     #[test]

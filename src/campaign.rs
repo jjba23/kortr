@@ -9,11 +9,13 @@
 //! changeable layer: which realm owns each province, which colour a realm
 //! uses and which events wait for a future tick.  Realm IDs and owner slots
 //! are dense integers so a tick, a save or a palette upload never needs
-//! string hashing per province.
+//! string hashing per province.  A campaign can also record each successful
+//! state change as a [`Command`] for the command log in [`crate::log`].
 
 use std::collections::HashMap;
 use std::fmt;
 
+use crate::log::{Command, CommandLog};
 use crate::map::{Map, ProvinceId, is_valid_key, is_valid_language_tag, normalize_language_tag};
 
 /// A realm is a political owner (a country, tribe, city league, and so on).
@@ -136,6 +138,8 @@ pub struct Campaign {
     realm_by_key: HashMap<String, RealmId>,
     events: Vec<ScheduledEvent>,
     tick: u32,
+    recording: bool,
+    log: Vec<Command>,
 }
 
 impl Campaign {
@@ -150,6 +154,8 @@ impl Campaign {
             realm_by_key: HashMap::new(),
             events: Vec::new(),
             tick: 0,
+            recording: false,
+            log: Vec::new(),
         }
     }
 
@@ -194,20 +200,50 @@ impl Campaign {
     }
 
     /// Set the simulation tick.  The scenario runner does this before each
-    /// tick call; save files also restore it.
+    /// tick call; save files also restore it.  A tick that changes the clock
+    /// is recorded in the command log when recording is enabled.
     pub fn set_tick(&mut self, tick: u32) {
-        self.tick = tick;
+        if self.tick != tick {
+            self.tick = tick;
+            self.record(Command::Tick(tick));
+        }
     }
 
     /// Remove every owner, realm, colour and pending event and reset the tick
     /// to 0, keeping the map.  Loading a save file into an existing campaign
-    /// starts here.
+    /// starts here.  The command log is cleared too; recording stays enabled.
     pub fn clear(&mut self) {
         self.owners.fill(None);
         self.realms.clear();
         self.realm_by_key.clear();
         self.events.clear();
         self.tick = 0;
+        self.log.clear();
+    }
+
+    /// Start recording state changes as a command log.  The log starts empty;
+    /// call this on a fresh campaign (the scenario runner does) so the log
+    /// replays from the beginning of the game.
+    pub fn start_recording(&mut self) {
+        self.recording = true;
+        self.log.clear();
+    }
+
+    /// Whether state changes are being recorded.
+    pub fn is_recording(&self) -> bool {
+        self.recording
+    }
+
+    /// The command log recorded so far, with the map identity.  The log is
+    /// empty unless [`Campaign::start_recording`] was called.
+    pub fn command_log(&self) -> CommandLog {
+        CommandLog::new(&self.map, self.log.clone())
+    }
+
+    fn record(&mut self, command: Command) {
+        if self.recording {
+            self.log.push(command);
+        }
     }
 
     /// Pending events in firing order: by tick, and by scheduling order for
@@ -241,15 +277,26 @@ impl Campaign {
                 name: name.to_owned(),
             },
         );
+        self.record(Command::ScheduleEvent {
+            tick,
+            name: name.to_owned(),
+        });
         Ok(())
     }
 
     /// Remove every pending event named `name` and answer how many were
-    /// removed.  An unknown or invalid name removes nothing.
+    /// removed.  An unknown or invalid name removes nothing, and a no-op
+    /// cancellation is not recorded in the command log.
     pub fn cancel_events(&mut self, name: &str) -> usize {
         let before = self.events.len();
         self.events.retain(|event| event.name != name);
-        before - self.events.len()
+        let removed = before - self.events.len();
+        if removed > 0 {
+            self.record(Command::CancelEvents {
+                name: name.to_owned(),
+            });
+        }
+        removed
     }
 
     /// The names of every event scheduled for `tick`, in firing order,
@@ -275,12 +322,17 @@ impl Campaign {
             return false;
         };
         self.events.remove(position);
+        self.record(Command::EventFired {
+            tick,
+            name: name.to_owned(),
+        });
         true
     }
 
     /// Remove and return, in firing order, the names of every event
     /// scheduled for `tick`.  Useful for runners and tests that consume a
-    /// whole tick's events at once.
+    /// whole tick's events at once.  Each removed event is recorded as an
+    /// `EventFired` command when recording is enabled.
     pub fn take_due_events(&mut self, tick: u32) -> Vec<String> {
         let mut due = Vec::new();
         self.events.retain(|event| {
@@ -291,6 +343,12 @@ impl Campaign {
                 true
             }
         });
+        for name in &due {
+            self.record(Command::EventFired {
+                tick,
+                name: name.clone(),
+            });
+        }
         due
     }
 
@@ -365,6 +423,13 @@ impl Campaign {
         }
         let realm = self.ensure_realm(realm_key)?;
         self.owners[province.index()] = Some(realm);
+        let province_key = self.map.province(province).map(|entry| entry.key.clone());
+        if let Some(province) = province_key {
+            self.record(Command::Owner {
+                province,
+                realm: realm_key.to_owned(),
+            });
+        }
         Ok(())
     }
 
@@ -373,6 +438,10 @@ impl Campaign {
     pub fn set_realm_color(&mut self, realm_key: &str, color: Rgb) -> Result<(), CampaignError> {
         let realm = self.ensure_realm(realm_key)?;
         self.realms[realm.index()].color = Some(color);
+        self.record(Command::RealmColor {
+            realm: realm_key.to_owned(),
+            color,
+        });
         Ok(())
     }
 
@@ -388,7 +457,12 @@ impl Campaign {
             return Err(CampaignError::InvalidLanguageTag(language.to_owned()));
         }
         let realm = self.ensure_realm(realm_key)?;
-        self.realms[realm.index()].language = Some(normalize_language_tag(language));
+        let normalized = normalize_language_tag(language);
+        self.realms[realm.index()].language = Some(normalized.clone());
+        self.record(Command::RealmLanguage {
+            realm: realm_key.to_owned(),
+            language: normalized,
+        });
         Ok(())
     }
 

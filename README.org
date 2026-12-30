@@ -39,10 +39,10 @@ when the GIF was assembled.  The tick-4 still frame lives at =docs/demo.png=.
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
 | *What it is*           | A map-first grand strategy engine with a Rust core and Scheme rules |
-| *Runs today*           | Scheme/Lisp map.scm reader, localized names, campaign state, scheduled events, saves, Scheme hooks, software renderer with five map modes, BMP export |
+| *Runs today*           | Scheme/Lisp map.scm reader, localized names, campaign state, scheduled events, saves, command logs and replay, Scheme hooks, software renderer with five map modes, BMP export |
 | *Scale*                | Up to 65,535 provinces (16-bit IDs); tested with 5,000 provinces |
 | *Needs*                | Rust 1.92+ and GNU Guile 3.0 development files; no GPU required  |
-| *Not yet built*        | Window, input, UI, GPU backends, map importer, command log/replay |
+| *Not yet built*        | Window, input, UI, GPU backends, map importer, event payloads |
 | *License*              | MIT                                                              |
 
 * What is Kortr, in five seconds?
@@ -72,12 +72,11 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.5.0 builds on the 0.4.0 foundation: map modes recolour the same
-province ID buffer from owners or from province data, and the campaign owns a
-deterministic queue of scheduled events that Scheme rules schedule, cancel and
-handle through an =event= hook.  Saves move to =kortr-save 2= and the state
-hash covers pending events.  It is still a vertical slice, not a finished
-engine.
+Version 0.6.0 builds on the 0.5.0 foundation: every state change of a run can
+be recorded in a readable command log and replayed on any copy of the same
+map.  Replaying rebuilds the state hash, save file and image without loading
+the rules or running ticks; static map data needs no Guile at all.  It is
+still a vertical slice, not a finished engine.
 
 ** Works now
 
@@ -134,6 +133,19 @@ engine.
   realm keys.  Version 1 saves still load.  It records the map identity and
   loads atomically: a bad or mismatched save leaves the campaign untouched.
   Errors carry line numbers.
+- *Command logs and replay*: =--log FILE= records every successful state
+  change (clock, owners, realm colours and languages, scheduled, cancelled
+  and fired events) in a readable =kortr-log 1= text file, with map identity
+  and line-numbered errors like saves.  =--replay FILE= applies that log to a
+  fresh campaign from the map alone: =rules.scm= is not read, no rules or
+  ticks run and the rules engine is not started (static map data needs no
+  Guile; a program =map.scm= still uses the map sandbox when the scenario
+  opens).  The replayed state hash, save file and BMP match the original run,
+  and a resumed run's log replays from a fresh map to the same state.  In
+  Rust: =Campaign::start_recording=, =Campaign::command_log=,
+  =write_log_file=, =apply_log=, =apply_log_file= and =RunOptions::log= /
+  =RunOptions::replay=.  =write_log_file= refuses a campaign that never
+  started recording.
 - *Deterministic state hash*: =Campaign::state_hash= hashes the map identity,
   clock, realms (sorted by key), pending events in firing order and owners
   with explicit little-endian bytes, so the same commands produce the same
@@ -153,20 +165,20 @@ engine.
   =Scenario::run= uses the built-in host.  Only the software backend is
   registered today; the GPU tiers are contracts with a clear plan.
 - *Checks*: unit tests for the map, names, province data and history, campaign
-  and event queue, saves, map modes, renderer and policy, a 5,000 province
-  render test, and four end-to-end processes through Guile: rules and
-  callbacks, a scenario run with a stub Compatibility host, resuming a saved
-  campaign, and scheduled events.
+  and event queue, saves, command logs and replay, map modes, renderer and
+  policy, a 5,000 province render test, and five end-to-end processes through
+  Guile: rules and callbacks, a scenario run with a stub Compatibility host,
+  resuming a saved campaign, scheduled events, and command log replay.
 - *A small command line*: one command opens a scenario, runs ticks, can resume
-  and write saves, resolves localized names for a viewer, chooses a map mode,
-  prints a summary and state hash, and optionally writes a BMP.
+  and write saves, record and replay command logs, resolves localized names
+  for a viewer, chooses a map mode, prints a summary and state hash, and
+  optionally writes a BMP.
 
 ** Not built yet
 
 - A window, input, camera controls and a UI.
 - The OpenGL compatibility and native (Vulkan/Metal/D3D12) renderers.
-- A command log/replay, event payloads, and diplomacy or terrain-relief map
-  modes.
+- Event payloads, and diplomacy or terrain-relief map modes.
 - A map importer (bitmap or GeoJSON), polygon holes and an editor.
 
 * Documentation
@@ -228,7 +240,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.5.0
+kortr --version        # kortr 0.6.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -335,6 +347,15 @@ cargo run --release -- examples/demo --ticks 2 --save /tmp/low-countries.save
 cargo run --release -- examples/demo --load /tmp/low-countries.save --ticks 1
 #+end_src
 
+Record a command log and replay it on a fresh campaign without loading the
+rules or running ticks.  The replayed state hash, save and image match the
+original run:
+
+#+begin_src sh
+cargo run --release -- examples/demo --ticks 3 --log /tmp/low-countries.log
+cargo run --release -- examples/demo --replay /tmp/low-countries.log --out /tmp/replayed.bmp
+#+end_src
+
 Run the checks with:
 
 #+begin_src sh
@@ -353,6 +374,8 @@ OPTIONS:
     --ticks <N>          Run N Scheme ticks (default: 2)
     --load <FILE>        Resume a saved campaign instead of running setup
     --save <FILE>        Write the campaign state to a save file after the ticks
+    --log <FILE>         Write a command log of this run to a text file
+    --replay <FILE>      Replay a command log without loading rules or ticking
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --size <WxH>         Image size for --out (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
@@ -369,6 +392,8 @@ OPTIONS:
 | =--ticks N= | Calls the scenario's =tick= hook N times: 1..=N after setup, or N more ticks from the saved clock with =--load=.  =0= runs setup only (or no ticks when resuming). |
 | =--load FILE= | Resume a =kortr-save 1= or =kortr-save 2= file instead of calling =setup=.  The rules file is still evaluated so its =event= and =tick= hooks exist.  A bad or mismatched save is an error and leaves the campaign untouched. |
 | =--save FILE= | Write the campaign state to a =kortr-save 2= file after the ticks, including pending events. |
+| =--log FILE= | Record every state change of this run and write a =kortr-log 1= command log after the ticks.  Recording starts before a save is loaded, so a resumed run's log replays from a fresh map to the same state. |
+| =--replay FILE= | Apply a =kortr-log 1= file to a fresh campaign on the map instead of loading rules and ticking: =rules.scm= is not read, no rules or ticks run and the rules engine is not started (static map data needs no Guile).  Cannot be used with =--ticks=, =--load= or =--log=; =--save=, =--out=, =--size=, =--language=, =--as-realm= and =--map-mode= work on the replayed state. |
 | =--out FILE= | Renders after the last tick and writes a 24-bit BMP.  Without it, no image is made. |
 | =--size WxH= | Output size for =--out=.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
 | =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
@@ -376,10 +401,10 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.5.0=. |
+| =-V=, =--version= | Print =kortr 0.6.0=. |
 
-Exit status is 0 on success and 2 for a usage, map, rule, save, viewer realm,
-renderer or output error.  Errors go to standard error and name the cause:
+Exit status is 0 on success and 2 for a usage, map, rule, save, log, viewer
+realm, renderer or output error.  Errors go to standard error and name the cause:
 
 #+begin_example
 kortr: scenario does not define the (kortr scenario) module
@@ -644,7 +669,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.5.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.6.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -697,6 +722,7 @@ Kortr has no global settings file: a scenario directory *is* the configuration.
 | Realm names, colours, languages, starting owners and tick policy | =rules.scm= via =(kortr engine)= |
 | The viewer's language preference or realm perspective | =--language=, =--as-realm= (or =Viewer= in Rust) |
 | How many ticks run, saving, resuming and the image | =--ticks=, =--load=, =--save=, =--out=, =--size= |
+| Recording and replaying a run | =--log=, =--replay= (or =RunOptions::log= / =RunOptions::replay= in Rust) |
 | How the map is coloured | =--map-mode= (or =RunOptions::map_mode= / =MapMode= in Rust) |
 | Which events happen when | =schedule-event!=, =cancel-event!=, =scheduled-events= and =(event name)= in =rules.scm= |
 | Which renderer tier is requested | =--renderer= (or =RendererRequest= in Rust) |
@@ -709,8 +735,9 @@ colour gets a stable fallback colour derived from its key, so the map still
 reads before you choose a palette.  In =culture=, =religion= and =country=
 modes a land province with no value in that field falls back to its unclaimed
 land colour.  Saves are readable UTF-8 text in the =kortr-save 2= format
-(version 1 files still load); there is no binary blob.  Output is always
-uncompressed 24-bit BMP.
+(version 1 files still load) and command logs are readable UTF-8 text in the
+=kortr-log 1= format; there is no binary blob.  Output is always uncompressed
+24-bit BMP.
 
 * Project layout
 
@@ -719,6 +746,7 @@ src/sexp.rs             deterministic Scheme/Lisp data reader for map.scm
 src/map.rs              Scheme map schema, geometry, topology, localized names, province data and eras
 src/campaign.rs         realms, owners, colours, languages, scheduled events, clock, state hash
 src/save.rs             kortr-save 2 text saves (version 1 still loads), validation, atomic load
+src/log.rs              kortr-log 1 command logs, recording types, validation, atomic replay
 src/script/             Guile runtime, hook lookup, exception handling
 src/script/callbacks.rs (kortr engine) callbacks on the C ABI boundary
 src/script/sys.rs       reviewed libguile declarations
@@ -727,13 +755,14 @@ src/render/mod.rs       MapRenderer trait, RendererHost seam
 src/render/mode.rs      map modes: political, terrain, culture, religion, country; shared palette and border-group builders
 src/render/plan.rs      tiers, fallback ladder, quality profiles
 src/render/software.rs  scanline renderer, per-mode palette and border groups, picking
-src/scenario.rs         run one scenario directory (run_with_host)
+src/scenario.rs         run one scenario directory (run_with_host), load, save, log, replay
 src/main.rs             command line
 examples/demo/          the Low Countries map.scm and its rules
 tests/script.rs         end-to-end rules, names and callback check with libguile
 tests/scenario.rs       scenario run through a stub Compatibility host
 tests/resume.rs         end-to-end save, resume, clock, event and viewer check
 tests/events.rs         end-to-end scheduled events, cancellation and hooks
+tests/replay.rs         end-to-end command log recording and replay without rules
 docs/                   guide, rendering, architecture, contributing, FAQ, index
 badges/                 local SVG badges used in this README
 logo.svg                Kortr logo
@@ -752,9 +781,9 @@ NEWS.org                release notes
    cache them, support holes in polygons, and bring localised names into the
    importer and the checker.
 4. *Simulation*: the campaign clock, save/load, deterministic state hash,
-   scheduled events through Scheme hooks and date-aware province data
-   (country, culture, religion, inhabitants, cities and divisions) exist; next
-   are the command log/replay, event payloads and integer or fixed-point rule
+   scheduled events through Scheme hooks, command log/replay and date-aware
+   province data (country, culture, religion, inhabitants, cities and
+   divisions) exist; next are event payloads and integer or fixed-point rule
    state.
 5. *More map modes and UI*: political, terrain, culture, religion and country
    modes are built on the renderer palette; next are diplomacy and other data

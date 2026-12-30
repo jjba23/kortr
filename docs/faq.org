@@ -45,12 +45,12 @@ synchronous borrow of the campaign.
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.5.0 yet; they are the next milestone.  The
+backends are not implemented in 0.6.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.5.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.6.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -68,7 +68,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.5.0.  The fallback ladder deliberately
+Because no native backend is built in 0.6.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -166,10 +166,25 @@ and queue.  The map name, size and province count are checked, loading is
 atomic, and the CLI prints a deterministic =state:= hash that matches a fresh
 run of the same ticks.
 
+* Can I record and replay a game?
+
+Yes.  =--log FILE= writes a readable =kortr-log 1= command log of the run:
+the clock, owners, realm colours and languages, and scheduled, cancelled and
+fired events, all by stable keys.  =--replay FILE= applies that log to a fresh
+campaign on the same map; it does not read =rules.scm=, run rules or start the
+rules engine.  Static maps need no Guile, while a program =map.scm= still uses
+the map sandbox when the scenario opens.  The replayed state hash, save file
+and image match the original run, and a
+resumed run's log replays from a fresh map to the same state, pending events
+included.  Replay does not run rules, so rules that use clocks, random
+numbers or external input need their own seed or snapshot for an exact
+replay.  In Rust the functions are =Campaign::start_recording=,
+=write_log_file= and =apply_log_file=.
+
 * Where does my data go? Does Kortr phone home?
 
-Nowhere and no.  Kortr reads the scenario directory you name and writes the BMP
-path you ask for.  It has no network code, no telemetry, no accounts and no
+Nowhere and no.  Kortr reads the scenario directory you name and writes the BMP,
+save and log paths you ask for.  It has no network code, no telemetry, no accounts and no
 online dependency.  Even the build only needs Guile's development files on the
 machine.
 

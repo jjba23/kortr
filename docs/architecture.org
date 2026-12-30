@@ -38,7 +38,7 @@ rules.scm -- callbacks ----------> Rust Campaign (owners, realms, colours, clock
 |-------+------+-------------|
 | Rust map core | static S-expression reader, schema, geometry, keys, shared-edge and explicit-link neighbours, bounds, localized names, date-aware province data | game policy |
 | Guile map sandbox | evaluating map programs (helpers, macros, SRFI-1, match) under pure bindings and time/allocation limits | file, network, process, clock or random access; mutate Rust state directly |
-| Rust campaign | dense owner array, realm table, invariants, clock, scheduled event queue, save/load | per-pixel or per-frame geometry work |
+| Rust campaign | dense owner array, realm table, invariants, clock, scheduled event queue, save/load, command log/replay | per-pixel or per-frame geometry work |
 | Guile rules | setup, tick policy, colours, realm languages, event schedules | hold Rust pointers, run inside pixel loops |
 | Renderer | tier choice, quality profile, map modes, IDs, palette, borders, output | change campaign state |
 
@@ -73,6 +73,13 @@ property:
   events in firing order, owners and realm languages with explicit
   little-endian bytes.  Saves store the same queue (`kortr-save 2`; version 1
   files still load without events).
+- A recording campaign captures each successful state change as a command
+  (`tick`, `owner`, `realm-color`, `realm-language`, `event`, `cancel-event`,
+  `event-fired`) with stable keys.  A `kortr-log 1` log replays on any copy of
+  the same map to the same state hash without reading the rules file, running
+  rules or starting the rules engine (static map data needs no Guile).
+  Logs record state changes only; rules that use a clock, random source or
+  external input need their own snapshot or seed for an exact replay.
 
 * 3. Map data
 
@@ -427,9 +434,10 @@ and then a setup-only file to prove the module reset, and loads a file without
 ** M3: Simulation
 
 - Fixed-step clock, save/load, the deterministic state hash, the scheduled
-  event queue with the Scheme `event` hook, and five map modes (political,
-  terrain, culture, religion, country) exist.  Next are event payloads, the
-  command log/replay, and integer or fixed-point rule state.
+  event queue with the Scheme `event` hook, five map modes (political,
+  terrain, culture, religion, country) and the command log/replay
+  (`kortr-log 1`, `--log`, `--replay`) exist.  Next are event payloads and
+  integer or fixed-point rule state.
 - Accept: same commands and seed produce the same state hash on every machine.
 
 ** M4: Content pipeline
@@ -455,4 +463,7 @@ and then a setup-only file to prove the module reset, and loads a file without
   CI and safe mode either way).
 - How much of the map import runs offline: ID tile generation should be cached
   and content-addressed so a map loads quickly.
-- Networking and multiplayer lockstep, once the command log exists.
+- Networking and multiplayer lockstep, built on the command log: a log
+  already replays engine state exactly, but lockstep would also need every
+  rule input (seeds, timers, external data) inside the simulated command
+  stream.
