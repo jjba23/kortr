@@ -18,8 +18,8 @@ and pixels live in Rust; the rules live in GNU Guile Scheme.
 
 No.  It is an engine for making map-centred strategy games.  The Low Countries
 in =examples/demo/= is a worked scenario with real province outlines for the
-Netherlands, Belgium, Luxembourg, Denmark and Germany, not a product.  Games
-built on Kortr bring their own maps, rules, scenarios and interface.
+Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, not a product.
+Games built on Kortr bring their own maps, rules, scenarios and interface.
 
 * Who is it for?
 
@@ -47,12 +47,12 @@ reads as named fields.
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.7.0 yet; they are the next milestone.  The
+backends are not implemented in 0.8.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.7.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
+Not in 0.8.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
 normal maps, gradient borders, post-processing) and backend seam exist as
 tested policy, but no GPU renderer is built yet.  =--renderer native= returns
 an error instead of silently falling back; =--renderer auto= and
@@ -70,7 +70,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.7.0.  The fallback ladder deliberately
+Because no native backend is built in 0.8.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -85,14 +85,18 @@ input and UI are milestones for later.
 Give a province more than one =(polygon ...)= form for islands that belong to
 it: the Wadden islands are rings of Friesland and Groningen, Texel is a ring of
 Noord-Holland, Zeeland's detached land is split across three rings, several
-Belgian provinces have exclaves, and the German and Danish coasts add islands
-such as Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand, Lolland, Falster and
-Møn.  Extra rings of the same province need no link.  For an enclave or a lake,
+Belgian provinces have exclaves, the German and Danish coasts add islands such
+as Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand, Lolland, Falster and Møn,
+and Polish Pomerania adds detached rings for the Hel peninsula.  Extra rings of
+the same province need no link.  For an enclave or a lake,
 add a =(hole ...)= form to the surrounding province: the hole cuts the shape
 out, and an enclave declared later with the same ring shares the hole edges and
 becomes a neighbour with no link.  The demo uses holes for Brussels in Flemish
-Brabant, the Antwerp exclave ring in Noord-Brabant, Berlin in Brandenburg and a
-small Bremen exclave ring in Lüneburg.  A sea zone under the land, a separate island province or a
+Brabant, the Antwerp exclave ring in Noord-Brabant, Berlin in Brandenburg, a
+small Bremen exclave ring in Lüneburg, the shared Warsaw Capital Region and
+Mazovia rings, and small NUTS exclave rings in Kuyavia-Pomerania (from
+Mazovia) and Lesser Poland (from Silesia).
+A sea zone under the land, a separate island province or a
 strait shares no edge with its neighbour, so add =(link KEY_A KEY_B)= between
 the provinces.  Declare sea zones before the land so land and island rings
 paint over them.  Links are two-way and unknown keys or self-links are errors
@@ -150,8 +154,9 @@ preferred languages come from =--language= tags and an optional =--as-realm=
 Yes.  Each province has date-aware data: country, culture, religion,
 inhabitants, free-form properties and repeatable =division= units (cities,
 Dutch/Flemish =gemeente=, Walloon and Luxembourgish =commune=, bilingual
-Brussels =gemeente/commune=, Danish =kommune= and German =stadt=, historical
-counties, duchies and civitas, each with kind, local kind, inhabitants, role
+Brussels =gemeente/commune=, Danish =kommune=, German =stadt= and Polish
+=miasto=, historical counties, duchies and civitas, each with kind, local
+kind, inhabitants, role
 and localized names).  A =(history ...)= form
 holds non-overlapping eras with inclusive year ranges, so the same province can
 be Roman with =latin= culture in year 100, Frisian or Flemish in the medieval

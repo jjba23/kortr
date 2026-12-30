@@ -240,7 +240,7 @@ fn run_checks(root: &Path) -> Result<(), String> {
     let clean_stdout = String::from_utf8_lossy(&clean.stdout);
     check(
         clean_stdout.contains("scenario: The Low Countries")
-            && clean_stdout.contains("provinces: 72")
+            && clean_stdout.contains("provinces: 89")
             && clean_stdout.contains("check: ok"),
         format!("unexpected CLI clean output: {clean_stdout}"),
     )?;

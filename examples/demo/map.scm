@@ -10,17 +10,19 @@
 ;;; A pure quoted `'(map ...)` datum is still accepted by the fast static
 ;;; data parser (with 1-based line numbers), but this demo is a program.
 ;;;
-;;; The map covers the Netherlands, Belgium, Luxembourg, Denmark and
-;;; Germany: 67 land provinces (NUTS 2021 level 2) and five sea zones.
+;;; The map covers the Netherlands, Belgium, Luxembourg, Denmark, Germany
+;;; and Poland: 84 land provinces (NUTS 2021 level 2) and five sea zones.
 ;;; Sea zones come first and partition the canvas; land polygons paint
 ;;; over them.  Two provinces are neighbours when they share a complete
 ;;; polygon edge, so the international borders come from the shapes.
 ;;; Enclaves and exclave rings use holes and later declarations: Brussels
 ;;; in Flemish Brabant, the Antwerp ring in Noord-Brabant, Berlin in
-;;; Brandenburg and a small Bremen ring in Lüneburg; shared hole edges make
-;;; the neighbours without a link.  Hamburg shares outer boundary edges.  Islands are extra rings of the same province, including
-;;; Texel, the Wadden islands, Zeeland's delta, Rügen, Sylt, Fehmarn,
-;;; Bornholm, Funen, Zealand, Lolland, Falster and Møn.
+;;; Brandenburg and a small Bremen exclave ring in Lüneburg; shared hole
+;;; edges make the neighbours without a link.  Hamburg shares outer
+;;; boundary edges.  The Warsaw Capital Region is cut out of Mazovia.
+;;; Islands are extra rings of the same province, including Texel, the
+;;; Wadden islands, Zeeland's delta, Rügen, Sylt, Fehmarn, Bornholm,
+;;; Funen, Zealand, Lolland, Falster, Møn and the Hel peninsula.
 ;;;
 ;;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions
 ;;; (1:3 million generalisation), projected with an equirectangular
@@ -164,7 +166,7 @@
       #:kind 'sea
       #:names '((nl . "Skagerrak") (fr . "Skagerrak") (de . "Skagerrak") (da . "Skagerrak"))
       #:polygons '(
-        (1050 0 2340 0 2340 430 1050 430)
+        (1050 0 3600 0 3600 430 1050 430)
       )
     )
     (province-form
@@ -173,7 +175,7 @@
       #:kind 'sea
       #:names '((nl . "Kattegat") (fr . "Kattegat") (de . "Kattegat") (da . "Kattegat"))
       #:polygons '(
-        (1050 430 2340 430 2340 700 1050 700)
+        (1050 430 3600 430 3600 700 1050 700)
       )
     )
     (province-form
@@ -182,7 +184,7 @@
       #:kind 'sea
       #:names '((nl . "De Oostzee") (fr . "La Mer Baltique") (de . "Die Ostsee") (da . "Østersøen") (fy . "De Eastsee"))
       #:polygons '(
-        (1050 700 2340 700 2340 2880 1050 2880)
+        (1050 700 3600 700 3600 2880 1050 2880)
       )
     )
     (province-form
@@ -5890,6 +5892,1450 @@
         (1534 2289 1543 2292 1550 2292 1553 2290 1558 2292 1558 2293 1555 2300 1558 2303 1561 2310 1564 2312 1568 2321 1573 2323 1574 2326 1581 2327 1584 2329 1587 2327 1587 2335 1590 2340 1587 2343 1586 2349 1584 2351 1585 2356 1588 2356 1589 2360 1587 2364 1583 2365 1585 2371 1577 2375 1578 2380 1577 2383 1577 2385 1582 2389 1582 2394 1585 2398 1583 2404 1585 2407 1590 2409 1593 2410 1599 2408 1609 2416 1616 2415 1624 2418 1626 2433 1625 2436 1631 2438 1630 2448 1633 2454 1635 2458 1643 2455 1651 2456 1655 2456 1660 2465 1661 2469 1666 2475 1670 2482 1677 2480 1679 2482 1682 2478 1686 2479 1697 2468 1699 2464 1698 2459 1704 2457 1706 2454 1714 2458 1715 2461 1719 2461 1723 2466 1725 2474 1733 2478 1738 2476 1746 2482 1755 2481 1763 2490 1767 2495 1771 2497 1771 2504 1778 2511 1767 2512 1765 2516 1764 2518 1763 2521 1761 2522 1761 2523 1760 2525 1757 2525 1756 2526 1755 2530 1753 2532 1751 2531 1749 2531 1749 2533 1748 2535 1749 2545 1762 2558 1765 2565 1767 2572 1767 2573 1773 2575 1777 2579 1787 2602 1783 2612 1781 2614 1778 2619 1777 2625 1773 2634 1776 2637 1783 2638 1790 2635 1799 2644 1802 2657 1797 2665 1797 2669 1794 2671 1795 2677 1792 2683 1794 2686 1794 2693 1788 2700 1784 2696 1781 2697 1773 2692 1763 2680 1758 2679 1754 2676 1753 2671 1758 2661 1750 2653 1752 2649 1739 2645 1725 2647 1720 2658 1715 2657 1709 2659 1703 2653 1700 2646 1699 2642 1688 2644 1683 2641 1671 2645 1669 2641 1671 2632 1669 2631 1665 2636 1657 2641 1661 2656 1661 2663 1651 2664 1640 2661 1634 2662 1631 2660 1617 2663 1608 2666 1605 2670 1595 2668 1590 2669 1579 2670 1573 2668 1573 2670 1569 2672 1566 2677 1566 2684 1564 2687 1553 2690 1542 2688 1538 2692 1537 2694 1535 2696 1534 2698 1535 2700 1538 2700 1540 2705 1527 2705 1520 2710 1519 2715 1516 2717 1509 2717 1513 2709 1507 2709 1499 2712 1495 2713 1491 2718 1477 2718 1475 2718 1473 2718 1470 2715 1471 2709 1464 2699 1463 2696 1454 2695 1454 2691 1460 2687 1456 2682 1454 2673 1463 2668 1467 2662 1460 2656 1460 2651 1453 2650 1440 2650 1443 2639 1446 2636 1447 2634 1443 2635 1434 2643 1430 2640 1434 2624 1439 2622 1435 2614 1436 2612 1438 2604 1435 2600 1440 2594 1439 2592 1440 2588 1439 2582 1442 2579 1446 2566 1444 2561 1444 2556 1436 2553 1444 2540 1445 2538 1443 2537 1442 2526 1449 2526 1453 2522 1456 2516 1457 2514 1459 2503 1462 2504 1467 2512 1472 2511 1479 2515 1483 2513 1481 2505 1484 2494 1486 2493 1490 2497 1492 2495 1493 2494 1492 2490 1494 2482 1499 2480 1500 2479 1500 2470 1504 2465 1503 2457 1515 2450 1523 2448 1521 2448 1521 2446 1521 2443 1520 2443 1514 2444 1508 2438 1505 2429 1495 2423 1495 2421 1499 2418 1498 2413 1491 2410 1482 2410 1478 2406 1480 2403 1480 2399 1476 2397 1472 2387 1472 2383 1473 2370 1470 2367 1470 2362 1468 2358 1475 2354 1473 2349 1464 2344 1468 2344 1470 2340 1478 2337 1485 2331 1483 2325 1488 2318 1496 2317 1497 2311 1499 2308 1500 2305 1503 2304 1503 2300 1505 2297 1512 2297 1515 2301 1516 2306 1525 2309 1529 2304 1533 2304 1540 2295)
       )
     )
+    (province-form
+      #:key 'west_pomerania
+      #:name "West Pomerania"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Zachodniopomorskie") (de . "Westpommern") (nl . "West-Pommeren") (fr . "Poméranie-Occidentale") (da . "Vestpommern"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 1660000)
+        '(property nuts2021 PL42)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Szczecin"
+          #:inhabitants 396000
+          #:role 'regional-capital
+          #:names '((de . "Stettin") (nl . "Stettin") (fr . "Stettin") (da . "Stettin"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Koszalin"
+          #:inhabitants 107000
+          #:role 'city
+          #:names '((de . "Köslin"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Stargard"
+          #:inhabitants 68000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Kołobrzeg"
+          #:inhabitants 46000
+          #:role 'city
+          #:names '((de . "Kolberg"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 8000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Goths"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_pomerania
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 33000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Pomerania"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'german
+          #:religion 'protestant
+          #:inhabitants 166000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2380 1037 2383 1039 2382 1036 2384 1034 2388 1035 2393 1040 2394 1048 2404 1056 2410 1058 2408 1064 2397 1065 2392 1070 2393 1076 2398 1080 2399 1084 2404 1084 2401 1091 2391 1099 2396 1121 2389 1128 2385 1126 2379 1128 2376 1130 2373 1136 2372 1138 2369 1154 2358 1164 2334 1168 2328 1165 2327 1166 2325 1171 2329 1172 2327 1176 2332 1190 2344 1198 2354 1201 2365 1212 2357 1222 2354 1230 2355 1233 2352 1235 2349 1231 2344 1230 2340 1234 2340 1237 2334 1246 2330 1246 2322 1250 2319 1248 2317 1255 2311 1261 2313 1269 2305 1279 2297 1277 2275 1286 2250 1278 2254 1274 2256 1269 2253 1261 2242 1258 2236 1258 2233 1260 2233 1265 2228 1267 2228 1272 2225 1274 2225 1277 2220 1282 2221 1285 2220 1288 2216 1291 2207 1290 2200 1294 2197 1294 2190 1292 2186 1286 2166 1293 2165 1294 2156 1303 2145 1300 2145 1304 2151 1314 2151 1315 2112 1331 2105 1325 2098 1328 2096 1323 2086 1318 2083 1324 2086 1329 2084 1330 2079 1328 2077 1333 2078 1341 2068 1351 2067 1366 2059 1379 2053 1382 2042 1376 2032 1384 2024 1381 2021 1379 2017 1376 2016 1374 2015 1372 2014 1371 2012 1370 1998 1352 1987 1346 1977 1335 1968 1333 1964 1332 1963 1328 1968 1320 1968 1315 1966 1304 1966 1299 1973 1294 1988 1284 1997 1276 2000 1270 2004 1254 2001 1246 2002 1239 2006 1235 2009 1230 2013 1222 2013 1219 2009 1217 2007 1210 2008 1205 2005 1198 2005 1192 2002 1183 2001 1174 1999 1168 1998 1163 1994 1159 1991 1149 1992 1138 1993 1132 1988 1127 1986 1119 1987 1115 1985 1111 1991 1110 1991 1107 1988 1104 1991 1100 1993 1101 2006 1115 2025 1120 2033 1134 2036 1137 2036 1130 2039 1128 2040 1124 2029 1117 2028 1109 2031 1096 2039 1092 2039 1078 2036 1079 2035 1083 2033 1080 2034 1075 2033 1073 2028 1070 2011 1068 2010 1066 2011 1061 2004 1061 2001 1065 2003 1067 2003 1070 2007 1070 2007 1073 1999 1076 1993 1081 1986 1077 1977 1068 1975 1056 1979 1052 1988 1055 2004 1055 2025 1042 2060 1030 2060 1032 2053 1037 2050 1050 2043 1062 2043 1065 2053 1053 2060 1050 2061 1047 2057 1045 2056 1042 2063 1039 2072 1024 2096 1015 2142 998 2161 993 2176 991 2187 986 2206 982 2233 972 2257 969 2271 964 2291 951 2303 939 2305 936 2324 909 2333 901 2348 892 2366 889 2372 898 2372 903 2375 909 2379 910 2381 910 2385 913 2388 922 2386 928 2390 936 2383 941 2385 946 2384 952 2389 955 2391 958 2391 967 2387 971 2379 973 2372 975 2369 979 2372 988 2377 995 2379 1003 2382 1005 2381 1013 2383 1017 2379 1027 2381 1033)
+      )
+    )
+    (province-form
+      #:key 'lubusz
+      #:name "Lubusz"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Lubuskie") (de . "Lebus") (nl . "Lubusz") (fr . "Lubusz") (da . "Lubusz"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 980000)
+        '(property nuts2021 PL43)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Gorzów Wielkopolski"
+          #:inhabitants 123000
+          #:role 'regional-capital
+          #:names '((de . "Landsberg an der Warthe"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Zielona Góra"
+          #:inhabitants 141000
+          #:role 'regional-capital
+          #:names '((de . "Grünberg"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Nowa Sól"
+          #:inhabitants 38000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Żary"
+          #:inhabitants 37000
+          #:role 'city
+          #:names '((de . "Sorau"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 5000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 20000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'german
+          #:religion 'protestant
+          #:inhabitants 98000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2249 1291 2249 1294 2253 1305 2252 1315 2253 1319 2251 1325 2246 1331 2242 1331 2241 1333 2240 1335 2241 1338 2246 1340 2245 1345 2248 1351 2247 1357 2242 1361 2225 1364 2227 1372 2223 1374 2222 1380 2224 1383 2224 1387 2229 1394 2229 1398 2233 1404 2231 1410 2236 1414 2239 1422 2240 1429 2237 1432 2232 1433 2229 1429 2226 1431 2232 1441 2240 1445 2238 1455 2239 1464 2238 1470 2234 1477 2233 1490 2234 1499 2237 1505 2236 1508 2232 1516 2232 1518 2242 1525 2248 1522 2254 1526 2256 1531 2252 1536 2251 1541 2258 1548 2265 1549 2272 1546 2275 1547 2277 1552 2277 1563 2274 1570 2281 1571 2289 1576 2297 1570 2309 1573 2311 1578 2318 1586 2318 1596 2321 1599 2316 1604 2311 1617 2301 1623 2298 1628 2290 1617 2283 1616 2283 1605 2271 1603 2263 1599 2259 1595 2254 1595 2252 1598 2254 1601 2252 1603 2251 1610 2240 1613 2236 1617 2232 1627 2233 1632 2229 1642 2228 1652 2211 1657 2212 1667 2206 1669 2203 1677 2199 1678 2193 1684 2191 1683 2192 1678 2177 1665 2174 1667 2169 1665 2161 1664 2158 1671 2159 1678 2153 1680 2151 1694 2140 1685 2132 1685 2131 1681 2129 1681 2114 1690 2111 1697 2103 1699 2101 1706 2096 1706 2097 1703 2094 1698 2095 1686 2092 1679 2087 1676 2077 1673 2068 1667 2059 1665 2055 1656 2058 1650 2063 1643 2061 1629 2058 1624 2048 1613 2044 1597 2038 1593 2036 1588 2039 1581 2051 1569 2056 1557 2054 1551 2056 1543 2060 1537 2062 1526 2050 1514 2050 1508 2053 1501 2052 1494 2054 1488 2054 1483 2051 1478 2037 1474 2034 1470 2034 1464 2032 1460 2029 1448 2027 1443 2029 1434 2038 1427 2042 1418 2039 1413 2038 1408 2043 1397 2037 1388 2032 1384 2042 1376 2053 1382 2059 1379 2067 1366 2068 1351 2078 1341 2077 1333 2079 1328 2084 1330 2086 1329 2083 1324 2086 1318 2096 1323 2098 1328 2105 1325 2112 1331 2151 1315 2151 1314 2145 1304 2145 1300 2156 1303 2165 1294 2166 1293 2186 1286 2190 1292 2197 1294 2200 1294 2207 1290 2216 1291 2220 1288 2221 1285 2220 1282 2225 1277 2225 1274 2228 1272 2228 1267 2233 1265 2233 1260 2236 1258 2242 1258 2253 1261 2256 1269 2254 1274 2250 1278)
+      )
+    )
+    (province-form
+      #:key 'greater_poland
+      #:name "Greater Poland"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Wielkopolskie") (de . "Großpolen") (nl . "Groot-Polen") (fr . "Grande-Pologne") (da . "Storpolen"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 3500000)
+        '(property nuts2021 PL41)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Poznań"
+          #:inhabitants 540000
+          #:role 'regional-capital
+          #:names '((de . "Posen") (nl . "Posen") (fr . "Posnanie") (da . "Posen"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Kalisz"
+          #:inhabitants 99000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Konin"
+          #:inhabitants 72000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Piła"
+          #:inhabitants 72000
+          #:role 'city
+          #:names '((de . "Schneidemühl"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 18000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 70000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 350000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (2396 1121 2397 1130 2401 1138 2403 1140 2405 1149 2412 1148 2413 1152 2412 1154 2413 1156 2421 1156 2428 1151 2438 1154 2455 1152 2466 1162 2474 1164 2473 1168 2459 1182 2458 1187 2452 1193 2454 1196 2465 1201 2475 1215 2481 1221 2477 1230 2466 1235 2467 1247 2472 1253 2469 1257 2468 1266 2464 1270 2464 1282 2461 1289 2464 1294 2477 1295 2488 1302 2493 1308 2494 1323 2493 1333 2492 1339 2489 1342 2482 1343 2478 1346 2479 1351 2485 1355 2488 1359 2489 1363 2487 1369 2493 1371 2504 1365 2511 1365 2513 1368 2512 1377 2518 1379 2520 1389 2528 1383 2527 1380 2528 1378 2531 1378 2534 1381 2538 1379 2551 1384 2555 1388 2556 1395 2566 1399 2568 1404 2571 1403 2578 1405 2584 1403 2585 1405 2584 1410 2585 1412 2599 1416 2603 1420 2611 1420 2621 1412 2624 1406 2628 1407 2629 1409 2628 1416 2630 1423 2641 1422 2646 1416 2652 1417 2656 1421 2658 1425 2662 1425 2670 1429 2672 1435 2675 1437 2676 1441 2680 1442 2687 1452 2688 1459 2696 1454 2701 1455 2711 1451 2714 1447 2714 1443 2721 1448 2721 1453 2726 1454 2729 1458 2733 1459 2732 1465 2732 1473 2739 1475 2741 1478 2741 1481 2738 1485 2739 1490 2725 1490 2715 1494 2712 1508 2713 1511 2717 1512 2717 1516 2713 1523 2704 1522 2699 1527 2692 1528 2687 1525 2682 1527 2682 1535 2684 1543 2682 1546 2684 1550 2682 1552 2685 1554 2686 1560 2689 1563 2682 1576 2679 1578 2676 1589 2666 1586 2662 1583 2651 1586 2648 1581 2643 1582 2642 1588 2639 1589 2638 1595 2634 1597 2636 1604 2635 1608 2635 1613 2633 1615 2633 1619 2625 1628 2628 1633 2625 1638 2626 1641 2625 1645 2628 1647 2627 1659 2626 1662 2629 1668 2629 1677 2626 1680 2620 1691 2603 1683 2600 1686 2602 1691 2600 1699 2593 1699 2590 1707 2585 1707 2582 1709 2586 1720 2586 1731 2596 1731 2597 1742 2595 1747 2596 1751 2595 1755 2590 1755 2585 1759 2582 1757 2580 1762 2576 1765 2560 1771 2552 1772 2542 1768 2541 1764 2543 1762 2545 1753 2543 1750 2537 1749 2532 1746 2529 1736 2529 1728 2532 1722 2532 1717 2524 1706 2528 1698 2530 1696 2530 1694 2526 1692 2525 1695 2523 1696 2512 1691 2502 1695 2498 1692 2499 1687 2495 1681 2494 1669 2502 1663 2502 1656 2499 1650 2483 1638 2464 1634 2453 1635 2446 1639 2445 1653 2442 1652 2433 1654 2429 1652 2424 1654 2422 1659 2418 1657 2408 1660 2401 1657 2395 1651 2386 1653 2377 1641 2378 1635 2364 1634 2357 1630 2357 1625 2362 1619 2357 1614 2356 1608 2349 1608 2346 1603 2342 1603 2340 1600 2321 1599 2318 1596 2318 1586 2311 1578 2309 1573 2297 1570 2289 1576 2281 1571 2274 1570 2277 1563 2277 1552 2275 1547 2272 1546 2265 1549 2258 1548 2251 1541 2252 1536 2256 1531 2254 1526 2248 1522 2242 1525 2232 1518 2232 1516 2236 1508 2237 1505 2234 1499 2233 1490 2234 1477 2238 1470 2239 1464 2238 1455 2240 1445 2232 1441 2226 1431 2229 1429 2232 1433 2237 1432 2240 1429 2239 1422 2236 1414 2231 1410 2233 1404 2229 1398 2229 1394 2224 1387 2224 1383 2222 1380 2223 1374 2227 1372 2225 1364 2242 1361 2247 1357 2248 1351 2245 1345 2246 1340 2241 1338 2240 1335 2241 1333 2242 1331 2246 1331 2251 1325 2253 1319 2252 1315 2253 1305 2249 1294 2249 1291 2250 1278 2275 1286 2297 1277 2305 1279 2313 1269 2311 1261 2317 1255 2319 1248 2322 1250 2330 1246 2334 1246 2340 1237 2340 1234 2344 1230 2349 1231 2352 1235 2355 1233 2354 1230 2357 1222 2365 1212 2354 1201 2344 1198 2332 1190 2327 1176 2329 1172 2325 1171 2327 1166 2328 1165 2334 1168 2358 1164 2369 1154 2372 1138 2373 1136 2376 1130 2379 1128 2385 1126 2389 1128)
+      )
+    )
+    (province-form
+      #:key 'kuyavia_pomerania
+      #:name "Kuyavia-Pomerania"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Kujawsko-pomorskie") (de . "Kujawien-Pommern") (nl . "Kujavië-Pommeren") (fr . "Cujavie-Poméranie") (da . "Kujavien-Pommern"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2020000)
+        '(property nuts2021 PL61)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Bydgoszcz"
+          #:inhabitants 344000
+          #:role 'regional-capital
+          #:names '((de . "Bromberg"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Toruń"
+          #:inhabitants 198000
+          #:role 'regional-capital
+          #:names '((de . "Thorn"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Włocławek"
+          #:inhabitants 107000
+          #:role 'city
+          #:names '((de . "Leslau"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Grudziądz"
+          #:inhabitants 93000
+          #:role 'city
+          #:names '((de . "Graudenz"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 10000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Goths"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 40000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 202000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (2609 1100 2611 1104 2611 1108 2613 1110 2629 1113 2639 1113 2648 1110 2657 1121 2660 1117 2666 1116 2673 1112 2683 1113 2689 1112 2686 1124 2688 1135 2707 1136 2711 1138 2712 1141 2714 1138 2723 1138 2734 1137 2740 1138 2746 1139 2756 1143 2756 1148 2758 1150 2760 1154 2756 1158 2762 1168 2761 1172 2764 1173 2765 1179 2763 1183 2769 1189 2772 1189 2774 1184 2784 1184 2787 1189 2794 1193 2795 1197 2800 1195 2802 1196 2806 1195 2808 1204 2826 1201 2833 1203 2833 1210 2838 1212 2839 1218 2833 1223 2834 1228 2838 1230 2842 1232 2842 1237 2845 1250 2839 1253 2836 1257 2831 1261 2825 1261 2828 1271 2827 1273 2828 1278 2833 1283 2830 1292 2831 1294 2833 1298 2829 1298 2816 1293 2816 1299 2810 1303 2795 1304 2804 1322 2793 1330 2793 1333 2793 1334 2804 1348 2806 1353 2805 1357 2806 1362 2796 1360 2794 1371 2785 1382 2791 1389 2786 1397 2780 1400 2781 1409 2785 1412 2785 1414 2775 1428 2768 1431 2771 1435 2771 1444 2759 1451 2760 1456 2756 1453 2751 1456 2741 1456 2733 1459 2729 1458 2726 1454 2721 1453 2721 1448 2714 1443 2714 1447 2711 1451 2701 1455 2696 1454 2688 1459 2687 1452 2680 1442 2676 1441 2675 1437 2672 1435 2670 1429 2662 1425 2658 1425 2656 1421 2652 1417 2646 1416 2641 1422 2630 1423 2628 1416 2629 1409 2628 1407 2624 1406 2621 1412 2611 1420 2603 1420 2599 1416 2585 1412 2584 1410 2585 1405 2584 1403 2578 1405 2571 1403 2568 1404 2566 1399 2556 1395 2555 1388 2551 1384 2538 1379 2534 1381 2531 1378 2528 1378 2527 1380 2528 1383 2520 1389 2518 1379 2512 1377 2513 1368 2511 1365 2504 1365 2493 1371 2487 1369 2489 1363 2488 1359 2485 1355 2479 1351 2478 1346 2482 1343 2489 1342 2492 1339 2493 1333 2494 1323 2493 1308 2488 1302 2477 1295 2464 1294 2461 1289 2464 1282 2464 1270 2468 1266 2469 1257 2472 1253 2467 1247 2466 1235 2477 1230 2481 1221 2475 1215 2465 1201 2454 1196 2452 1193 2458 1187 2459 1182 2473 1168 2474 1164 2478 1152 2479 1141 2482 1138 2483 1136 2492 1133 2495 1136 2497 1138 2499 1140 2508 1138 2517 1141 2518 1138 2526 1135 2526 1125 2532 1113 2540 1114 2551 1108 2552 1104 2552 1098 2573 1103 2576 1100 2581 1090 2587 1094 2592 1094 2596 1098)
+      )
+      #:holes '(
+        (2779 1407 2780 1411 2778 1410 2776 1408)
+      )
+    )
+    (province-form
+      #:key 'pomerania
+      #:name "Pomerania"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Pomorskie") (de . "Pommern") (nl . "Pommeren") (fr . "Poméranie") (da . "Pommern"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2360000)
+        '(property nuts2021 PL63)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Gdańsk"
+          #:inhabitants 486000
+          #:role 'regional-capital
+          #:names '((de . "Danzig") (nl . "Danzig") (fr . "Dantzig") (da . "Danzig"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Gdynia"
+          #:inhabitants 244000
+          #:role 'city
+          #:names '((de . "Gdingen"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Słupsk"
+          #:inhabitants 90000
+          #:role 'city
+          #:names '((de . "Stolp"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Tczew"
+          #:inhabitants 60000
+          #:role 'city
+          #:names '((de . "Dirschau"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 12000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Goths"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_pomerania
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 47000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Pomerania"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'german
+          #:religion 'protestant
+          #:inhabitants 236000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2655 888 2657 896 2656 903 2658 909 2657 916 2663 925 2669 929 2674 929 2684 938 2707 945 2713 945 2718 942 2719 942 2721 944 2724 946 2738 946 2748 945 2761 943 2773 941 2778 940 2786 938 2789 937 2795 935 2803 931 2812 927 2813 926 2819 922 2826 917 2827 918 2812 929 2789 940 2762 948 2766 955 2765 959 2766 963 2766 965 2772 971 2776 982 2775 985 2765 990 2765 997 2760 1004 2764 1011 2762 1016 2768 1021 2767 1025 2769 1028 2776 1028 2786 1034 2784 1044 2786 1050 2790 1051 2807 1047 2814 1048 2816 1050 2803 1077 2803 1084 2801 1087 2784 1082 2776 1083 2771 1098 2760 1112 2758 1124 2750 1130 2746 1138 2746 1139 2740 1138 2734 1137 2723 1138 2714 1138 2712 1141 2711 1138 2707 1136 2688 1135 2686 1124 2689 1112 2683 1113 2673 1112 2666 1116 2660 1117 2657 1121 2648 1110 2639 1113 2629 1113 2613 1110 2611 1108 2611 1104 2609 1100 2596 1098 2592 1094 2587 1094 2581 1090 2576 1100 2573 1103 2552 1098 2552 1104 2551 1108 2540 1114 2532 1113 2526 1125 2526 1135 2518 1138 2517 1141 2508 1138 2499 1140 2497 1138 2495 1136 2492 1133 2483 1136 2482 1138 2479 1141 2478 1152 2474 1164 2466 1162 2455 1152 2438 1154 2428 1151 2421 1156 2413 1156 2412 1154 2413 1152 2412 1148 2405 1149 2403 1140 2401 1138 2397 1130 2396 1121 2391 1099 2401 1091 2404 1084 2399 1084 2398 1080 2393 1076 2392 1070 2397 1065 2408 1064 2410 1058 2404 1056 2394 1048 2393 1040 2388 1035 2384 1034 2382 1036 2383 1039 2380 1037 2381 1033 2379 1027 2383 1017 2381 1013 2382 1005 2379 1003 2377 995 2372 988 2369 979 2372 975 2379 973 2387 971 2391 967 2391 958 2389 955 2384 952 2385 946 2383 941 2390 936 2386 928 2388 922 2385 913 2381 910 2379 910 2375 909 2372 903 2372 898 2366 889 2369 889 2373 889 2376 888 2377 888 2379 887 2400 880 2421 863 2452 847 2517 834 2543 827 2564 822 2621 821 2635 831 2631 847 2642 856 2643 872 2649 872 2650 879 2654 885)
+        (2699 879 2697 883 2694 881 2695 880 2691 877 2691 875 2689 871 2681 861 2681 860 2682 859 2692 867 2698 874)
+        (2677 857 2675 857 2674 856 2671 855 2669 852 2670 851 2677 856)
+      )
+    )
+    (province-form
+      #:key 'warmia_masuria
+      #:name "Warmia-Masuria"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Warmińsko-mazurskie") (de . "Ermland-Masuren") (nl . "Warmië-Mazurië") (fr . "Varmie-Mazurie") (da . "Ermland-Masurien"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 1390000)
+        '(property nuts2021 PL62)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Olsztyn"
+          #:inhabitants 170000
+          #:role 'regional-capital
+          #:names '((de . "Allenstein"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Elbląg"
+          #:inhabitants 118000
+          #:role 'city
+          #:names '((de . "Elbing"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Ełk"
+          #:inhabitants 62000
+          #:role 'city
+          #:names '((de . "Lyck"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Iława"
+          #:inhabitants 33000
+          #:role 'city
+          #:names '((de . "Deutsch Eylau"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 7000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Balts"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'teutonic_order
+          #:culture 'germanic
+          #:religion 'catholic
+          #:inhabitants 28000
+          #:division-kind 'monastic_state
+          #:local-kind 'zakon
+          #:name "Teutonic Order"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'german
+          #:religion 'protestant
+          #:inhabitants 139000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2970 938 2981 940 2990 939 3039 944 3080 950 3098 949 3109 952 3126 952 3128 952 3129 951 3138 950 3145 950 3154 950 3167 949 3185 949 3190 949 3193 948 3197 948 3217 948 3223 948 3230 946 3231 947 3245 947 3246 946 3255 946 3261 945 3263 945 3265 945 3269 945 3272 945 3278 945 3285 944 3289 944 3292 943 3296 943 3301 942 3309 942 3319 941 3320 945 3318 949 3318 953 3317 958 3309 961 3304 963 3296 962 3291 966 3279 970 3271 982 3281 997 3289 998 3294 1008 3290 1014 3290 1019 3300 1027 3304 1040 3309 1045 3317 1054 3317 1067 3309 1077 3309 1082 3308 1084 3305 1092 3302 1096 3294 1097 3290 1105 3286 1103 3276 1110 3270 1111 3268 1119 3261 1116 3252 1121 3246 1127 3239 1130 3232 1138 3225 1144 3216 1150 3205 1154 3200 1161 3194 1156 3184 1159 3181 1162 3179 1168 3178 1170 3177 1171 3173 1172 3170 1171 3167 1170 3148 1163 3135 1166 3127 1166 3125 1167 3119 1167 3115 1168 3107 1171 3107 1177 3104 1179 3094 1182 3087 1181 3084 1183 3082 1180 3077 1182 3048 1203 3038 1197 3029 1198 3025 1201 3026 1205 3024 1209 3019 1207 3015 1213 2999 1208 2998 1210 2995 1210 2991 1212 2988 1220 2984 1224 2979 1225 2970 1230 2969 1231 2964 1231 2961 1230 2954 1227 2950 1230 2946 1234 2941 1243 2935 1247 2937 1251 2929 1253 2909 1249 2904 1252 2898 1246 2887 1251 2879 1252 2869 1244 2869 1237 2866 1235 2856 1243 2856 1252 2845 1250 2842 1237 2842 1232 2838 1230 2834 1228 2833 1223 2839 1218 2838 1212 2833 1210 2833 1203 2826 1201 2808 1204 2806 1195 2802 1196 2800 1195 2795 1197 2794 1193 2787 1189 2784 1184 2774 1184 2772 1189 2769 1189 2763 1183 2765 1179 2764 1173 2761 1172 2762 1168 2756 1158 2760 1154 2758 1150 2756 1148 2756 1143 2746 1139 2746 1138 2750 1130 2758 1124 2760 1112 2771 1098 2776 1083 2784 1082 2801 1087 2803 1084 2803 1077 2816 1050 2814 1048 2807 1047 2790 1051 2786 1050 2784 1044 2786 1034 2776 1028 2769 1028 2767 1025 2768 1021 2762 1016 2764 1011 2760 1004 2765 997 2765 990 2775 985 2776 982 2772 971 2766 965 2766 963 2785 966 2784 975 2785 975 2790 965 2804 953 2828 945 2836 936 2843 924 2851 921 2869 923 2931 931)
+      )
+    )
+    (province-form
+      #:key 'podlasie
+      #:name "Podlasie"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Podlaskie") (de . "Podlachien") (nl . "Podlachië") (fr . "Podlachie") (da . "Podlachien"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 1150000)
+        '(property nuts2021 PL84)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Białystok"
+          #:inhabitants 295000
+          #:role 'regional-capital
+          #:names '((de . "Bialystok") (nl . "Bialystok") (fr . "Bialystok"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Suwałki"
+          #:inhabitants 69000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Łomża"
+          #:inhabitants 62000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Augustów"
+          #:inhabitants 30000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 6000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Balts"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 23000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 115000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (3361 954 3367 957 3374 954 3377 958 3383 961 3389 967 3402 969 3412 976 3418 988 3423 989 3428 996 3429 1004 3434 1018 3433 1025 3432 1027 3427 1035 3428 1040 3432 1045 3432 1055 3434 1067 3434 1069 3435 1070 3437 1070 3438 1072 3437 1073 3438 1074 3437 1076 3438 1077 3437 1078 3437 1086 3437 1093 3443 1099 3443 1103 3443 1109 3444 1111 3444 1114 3450 1138 3454 1153 3459 1168 3479 1225 3485 1230 3487 1238 3494 1249 3489 1267 3496 1284 3498 1294 3499 1297 3495 1305 3495 1313 3496 1316 3496 1331 3497 1333 3499 1338 3498 1362 3491 1370 3471 1386 3451 1389 3444 1392 3436 1396 3425 1403 3407 1425 3402 1434 3379 1472 3372 1470 3368 1468 3361 1471 3358 1461 3351 1458 3343 1449 3328 1452 3314 1447 3309 1449 3305 1444 3286 1443 3280 1435 3281 1425 3278 1425 3275 1421 3277 1410 3266 1395 3259 1388 3265 1385 3267 1380 3264 1367 3267 1348 3266 1344 3256 1342 3254 1345 3249 1347 3247 1353 3244 1352 3242 1346 3239 1343 3235 1333 3242 1328 3239 1319 3229 1319 3226 1325 3218 1328 3203 1326 3200 1320 3196 1316 3195 1310 3198 1304 3195 1297 3183 1291 3177 1285 3179 1279 3184 1277 3184 1271 3175 1273 3165 1261 3154 1260 3149 1255 3148 1246 3139 1223 3142 1210 3150 1210 3151 1208 3143 1202 3144 1195 3135 1178 3133 1170 3135 1166 3148 1163 3167 1170 3170 1171 3173 1172 3177 1171 3178 1170 3179 1168 3181 1162 3184 1159 3194 1156 3200 1161 3205 1154 3216 1150 3225 1144 3232 1138 3239 1130 3246 1127 3252 1121 3261 1116 3268 1119 3270 1111 3276 1110 3286 1103 3290 1105 3294 1097 3302 1096 3305 1092 3308 1084 3309 1082 3309 1077 3317 1067 3317 1054 3309 1045 3304 1040 3300 1027 3290 1019 3290 1014 3294 1008 3289 998 3281 997 3271 982 3279 970 3291 966 3296 962 3304 963 3309 961 3317 958 3318 953 3318 949 3320 945 3319 941 3329 930 3348 934 3352 937 3353 942 3360 946 3359 952)
+      )
+    )
+    (province-form
+      #:key 'warsaw_capital
+      #:name "Warsaw Capital Region"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Warszawski stołeczny") (de . "Hauptstadtregion Warschau") (nl . "Hoofdstedelijke regio Warschau") (fr . "Région de la capitale Varsovie") (da . "Hovedstadsregionen Warszawa"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 3110000)
+        '(property nuts2021 PL91)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Warszawa"
+          #:inhabitants 1860000
+          #:role 'national-capital
+          #:names '((en . "Warsaw") (de . "Warschau") (nl . "Warschau") (fr . "Varsovie") (da . "Warszawa"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Pruszków"
+          #:inhabitants 62000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Legionowo"
+          #:inhabitants 54000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Otwock"
+          #:inhabitants 44000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 16000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Lugii"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_mazovia
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 62000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Mazovia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 311000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (3023 1392 3025 1398 3028 1401 3033 1402 3036 1406 3041 1405 3045 1407 3047 1406 3048 1404 3057 1400 3058 1403 3058 1407 3063 1413 3073 1408 3086 1408 3088 1415 3093 1416 3099 1424 3105 1425 3120 1421 3123 1414 3127 1412 3126 1404 3132 1403 3138 1412 3147 1414 3152 1419 3152 1426 3147 1429 3150 1440 3160 1455 3155 1462 3160 1466 3164 1476 3172 1481 3175 1488 3183 1486 3185 1490 3181 1501 3185 1508 3187 1516 3190 1521 3176 1534 3177 1540 3176 1546 3169 1546 3167 1547 3165 1549 3160 1550 3143 1538 3138 1542 3129 1535 3122 1539 3118 1547 3113 1550 3114 1556 3109 1561 3113 1567 3101 1570 3088 1569 3086 1571 3085 1575 3082 1575 3076 1569 3072 1570 3067 1563 3053 1559 3043 1561 3034 1566 3027 1561 3014 1561 3007 1555 3000 1557 2990 1556 2982 1560 2976 1552 2978 1532 2970 1531 2966 1531 2960 1535 2956 1534 2952 1519 2947 1508 2946 1503 2944 1501 2947 1495 2958 1498 2959 1493 2958 1484 2951 1483 2948 1488 2946 1482 2941 1484 2935 1482 2934 1471 2942 1468 2944 1466 2942 1464 2942 1462 2948 1458 2948 1451 2945 1448 2946 1446 2959 1437 2958 1433 2959 1430 2967 1425 2970 1425 2972 1425 2974 1415 2979 1408 2978 1399 2985 1395 2986 1392 2993 1393 2995 1386 3001 1380 3016 1382 3017 1388)
+        (2988 1563 2985 1563 2984 1562 2984 1561 2988 1561)
+      )
+      #:holes '(
+        (2947 1465 2946 1469 2944 1467 2945 1465)
+      )
+    )
+    (province-form
+      #:key 'mazovia
+      #:name "Mazovia"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Mazowiecki regionalny") (de . "Mazowien") (nl . "Mazovië") (fr . "Mazovie") (da . "Mazovien"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2420000)
+        '(property nuts2021 PL92)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Radom"
+          #:inhabitants 198000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Płock"
+          #:inhabitants 115000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Siedlce"
+          #:inhabitants 77000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Ostrołęka"
+          #:inhabitants 51000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 12000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Lugii"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_mazovia
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 48000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Mazovia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 242000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (3135 1178 3144 1195 3143 1202 3151 1208 3150 1210 3142 1210 3139 1223 3148 1246 3149 1255 3154 1260 3165 1261 3175 1273 3184 1271 3184 1277 3179 1279 3177 1285 3183 1291 3195 1297 3198 1304 3195 1310 3196 1316 3200 1320 3203 1326 3218 1328 3226 1325 3229 1319 3239 1319 3242 1328 3235 1333 3239 1343 3242 1346 3244 1352 3247 1353 3249 1347 3254 1345 3256 1342 3266 1344 3267 1348 3264 1367 3267 1380 3265 1385 3259 1388 3266 1395 3277 1410 3275 1421 3278 1425 3281 1425 3280 1435 3286 1443 3305 1444 3309 1449 3314 1447 3328 1452 3343 1449 3351 1458 3358 1461 3361 1471 3368 1468 3372 1470 3364 1483 3357 1488 3357 1493 3359 1499 3349 1500 3348 1504 3343 1508 3342 1509 3346 1514 3345 1516 3336 1517 3335 1520 3337 1525 3336 1527 3328 1526 3325 1523 3318 1526 3313 1520 3309 1517 3304 1514 3297 1520 3299 1525 3299 1533 3293 1539 3290 1535 3282 1533 3275 1527 3272 1527 3263 1539 3255 1540 3250 1544 3246 1542 3245 1535 3243 1534 3235 1542 3220 1537 3216 1542 3212 1543 3201 1538 3190 1546 3185 1546 3178 1550 3175 1558 3181 1572 3177 1580 3171 1584 3174 1587 3183 1586 3186 1589 3187 1596 3184 1600 3174 1603 3170 1608 3179 1620 3176 1626 3171 1628 3169 1633 3167 1633 3158 1636 3155 1642 3153 1641 3151 1637 3140 1631 3139 1632 3138 1639 3135 1641 3142 1650 3147 1653 3167 1656 3167 1658 3172 1668 3172 1675 3174 1679 3170 1690 3167 1690 3164 1690 3159 1696 3165 1702 3167 1703 3169 1703 3171 1707 3167 1719 3167 1720 3164 1724 3167 1726 3171 1728 3167 1732 3166 1734 3166 1740 3162 1750 3164 1780 3162 1782 3159 1787 3157 1789 3149 1787 3144 1780 3138 1780 3137 1783 3125 1786 3119 1784 3115 1793 3111 1795 3099 1788 3098 1784 3095 1781 3093 1777 3064 1778 3063 1767 3054 1759 3057 1750 3055 1747 3051 1745 3048 1758 3040 1761 3038 1761 3037 1757 3026 1749 3020 1759 3011 1754 3009 1756 3010 1759 3009 1761 3003 1761 2996 1755 2990 1760 2990 1755 2992 1751 2991 1748 2977 1736 2970 1738 2967 1739 2965 1732 2965 1729 2961 1726 2960 1722 2960 1720 2963 1719 2962 1715 2950 1712 2949 1706 2952 1695 2958 1693 2959 1686 2964 1682 2965 1679 2963 1669 2956 1671 2953 1669 2955 1655 2954 1653 2951 1652 2948 1644 2949 1643 2947 1638 2942 1635 2945 1628 2954 1622 2961 1624 2965 1629 2970 1629 2980 1629 2983 1625 2984 1616 2983 1613 2974 1606 2973 1592 2977 1587 2974 1579 2970 1573 2959 1570 2957 1563 2952 1559 2942 1560 2932 1565 2929 1560 2921 1560 2921 1556 2925 1551 2922 1544 2915 1538 2921 1530 2921 1526 2924 1522 2923 1517 2921 1514 2913 1513 2908 1508 2906 1506 2897 1504 2893 1495 2893 1484 2887 1478 2877 1475 2872 1467 2869 1466 2865 1465 2861 1468 2861 1472 2859 1474 2852 1472 2842 1477 2835 1473 2832 1478 2826 1478 2821 1470 2807 1466 2803 1462 2803 1459 2797 1455 2792 1457 2777 1455 2776 1451 2772 1449 2773 1446 2771 1444 2771 1435 2768 1431 2775 1428 2785 1414 2785 1412 2781 1409 2780 1400 2786 1397 2791 1389 2785 1382 2794 1371 2796 1360 2806 1362 2805 1357 2806 1353 2804 1348 2793 1334 2793 1333 2793 1330 2804 1322 2795 1304 2810 1303 2816 1299 2816 1293 2829 1298 2833 1298 2831 1294 2830 1292 2833 1283 2828 1278 2827 1273 2828 1271 2825 1261 2831 1261 2836 1257 2839 1253 2845 1250 2856 1252 2856 1243 2866 1235 2869 1237 2869 1244 2879 1252 2887 1251 2898 1246 2904 1252 2909 1249 2929 1253 2937 1251 2935 1247 2941 1243 2946 1234 2950 1230 2954 1227 2961 1230 2964 1231 2969 1231 2970 1230 2979 1225 2984 1224 2988 1220 2991 1212 2995 1210 2998 1210 2999 1208 3015 1213 3019 1207 3024 1209 3026 1205 3025 1201 3029 1198 3038 1197 3048 1203 3077 1182 3082 1180 3084 1183 3087 1181 3094 1182 3104 1179 3107 1177 3107 1171 3115 1168 3119 1167 3125 1167 3127 1166 3135 1166 3133 1170)
+        (2947 1465 2946 1469 2944 1467 2945 1465)
+        (2779 1407 2780 1411 2778 1410 2776 1408)
+      )
+      #:holes '(
+        (3023 1392 3025 1398 3028 1401 3033 1402 3036 1406 3041 1405 3045 1407 3047 1406 3048 1404 3057 1400 3058 1403 3058 1407 3063 1413 3073 1408 3086 1408 3088 1415 3093 1416 3099 1424 3105 1425 3120 1421 3123 1414 3127 1412 3126 1404 3132 1403 3138 1412 3147 1414 3152 1419 3152 1426 3147 1429 3150 1440 3160 1455 3155 1462 3160 1466 3164 1476 3172 1481 3175 1488 3183 1486 3185 1490 3181 1501 3185 1508 3187 1516 3190 1521 3176 1534 3177 1540 3176 1546 3169 1546 3167 1547 3165 1549 3160 1550 3143 1538 3138 1542 3129 1535 3122 1539 3118 1547 3113 1550 3114 1556 3109 1561 3113 1567 3101 1570 3088 1569 3086 1571 3085 1575 3082 1575 3076 1569 3072 1570 3067 1563 3053 1559 3043 1561 3034 1566 3027 1561 3014 1561 3007 1555 3000 1557 2990 1556 2982 1560 2976 1552 2978 1532 2970 1531 2966 1531 2960 1535 2956 1534 2952 1519 2947 1508 2946 1503 2944 1501 2947 1495 2958 1498 2959 1493 2958 1484 2951 1483 2948 1488 2946 1482 2941 1484 2935 1482 2934 1471 2942 1468 2944 1466 2942 1464 2942 1462 2948 1458 2948 1451 2945 1448 2946 1446 2959 1437 2958 1433 2959 1430 2967 1425 2970 1425 2972 1425 2974 1415 2979 1408 2978 1399 2985 1395 2986 1392 2993 1393 2995 1386 3001 1380 3016 1382 3017 1388)
+        (2988 1563 2985 1563 2984 1562 2984 1561 2988 1561)
+      )
+    )
+    (province-form
+      #:key 'lodz
+      #:name "Łódź Voivodeship"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Łódzkie") (de . "Lodz") (nl . "Łódź") (fr . "Łódź") (da . "Lodz"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2390000)
+        '(property nuts2021 PL71)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Łódź"
+          #:inhabitants 660000
+          #:role 'regional-capital
+          #:names '((de . "Lodz") (nl . "Lodz") (da . "Lodz"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Piotrków Trybunalski"
+          #:inhabitants 72000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Pabianice"
+          #:inhabitants 64000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Tomaszów Mazowiecki"
+          #:inhabitants 61000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 12000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 48000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 239000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (2777 1455 2792 1457 2797 1455 2803 1459 2803 1462 2807 1466 2821 1470 2826 1478 2832 1478 2835 1473 2842 1477 2852 1472 2859 1474 2861 1472 2861 1468 2865 1465 2869 1466 2872 1467 2877 1475 2887 1478 2893 1484 2893 1495 2897 1504 2906 1506 2908 1508 2913 1513 2921 1514 2923 1517 2924 1522 2921 1526 2921 1530 2915 1538 2922 1544 2925 1551 2921 1556 2921 1560 2929 1560 2932 1565 2942 1560 2952 1559 2957 1563 2959 1570 2970 1573 2974 1579 2977 1587 2973 1592 2974 1606 2983 1613 2984 1616 2983 1625 2980 1629 2970 1629 2965 1629 2961 1624 2954 1622 2945 1628 2942 1635 2947 1638 2949 1643 2948 1644 2951 1652 2954 1653 2955 1655 2953 1669 2956 1671 2963 1669 2965 1679 2964 1682 2959 1686 2958 1693 2952 1695 2949 1706 2950 1712 2947 1717 2940 1720 2943 1729 2940 1738 2935 1734 2929 1737 2922 1733 2920 1736 2923 1744 2918 1747 2911 1746 2900 1750 2889 1747 2882 1751 2886 1758 2880 1766 2880 1779 2890 1783 2888 1801 2888 1805 2884 1808 2876 1801 2872 1793 2869 1792 2867 1791 2863 1787 2860 1797 2856 1807 2858 1814 2857 1818 2850 1823 2848 1829 2843 1833 2839 1838 2833 1838 2830 1836 2828 1831 2822 1829 2816 1823 2806 1828 2801 1828 2799 1825 2798 1817 2788 1800 2782 1800 2777 1794 2776 1788 2764 1789 2765 1798 2763 1801 2759 1802 2748 1796 2745 1798 2740 1790 2734 1792 2734 1788 2729 1785 2726 1780 2714 1774 2708 1783 2703 1780 2675 1784 2670 1783 2665 1778 2660 1778 2655 1764 2651 1764 2650 1771 2645 1775 2641 1769 2637 1769 2626 1764 2618 1764 2609 1759 2599 1758 2595 1755 2596 1751 2595 1747 2597 1742 2596 1731 2586 1731 2586 1720 2582 1709 2585 1707 2590 1707 2593 1699 2600 1699 2602 1691 2600 1686 2603 1683 2620 1691 2626 1680 2629 1677 2629 1668 2626 1662 2627 1659 2628 1647 2625 1645 2626 1641 2625 1638 2628 1633 2625 1628 2633 1619 2633 1615 2635 1613 2635 1608 2636 1604 2634 1597 2638 1595 2639 1589 2642 1588 2643 1582 2648 1581 2651 1586 2662 1583 2666 1586 2676 1589 2679 1578 2682 1576 2689 1563 2686 1560 2685 1554 2682 1552 2684 1550 2682 1546 2684 1543 2682 1535 2682 1527 2687 1525 2692 1528 2699 1527 2704 1522 2713 1523 2717 1516 2717 1512 2713 1511 2712 1508 2715 1494 2725 1490 2739 1490 2738 1485 2741 1481 2741 1478 2739 1475 2732 1473 2732 1465 2733 1459 2741 1456 2751 1456 2756 1453 2760 1456 2759 1451 2771 1444 2773 1446 2772 1449 2776 1451)
+      )
+    )
+    (province-form
+      #:key 'lublin
+      #:name "Lublin Voivodeship"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Lubelskie") (de . "Lublin") (nl . "Lublin") (fr . "Lublin") (da . "Lublin"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2050000)
+        '(property nuts2021 PL81)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Lublin"
+          #:inhabitants 331000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Chełm"
+          #:inhabitants 61000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Zamość"
+          #:inhabitants 63000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Biała Podlaska"
+          #:inhabitants 56000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 10000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Lugii"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 41000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 205000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (3415 1498 3418 1499 3422 1497 3428 1498 3429 1500 3428 1504 3431 1508 3437 1514 3444 1515 3446 1515 3453 1525 3453 1529 3455 1533 3455 1539 3459 1546 3456 1552 3452 1555 3452 1561 3448 1564 3451 1571 3450 1575 3447 1576 3448 1581 3446 1586 3448 1587 3451 1595 3449 1600 3444 1604 3443 1605 3439 1605 3434 1611 3437 1615 3439 1621 3438 1629 3436 1633 3437 1645 3441 1656 3440 1662 3444 1663 3447 1664 3449 1667 3448 1669 3450 1674 3456 1676 3457 1678 3453 1684 3458 1686 3461 1695 3459 1698 3458 1704 3455 1707 3452 1714 3452 1718 3454 1725 3458 1725 3463 1728 3468 1744 3478 1752 3480 1757 3487 1760 3487 1764 3485 1767 3486 1773 3489 1778 3494 1780 3496 1790 3496 1797 3502 1803 3504 1811 3517 1826 3530 1833 3527 1838 3520 1841 3508 1840 3505 1842 3502 1850 3504 1856 3511 1858 3511 1869 3519 1872 3518 1880 3521 1884 3523 1892 3522 1912 3519 1926 3513 1940 3509 1943 3507 1948 3477 1951 3465 1955 3461 1959 3459 1969 3452 1972 3444 1983 3442 1986 3437 1990 3432 1986 3431 1981 3432 1978 3416 1975 3419 1966 3411 1959 3409 1954 3412 1951 3409 1949 3402 1954 3392 1961 3385 1955 3380 1954 3355 1980 3322 1977 3312 1977 3309 1978 3306 1979 3295 1976 3292 1974 3291 1971 3300 1967 3301 1964 3283 1963 3274 1965 3268 1961 3265 1954 3260 1950 3261 1947 3265 1944 3267 1936 3275 1936 3279 1938 3283 1934 3281 1931 3283 1926 3279 1923 3277 1918 3278 1911 3276 1905 3272 1906 3267 1903 3260 1905 3246 1896 3235 1895 3229 1885 3219 1883 3227 1862 3220 1857 3220 1850 3204 1845 3195 1853 3191 1853 3186 1857 3177 1855 3174 1849 3174 1845 3171 1839 3171 1833 3166 1815 3167 1799 3165 1793 3167 1786 3164 1780 3162 1750 3166 1740 3166 1734 3167 1732 3171 1728 3167 1726 3164 1724 3167 1720 3167 1719 3171 1707 3169 1703 3167 1703 3165 1702 3159 1696 3164 1690 3167 1690 3170 1690 3174 1679 3172 1675 3172 1668 3167 1658 3167 1656 3147 1653 3142 1650 3135 1641 3138 1639 3139 1632 3140 1631 3151 1637 3153 1641 3155 1642 3158 1636 3167 1633 3169 1633 3171 1628 3176 1626 3179 1620 3170 1608 3174 1603 3184 1600 3187 1596 3186 1589 3183 1586 3174 1587 3171 1584 3177 1580 3181 1572 3175 1558 3178 1550 3185 1546 3190 1546 3201 1538 3212 1543 3216 1542 3220 1537 3235 1542 3243 1534 3245 1535 3246 1542 3250 1544 3255 1540 3263 1539 3272 1527 3275 1527 3282 1533 3290 1535 3293 1539 3299 1533 3299 1525 3297 1520 3304 1514 3309 1517 3313 1520 3318 1526 3325 1523 3328 1526 3336 1527 3337 1525 3335 1520 3336 1517 3345 1516 3346 1514 3342 1509 3343 1508 3348 1504 3349 1500 3359 1499 3357 1493 3357 1488 3364 1483 3372 1470 3379 1472 3383 1474 3382 1483 3384 1486 3402 1490 3409 1491 3413 1494)
+      )
+    )
+    (province-form
+      #:key 'lower_silesia
+      #:name "Lower Silesia"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Dolnośląskie") (de . "Niederschlesien") (nl . "Neder-Silezië") (fr . "Basse-Silésie") (da . "Nedreschlesien"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2900000)
+        '(property nuts2021 PL51)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Wrocław"
+          #:inhabitants 640000
+          #:role 'regional-capital
+          #:names '((de . "Breslau") (nl . "Breslau") (fr . "Breslau") (da . "Breslau"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Wałbrzych"
+          #:inhabitants 110000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Legnica"
+          #:inhabitants 98000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Jelenia Góra"
+          #:inhabitants 78000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 14000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_silesia
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 58000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Silesia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 290000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2290 1617 2298 1628 2301 1623 2311 1617 2316 1604 2321 1599 2340 1600 2342 1603 2346 1603 2349 1608 2356 1608 2357 1614 2362 1619 2357 1625 2357 1630 2364 1634 2378 1635 2377 1641 2386 1653 2395 1651 2401 1657 2408 1660 2418 1657 2422 1659 2424 1654 2429 1652 2433 1654 2442 1652 2445 1653 2446 1639 2453 1635 2464 1634 2483 1638 2499 1650 2502 1656 2502 1663 2494 1669 2495 1681 2499 1687 2498 1692 2502 1695 2512 1691 2523 1696 2525 1695 2526 1692 2530 1694 2530 1696 2528 1698 2524 1706 2532 1717 2532 1722 2529 1728 2529 1736 2532 1746 2537 1749 2518 1757 2508 1752 2499 1760 2499 1762 2502 1766 2502 1774 2503 1778 2495 1784 2495 1789 2494 1796 2497 1800 2494 1802 2490 1800 2491 1805 2482 1807 2479 1821 2471 1820 2469 1824 2473 1827 2474 1829 2472 1834 2465 1838 2465 1845 2467 1849 2467 1851 2456 1853 2455 1857 2458 1864 2448 1873 2452 1878 2450 1883 2450 1895 2439 1897 2432 1899 2424 1914 2423 1918 2424 1922 2422 1925 2422 1931 2420 1935 2406 1930 2403 1936 2398 1939 2394 1941 2392 1949 2399 1955 2404 1973 2414 1978 2416 1983 2414 1989 2417 1995 2413 1998 2408 1992 2406 1997 2398 1997 2394 2002 2391 2003 2388 2001 2383 2006 2378 2017 2373 2020 2367 2029 2356 2025 2351 2019 2347 2017 2347 2015 2344 2011 2343 1997 2332 1984 2324 1972 2321 1971 2318 1971 2314 1965 2313 1958 2304 1957 2300 1959 2295 1949 2290 1949 2287 1943 2289 1939 2292 1940 2296 1932 2302 1931 2306 1925 2313 1926 2318 1919 2317 1916 2320 1914 2321 1909 2326 1905 2323 1900 2321 1898 2308 1884 2303 1885 2293 1883 2290 1892 2285 1893 2282 1889 2273 1885 2267 1891 2265 1898 2260 1900 2255 1897 2258 1893 2254 1880 2250 1878 2235 1882 2228 1862 2211 1865 2194 1856 2184 1855 2169 1848 2162 1855 2159 1855 2158 1850 2158 1843 2156 1838 2148 1834 2144 1827 2142 1818 2145 1811 2142 1805 2138 1803 2136 1800 2128 1803 2126 1794 2123 1796 2120 1801 2117 1800 2116 1796 2110 1794 2107 1795 2103 1793 2097 1797 2096 1802 2101 1803 2103 1807 2102 1814 2099 1819 2099 1832 2094 1834 2086 1831 2072 1832 2072 1827 2083 1814 2084 1807 2087 1805 2087 1801 2094 1785 2097 1777 2097 1770 2099 1767 2099 1758 2102 1746 2105 1736 2105 1725 2097 1714 2096 1706 2101 1706 2103 1699 2111 1697 2114 1690 2129 1681 2131 1681 2132 1685 2140 1685 2151 1694 2153 1680 2159 1678 2158 1671 2161 1664 2169 1665 2174 1667 2177 1665 2192 1678 2191 1683 2193 1684 2199 1678 2203 1677 2206 1669 2212 1667 2211 1657 2228 1652 2229 1642 2233 1632 2232 1627 2236 1617 2240 1613 2251 1610 2252 1603 2254 1601 2252 1598 2254 1595 2259 1595 2263 1599 2271 1603 2283 1605 2283 1616)
+      )
+    )
+    (province-form
+      #:key 'opole
+      #:name "Opole Voivodeship"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Opolskie") (de . "Oppeln") (nl . "Opole") (fr . "Opole") (da . "Opole"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 940000)
+        '(property nuts2021 PL52)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Opole"
+          #:inhabitants 128000
+          #:role 'regional-capital
+          #:names '((de . "Oppeln"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Kędzierzyn-Koźle"
+          #:inhabitants 58000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Nysa"
+          #:inhabitants 43000
+          #:role 'city
+          #:names '((de . "Neisse"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Brzeg"
+          #:inhabitants 35000
+          #:role 'city
+          #:names '((de . "Brieg"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 5000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_opole
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 19000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Opole"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 94000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2545 1753 2543 1762 2541 1764 2542 1768 2552 1772 2560 1771 2576 1765 2580 1762 2582 1757 2585 1759 2590 1755 2595 1755 2599 1758 2609 1759 2618 1764 2626 1764 2637 1769 2641 1769 2645 1775 2650 1771 2651 1764 2655 1764 2660 1778 2665 1778 2670 1783 2675 1784 2678 1795 2673 1798 2673 1806 2666 1810 2667 1815 2670 1817 2671 1820 2666 1836 2661 1837 2657 1841 2656 1847 2650 1850 2653 1857 2658 1862 2646 1874 2646 1880 2651 1893 2662 1900 2662 1906 2665 1910 2664 1913 2656 1916 2644 1913 2638 1915 2637 1918 2639 1926 2642 1927 2645 1934 2644 1936 2641 1936 2639 1932 2629 1932 2630 1943 2627 1946 2630 1954 2626 1963 2631 1969 2633 1972 2631 1975 2632 1983 2635 1985 2636 1990 2626 1989 2617 1995 2608 1998 2606 2005 2590 2007 2587 2010 2579 2009 2578 2018 2580 2026 2575 2037 2571 2040 2570 2043 2571 2045 2576 2045 2576 2051 2569 2050 2562 2053 2557 2059 2549 2060 2543 2055 2542 2051 2534 2048 2531 2035 2525 2026 2521 2024 2518 2027 2516 2026 2513 2021 2508 2017 2506 2013 2507 2011 2522 2007 2525 2002 2531 2001 2532 1994 2526 1987 2530 1978 2524 1972 2521 1971 2520 1977 2510 1985 2505 1983 2500 1985 2492 1984 2480 1989 2479 1984 2474 1982 2471 1982 2468 1986 2467 1982 2467 1976 2466 1971 2458 1973 2452 1969 2445 1962 2443 1955 2435 1956 2429 1951 2422 1950 2413 1945 2408 1947 2398 1939 2403 1936 2406 1930 2420 1935 2422 1931 2422 1925 2424 1922 2423 1918 2424 1914 2432 1899 2439 1897 2450 1895 2450 1883 2452 1878 2448 1873 2458 1864 2455 1857 2456 1853 2467 1851 2467 1849 2465 1845 2465 1838 2472 1834 2474 1829 2473 1827 2469 1824 2471 1820 2479 1821 2482 1807 2491 1805 2490 1800 2494 1802 2497 1800 2494 1796 2495 1789 2495 1784 2503 1778 2502 1774 2502 1766 2499 1762 2499 1760 2508 1752 2518 1757 2537 1749 2543 1750)
+      )
+    )
+    (province-form
+      #:key 'silesia
+      #:name "Silesia"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Śląskie") (de . "Schlesien") (nl . "Silezië") (fr . "Silésie") (da . "Schlesien"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 4280000)
+        '(property nuts2021 PL22)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Katowice"
+          #:inhabitants 290000
+          #:role 'regional-capital
+          #:names '((de . "Kattowitz"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Częstochowa"
+          #:inhabitants 210000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Gliwice"
+          #:inhabitants 175000
+          #:role 'city
+          #:names '((de . "Gleiwitz"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Bielsko-Biała"
+          #:inhabitants 169000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 21000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_silesia
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 86000
+          #:division-kind 'duchy
+          #:local-kind 'ksiestwo
+          #:name "Duchy of Silesia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'kingdom_of_prussia
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 428000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Prussia"
+        )
+      )
+      #:polygons '(
+        (2726 1780 2729 1785 2734 1788 2734 1792 2740 1790 2745 1798 2748 1796 2759 1802 2763 1801 2765 1798 2764 1789 2776 1788 2777 1794 2782 1800 2788 1800 2798 1817 2799 1825 2801 1828 2806 1828 2816 1823 2822 1829 2828 1831 2830 1836 2833 1838 2839 1838 2843 1833 2852 1838 2855 1843 2854 1848 2849 1846 2848 1850 2849 1854 2843 1860 2840 1858 2837 1860 2837 1868 2844 1871 2851 1871 2861 1878 2861 1882 2858 1887 2867 1890 2868 1893 2866 1896 2860 1897 2851 1911 2866 1916 2869 1923 2874 1925 2877 1932 2869 1933 2867 1933 2866 1938 2860 1940 2858 1943 2836 1940 2826 1949 2806 1949 2803 1953 2802 1959 2799 1960 2801 1965 2801 1970 2791 1971 2786 1982 2778 1988 2781 1991 2791 1995 2792 1999 2780 2006 2779 2016 2769 2018 2767 2023 2765 2020 2759 2033 2760 2037 2750 2041 2744 2053 2744 2062 2740 2065 2745 2069 2755 2067 2756 2082 2751 2088 2753 2091 2759 2087 2771 2092 2771 2100 2776 2110 2789 2114 2791 2111 2794 2117 2795 2121 2785 2132 2788 2136 2795 2136 2799 2139 2801 2149 2799 2152 2796 2153 2794 2156 2784 2164 2782 2171 2767 2174 2763 2178 2761 2188 2761 2192 2759 2194 2755 2197 2755 2204 2744 2206 2738 2202 2730 2208 2723 2208 2721 2204 2723 2199 2720 2192 2721 2180 2716 2177 2702 2177 2701 2174 2703 2169 2700 2165 2700 2159 2695 2136 2691 2134 2685 2136 2682 2134 2679 2129 2671 2128 2668 2124 2667 2119 2659 2097 2663 2089 2658 2084 2659 2077 2658 2074 2655 2073 2653 2079 2647 2078 2636 2070 2623 2068 2623 2071 2619 2074 2614 2070 2612 2063 2604 2061 2601 2055 2597 2054 2594 2058 2587 2054 2582 2043 2575 2037 2580 2026 2578 2018 2579 2009 2587 2010 2590 2007 2606 2005 2608 1998 2617 1995 2626 1989 2636 1990 2635 1985 2632 1983 2631 1975 2633 1972 2631 1969 2626 1963 2630 1954 2627 1946 2630 1943 2629 1932 2639 1932 2641 1936 2644 1936 2645 1934 2642 1927 2639 1926 2637 1918 2638 1915 2644 1913 2656 1916 2664 1913 2665 1910 2662 1906 2662 1900 2651 1893 2646 1880 2646 1874 2658 1862 2653 1857 2650 1850 2656 1847 2657 1841 2661 1837 2666 1836 2671 1820 2670 1817 2667 1815 2666 1810 2673 1806 2673 1798 2678 1795 2675 1784 2703 1780 2708 1783 2714 1774)
+        (2784 2007 2783 2011 2780 2009 2781 2008)
+      )
+    )
+    (province-form
+      #:key 'lesser_poland
+      #:name "Lesser Poland"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Małopolskie") (de . "Kleinpolen") (nl . "Klein-Polen") (fr . "Petite-Pologne") (da . "Lillepolen"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 3430000)
+        '(property nuts2021 PL21)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Kraków"
+          #:inhabitants 780000
+          #:role 'regional-capital
+          #:names '((en . "Cracow") (de . "Krakau") (nl . "Krakau") (fr . "Cracovie") (da . "Krakau"))
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Tarnów"
+          #:inhabitants 106000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Nowy Sącz"
+          #:inhabitants 83000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Oświęcim"
+          #:inhabitants 37000
+          #:role 'city
+          #:names '((de . "Auschwitz"))
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 17000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Lugii"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 69000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 343000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (2879 1922 2887 1925 2893 1924 2899 1929 2914 1928 2923 1934 2924 1944 2934 1961 2929 1965 2929 1970 2933 1974 2938 1981 2935 1986 2942 1992 2942 1999 2948 2004 2956 2003 2963 2006 2970 2003 2972 2005 2982 2000 2989 2001 2989 1999 2996 1995 2997 1990 3005 1981 3013 1983 3016 1979 3022 1976 3028 1977 3031 1974 3047 1973 3059 1964 3062 1964 3066 1969 3068 1965 3071 1963 3073 1974 3068 1977 3062 1988 3065 1992 3062 1994 3065 2001 3065 2010 3063 2015 3064 2018 3062 2020 3067 2023 3068 2028 3065 2031 3066 2034 3062 2041 3068 2047 3063 2054 3062 2058 3064 2067 3067 2071 3083 2073 3083 2076 3083 2080 3075 2083 3074 2091 3078 2094 3085 2094 3091 2098 3092 2102 3087 2105 3082 2104 3076 2111 3079 2116 3088 2119 3090 2126 3089 2130 3093 2133 3092 2140 3095 2147 3091 2158 3097 2164 3096 2170 3099 2173 3100 2177 3103 2182 3100 2185 3102 2189 3100 2193 3101 2198 3082 2192 3076 2198 3070 2206 3067 2205 3058 2198 3049 2201 3047 2205 3053 2212 3054 2214 3045 2217 3038 2224 3036 2230 3028 2232 3018 2221 3013 2223 3009 2221 3002 2213 2997 2203 2991 2202 2984 2206 2978 2202 2977 2206 2976 2210 2971 2213 2970 2212 2955 2203 2951 2203 2949 2207 2945 2208 2941 2206 2934 2207 2933 2217 2931 2220 2917 2220 2910 2225 2908 2230 2905 2229 2898 2246 2895 2262 2886 2257 2882 2252 2879 2250 2869 2250 2864 2257 2858 2259 2845 2255 2846 2248 2850 2240 2854 2237 2850 2232 2851 2216 2849 2205 2844 2204 2838 2209 2825 2204 2827 2199 2826 2193 2822 2194 2816 2191 2809 2173 2808 2163 2800 2158 2799 2152 2801 2149 2799 2139 2795 2136 2788 2136 2785 2132 2795 2121 2794 2117 2791 2111 2789 2114 2776 2110 2771 2100 2771 2092 2759 2087 2753 2091 2751 2088 2756 2082 2755 2067 2745 2069 2740 2065 2744 2062 2744 2053 2750 2041 2760 2037 2759 2033 2765 2020 2767 2023 2769 2018 2779 2016 2780 2006 2792 1999 2791 1995 2781 1991 2778 1988 2786 1982 2791 1971 2801 1970 2801 1965 2799 1960 2802 1959 2803 1953 2806 1949 2826 1949 2836 1940 2858 1943 2860 1940 2866 1938 2867 1933 2869 1933 2877 1932 2874 1925)
+      )
+      #:holes '(
+        (2784 2007 2783 2011 2780 2009 2781 2008)
+      )
+    )
+    (province-form
+      #:key 'holy_cross
+      #:name "Holy Cross Voivodeship"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Świętokrzyskie") (de . "Heiligkreuz") (nl . "Heilig Kruis") (fr . "Sainte-Croix") (da . "Helligkors"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 1180000)
+        '(property nuts2021 PL72)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Kielce"
+          #:inhabitants 193000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Ostrowiec Świętokrzyski"
+          #:inhabitants 66000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Starachowice"
+          #:inhabitants 48000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Sandomierz"
+          #:inhabitants 23000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 6000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Vandals"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 24000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 118000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (2965 1732 2967 1739 2970 1738 2977 1736 2991 1748 2992 1751 2990 1755 2990 1760 2996 1755 3003 1761 3009 1761 3010 1759 3009 1756 3011 1754 3020 1759 3026 1749 3037 1757 3038 1761 3040 1761 3048 1758 3051 1745 3055 1747 3057 1750 3054 1759 3063 1767 3064 1778 3093 1777 3095 1781 3098 1784 3099 1788 3111 1795 3115 1793 3119 1784 3125 1786 3137 1783 3138 1780 3144 1780 3149 1787 3157 1789 3159 1787 3162 1782 3164 1780 3167 1786 3165 1793 3167 1799 3166 1815 3171 1833 3171 1839 3174 1845 3174 1849 3167 1875 3167 1877 3162 1880 3160 1889 3156 1887 3152 1890 3144 1899 3141 1909 3133 1920 3125 1921 3110 1928 3108 1930 3109 1935 3108 1937 3088 1946 3071 1963 3068 1965 3066 1969 3062 1964 3059 1964 3047 1973 3031 1974 3028 1977 3022 1976 3016 1979 3013 1983 3005 1981 2997 1990 2996 1995 2989 1999 2989 2001 2982 2000 2972 2005 2970 2003 2963 2006 2956 2003 2948 2004 2942 1999 2942 1992 2935 1986 2938 1981 2933 1974 2929 1970 2929 1965 2934 1961 2924 1944 2923 1934 2914 1928 2899 1929 2893 1924 2887 1925 2879 1922 2874 1925 2869 1923 2866 1916 2851 1911 2860 1897 2866 1896 2868 1893 2867 1890 2858 1887 2861 1882 2861 1878 2851 1871 2844 1871 2837 1868 2837 1860 2840 1858 2843 1860 2849 1854 2848 1850 2849 1846 2854 1848 2855 1843 2852 1838 2843 1833 2848 1829 2850 1823 2857 1818 2858 1814 2856 1807 2860 1797 2863 1787 2867 1791 2869 1792 2872 1793 2876 1801 2884 1808 2888 1805 2888 1801 2890 1783 2880 1779 2880 1766 2886 1758 2882 1751 2889 1747 2900 1750 2911 1746 2918 1747 2923 1744 2920 1736 2922 1733 2929 1737 2935 1734 2940 1738 2943 1729 2940 1720 2947 1717 2950 1712 2962 1715 2963 1719 2960 1720 2960 1722 2961 1726 2965 1729)
+      )
+    )
+    (province-form
+      #:key 'subcarpathia
+      #:name "Subcarpathia"
+      #:kind 'land
+      #:own-languages '(pl)
+      #:names '((pl . "Podkarpackie") (de . "Karpatenvorland") (nl . "Subkarpaten") (fr . "Basses-Carpates") (da . "Subkarpater"))
+      #:data
+      (list
+        '(country poland)
+        '(culture polish)
+        '(religion secular)
+        '(inhabitants 2090000)
+        '(property nuts2021 PL82)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Rzeszów"
+          #:inhabitants 196000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Przemyśl"
+          #:inhabitants 60000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Stalowa Wola"
+          #:inhabitants 60000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'miasto
+          #:name "Krosno"
+          #:inhabitants 46000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'barbaricum
+          #:culture 'germanic
+          #:religion 'germanic-pagan
+          #:inhabitants 10000
+          #:division-kind 'tribe
+          #:local-kind 'plemie
+          #:name "Lugii"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_poland
+          #:culture 'slavic
+          #:religion 'catholic
+          #:inhabitants 42000
+          #:division-kind 'kingdom
+          #:local-kind 'krolestwo
+          #:name "Kingdom of Poland"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'polish_lithuanian_commonwealth
+          #:culture 'polish
+          #:religion 'catholic
+          #:inhabitants 209000
+          #:division-kind 'commonwealth
+          #:local-kind 'rzeczpospolita
+          #:name "Polish-Lithuanian Commonwealth"
+        )
+      )
+      #:polygons '(
+        (3220 1857 3227 1862 3219 1883 3229 1885 3235 1895 3246 1896 3260 1905 3267 1903 3272 1906 3276 1905 3278 1911 3277 1918 3279 1923 3283 1926 3281 1931 3283 1934 3279 1938 3275 1936 3267 1936 3265 1944 3261 1947 3260 1950 3265 1954 3268 1961 3274 1965 3283 1963 3301 1964 3300 1967 3291 1971 3292 1974 3295 1976 3306 1979 3309 1978 3312 1977 3322 1977 3355 1980 3380 1954 3385 1955 3392 1961 3402 1954 3409 1949 3412 1951 3409 1954 3411 1959 3419 1966 3416 1975 3432 1978 3431 1981 3432 1986 3437 1990 3425 1998 3402 2022 3396 2029 3351 2093 3347 2096 3345 2104 3337 2112 3327 2129 3320 2134 3317 2142 3309 2154 3302 2163 3300 2169 3296 2175 3298 2180 3305 2184 3309 2202 3309 2206 3312 2215 3312 2228 3311 2244 3309 2248 3307 2250 3309 2251 3311 2254 3309 2259 3306 2264 3308 2266 3309 2265 3313 2263 3312 2269 3318 2269 3325 2280 3334 2285 3331 2292 3331 2298 3334 2306 3328 2308 3325 2303 3316 2296 3313 2297 3309 2296 3306 2296 3302 2298 3297 2295 3293 2289 3288 2285 3284 2286 3273 2286 3268 2283 3261 2283 3252 2272 3244 2274 3231 2270 3232 2265 3230 2262 3225 2264 3217 2258 3204 2254 3200 2251 3201 2244 3200 2238 3193 2230 3189 2221 3180 2219 3177 2214 3173 2214 3170 2209 3167 2210 3164 2213 3161 2218 3158 2211 3153 2206 3151 2204 3143 2203 3137 2195 3108 2203 3101 2198 3100 2193 3102 2189 3100 2185 3103 2182 3100 2177 3099 2173 3096 2170 3097 2164 3091 2158 3095 2147 3092 2140 3093 2133 3089 2130 3090 2126 3088 2119 3079 2116 3076 2111 3082 2104 3087 2105 3092 2102 3091 2098 3085 2094 3078 2094 3074 2091 3075 2083 3083 2080 3083 2076 3083 2073 3067 2071 3064 2067 3062 2058 3063 2054 3068 2047 3062 2041 3066 2034 3065 2031 3068 2028 3067 2023 3062 2020 3064 2018 3063 2015 3065 2010 3065 2001 3062 1994 3065 1992 3062 1988 3068 1977 3073 1974 3071 1963 3088 1946 3108 1937 3109 1935 3108 1930 3110 1928 3125 1921 3133 1920 3141 1909 3144 1899 3152 1890 3156 1887 3160 1889 3162 1880 3167 1877 3167 1875 3174 1849 3177 1855 3186 1857 3191 1853 3195 1853 3204 1845 3220 1850)
+      )
+    )
   ))
 
 (define links
@@ -5923,6 +7369,9 @@
     (link-form #:left 'baltic_sea #:right 'hovedstaden)
     (link-form #:left 'baltic_sea #:right 'sjaelland)
     (link-form #:left 'baltic_sea #:right 'syddanmark)
+    (link-form #:left 'baltic_sea #:right 'west_pomerania)
+    (link-form #:left 'baltic_sea #:right 'pomerania)
+    (link-form #:left 'baltic_sea #:right 'warmia_masuria)
     (link-form #:left 'sjaelland #:right 'syddanmark)
     (link-form #:left 'hovedstaden #:right 'sjaelland)
   ))
@@ -5931,13 +7380,14 @@
   (append
     (list '(name "The Low Countries")
           '(language en)
-          '(size 2340 2880)
+          '(size 3600 2880)
           '(year 2024)
           '(names
              (nl "De Lage Landen")
              (fr "Les Pays-Bas")
              (de "Die Niederen Lande")
              (fy "De Lege Lannen")
-             (da "Lavlandene")))
+             (da "Lavlandene")
+             (pl "Niderlandy")))
     provinces
     links))

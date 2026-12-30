@@ -29,9 +29,10 @@ use std::fmt;
 
 use crate::campaign::Campaign;
 use crate::map::{EMPTY_PROVINCE_ID, Map, Point, Province, ProvinceKind};
+use crate::scanline::{ScanGrid, visit_polygon_spans};
 use crate::scenario::{Scenario, step_tick};
 pub use crate::script::KeyProblem;
-use crate::script::{ScriptEngine, end_key_capture, start_key_capture};
+use crate::script::{KeyCapture, ScriptEngine};
 
 /// Largest geometry sampling grid used by [`Map::check`].
 pub const MAX_CHECK_SAMPLES: usize = 4_000_000;
@@ -177,14 +178,14 @@ impl Scenario {
             }
         };
 
-        start_key_capture();
+        let capture = KeyCapture::start();
         let mut script_error = None;
         if let Err(error) = engine.load_scenario(&mut campaign, self.rules_path()) {
             script_error = Some(error.to_string());
         } else if let Err(error) = step_tick(&engine, &mut campaign, 1) {
             script_error = Some(error.to_string());
         }
-        let captured = end_key_capture();
+        let captured = capture.finish();
 
         let mut seen: HashSet<(String, String, KeyProblem)> = HashSet::new();
         for (callback, key, problem) in captured {
@@ -203,50 +204,40 @@ impl Scenario {
     }
 }
 
-/// A deterministic sampling grid over the map rectangle.
-#[derive(Debug, Clone, Copy)]
-struct SampleGrid {
-    width: usize,
-    height: usize,
-    scale_x: f64,
-    scale_y: f64,
-}
+/// Build the deterministic sampling grid over the map rectangle.
+fn sample_grid(map: &Map) -> ScanGrid {
+    let map_width = map.width() as u64;
+    let map_height = map.height() as u64;
+    let samples = map_width * map_height;
+    if samples <= MAX_CHECK_SAMPLES as u64 {
+        return ScanGrid {
+            width: map.width() as usize,
+            height: map.height() as usize,
+            scale_x: 1.0,
+            scale_y: 1.0,
+        };
+    }
 
-impl SampleGrid {
-    fn for_map(map: &Map) -> Self {
-        let map_width = map.width() as u64;
-        let map_height = map.height() as u64;
-        let samples = map_width * map_height;
-        if samples <= MAX_CHECK_SAMPLES as u64 {
-            return Self {
-                width: map.width() as usize,
-                height: map.height() as usize,
-                scale_x: 1.0,
-                scale_y: 1.0,
-            };
+    let ratio = (MAX_CHECK_SAMPLES as f64 / samples as f64).sqrt();
+    let mut width =
+        ((map_width as f64 * ratio).floor() as u64).clamp(1, MAX_CHECK_SAMPLES as u64) as usize;
+    let mut height =
+        ((map_height as f64 * ratio).floor() as u64).clamp(1, MAX_CHECK_SAMPLES as u64) as usize;
+    while width.saturating_mul(height) > MAX_CHECK_SAMPLES {
+        if width >= height && width > 1 {
+            width -= 1;
+        } else if height > 1 {
+            height -= 1;
+        } else {
+            break;
         }
+    }
 
-        let ratio = (MAX_CHECK_SAMPLES as f64 / samples as f64).sqrt();
-        let mut width =
-            ((map_width as f64 * ratio).floor() as u64).clamp(1, MAX_CHECK_SAMPLES as u64) as usize;
-        let mut height = ((map_height as f64 * ratio).floor() as u64)
-            .clamp(1, MAX_CHECK_SAMPLES as u64) as usize;
-        while width.saturating_mul(height) > MAX_CHECK_SAMPLES {
-            if width >= height && width > 1 {
-                width -= 1;
-            } else if height > 1 {
-                height -= 1;
-            } else {
-                break;
-            }
-        }
-
-        Self {
-            width,
-            height,
-            scale_x: map.width() as f64 / width as f64,
-            scale_y: map.height() as f64 / height as f64,
-        }
+    ScanGrid {
+        width,
+        height,
+        scale_x: map.width() as f64 / width as f64,
+        scale_y: map.height() as f64 / height as f64,
     }
 }
 
@@ -345,7 +336,7 @@ impl CellOwners {
 }
 
 fn check_geometry(map: &Map) -> CheckReport {
-    let grid = SampleGrid::for_map(map);
+    let grid = sample_grid(map);
     let cell_count = grid.width * grid.height;
     let mut sea_owners = CellOwners::new(cell_count);
     let mut land_owners = CellOwners::new(cell_count);
@@ -567,68 +558,30 @@ fn collinear_segments_overlap(a: Point, b: Point, c: Point, d: Point) -> bool {
     }
 }
 
-/// Visit every grid cell whose centre lies inside `province`, using the same
-/// even-odd scanline rule as the software renderer, including hole rings.
-fn visit_province_cells(province: &Province, grid: &SampleGrid, mut visit: impl FnMut(usize)) {
-    let mut crossings: Vec<f64> = Vec::with_capacity(16);
+/// Visit every grid cell whose centre lies inside `province`, using the shared
+/// even-odd scanline rule from [`crate::scanline`], including hole rings.
+fn visit_province_cells(province: &Province, grid: &ScanGrid, mut visit: impl FnMut(usize)) {
     for (outer_index, polygon) in province.polygons.iter().enumerate() {
-        if polygon.len() < 3 {
-            continue;
-        }
-        let mut rings: Vec<&[Point]> = Vec::with_capacity(1 + province.holes.len());
-        rings.push(polygon.as_slice());
-        for hole in &province.holes {
-            if hole.outer == outer_index && hole.ring.len() >= 3 {
-                rings.push(hole.ring.as_slice());
-            }
-        }
-
-        let min_y = polygon.iter().map(|point| point.y).min().unwrap_or(0);
-        let max_y = polygon.iter().map(|point| point.y).max().unwrap_or(0);
-        let first_row = (((min_y as f64) / grid.scale_y - 0.5).floor() as i64)
-            .clamp(0, grid.height as i64) as usize;
-        let last_row = (((max_y as f64) / grid.scale_y - 0.5).ceil() as i64)
-            .clamp(0, grid.height as i64) as usize;
-
-        for row in first_row..last_row {
-            let sample_y = (row as f64 + 0.5) * grid.scale_y;
-            crossings.clear();
-            for ring in &rings {
-                for index in 0..ring.len() {
-                    let a = ring[index];
-                    let b = ring[(index + 1) % ring.len()];
-                    let ay = a.y as f64;
-                    let by = b.y as f64;
-                    let crosses =
-                        (ay <= sample_y && sample_y < by) || (by <= sample_y && sample_y < ay);
-                    if crosses {
-                        let t = (sample_y - ay) / (by - ay);
-                        crossings.push(a.x as f64 + t * (b.x as f64 - a.x as f64));
-                    }
-                }
-            }
-            crossings.sort_by(|left, right| left.total_cmp(right));
-            let row_base = row * grid.width;
-            for [left, right] in crossings.as_chunks::<2>().0 {
-                if right <= left {
-                    continue;
-                }
-                let start =
-                    ((left / grid.scale_x - 0.5).ceil()).clamp(0.0, grid.width as f64) as usize;
-                let end =
-                    ((right / grid.scale_x - 0.5).ceil()).clamp(0.0, grid.width as f64) as usize;
+        visit_polygon_spans(
+            polygon,
+            &province.holes,
+            outer_index,
+            *grid,
+            |point| (point.x as f64, point.y as f64),
+            |row, start, end| {
+                let row_base = row * grid.width;
                 for column in start..end {
                     visit(row_base + column);
                 }
-            }
-        }
+            },
+        );
     }
 }
 
 /// Connected components of uncovered sample cells, as inclusive grid
 /// coordinates `(min_column, max_column, min_row, max_row)` in scan order.
 fn gap_components(
-    grid: &SampleGrid,
+    grid: &ScanGrid,
     sea_owners: &CellOwners,
     land_owners: &CellOwners,
 ) -> Vec<(usize, usize, usize, usize)> {

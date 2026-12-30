@@ -13,7 +13,7 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.7.0
+* Status in 0.8.0
 
 - The *software* tier is implemented and registered.
 - The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /
@@ -153,9 +153,9 @@ such as its bounding-box centre or pole of inaccessibility.
 1. Fit the map into the frame with uniform scale, centred, leaving dark
    background bars where the aspect ratios differ.
 2. Rasterise every outer ring, minus its holes, into a 16-bit province ID
-   buffer with a scanline even-odd fill at pixel centres.  The outer ring and
-   its hole crossings go into the same sorted list, so earlier IDs show through
-   hole areas.
+   buffer with the scanline even-odd fill in =src/scanline.rs=, shared with the
+   map checker, at pixel centres.  The outer ring and its hole crossings go
+   into the same sorted list, so earlier IDs show through hole areas.
 3. Build a palette for the selected map mode: realm colour, fallback colour,
    sea colour or unclaimed-land colour in political mode; one land colour and
    sea colours in terrain mode; a stable colour per culture, religion or

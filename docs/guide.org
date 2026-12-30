@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.7.0 release provides.
+documents every file, callback and option the 0.8.0 release provides.
 
 * 1. Install and build
 
@@ -51,7 +51,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.7.0
+kortr --version                         # kortr 0.8.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -59,18 +59,20 @@ so other Unix-like systems with Guile 3.0 are expected to work.
 
 * 2. Your first run
 
-The repository ships with *The Low Countries* demo: a 2340×2880 map with 72
-provinces (67 land, 5 sea): the twelve Dutch provinces, the eleven Belgian NUTS
-2021 regions, Luxembourg, the five Danish regions and the 38 German NUTS 2021
-regions, with detailed outlines including Texel, the Wadden islands, the Zeeland
-delta, Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand, Lolland, Falster and Møn,
-Brussels (cut out of Flemish Brabant by a hole), the Antwerp exclave ring (a
-hole in Noord-Brabant filled by a later ring of Antwerpen), Berlin (a hole in
-Brandenburg) and Bremen's small exclave ring (a hole in Lüneburg), three realms
-and 35 ticks that
-claim every land province.  The outlines are adapted from the Eurostat GISCO
-NUTS 2021 level-2 regions for all five countries and share one equirectangular
-projection so every international border shares complete polygon edges.
+The repository ships with *The Low Countries* demo: a 3600×2880 map with 89
+provinces (84 land, 5 sea): the twelve Dutch provinces, the eleven Belgian NUTS
+2021 regions, Luxembourg, the five Danish regions, the 38 German NUTS 2021
+regions and the 17 Polish NUTS 2021 regions, with detailed outlines including
+Texel, the Wadden islands, the Zeeland delta, Rügen, Sylt, Fehmarn, Bornholm,
+Funen, Zealand, Lolland, Falster, Møn and the Hel peninsula, Brussels (cut out
+of Flemish Brabant by a hole), the Antwerp exclave ring (a hole in
+Noord-Brabant filled by a later ring of Antwerpen), Berlin (a hole in
+Brandenburg), Bremen's small exclave ring (a hole in Lüneburg) and the Warsaw
+Capital Region (cut out of Mazovia, with small NUTS exclave rings), three
+realms and 35 ticks that claim every land province.  The outlines are adapted
+from the Eurostat GISCO NUTS 2021 level-2 regions for all six countries and
+share one equirectangular projection so every international border shares
+complete polygon edges.
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -78,13 +80,13 @@ cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 
 #+begin_example
 scenario: The Low Countries
-provinces: 72
+provinces: 89
 realms: 3 (13 owned provinces)
 ticks: 2
-state: 9e3b0789c00e4945
+state: 12d88484f38cf3fa
 map-mode: political
 renderer: software
-wrote: /tmp/kortr-demo.bmp (1280x720, 9.3 ms)
+wrote: /tmp/kortr-demo.bmp (1280x720, 12.1 ms)
 #+end_example
 
 The =state:= line is a deterministic 64-bit hash of the campaign state: map
@@ -100,7 +102,7 @@ kortr examples/demo --check
 
 #+begin_example
 scenario: The Low Countries
-provinces: 72
+provinces: 89
 check: ok
 #+end_example
 
@@ -116,8 +118,8 @@ Watch the story tick by tick by changing =--ticks=:
 
 - =--ticks 0=: only =setup= runs.  Frisia holds Groningen, Friesland and
   Drenthe; Holland holds Noord-Holland, Zuid-Holland and Utrecht; Brabant holds
-  Noord-Brabant.  The other Dutch, Belgian, Luxembourgish, Danish and German
-  provinces and the five sea zones are neutral.
+  Noord-Brabant.  The other Dutch, Belgian, Luxembourgish, Danish, German and
+  Polish provinces and the five sea zones are neutral.
 - =--ticks 1=: each realm claims its first frontier province: Frisia takes
   Overijssel, Holland takes Flevoland and Brabant takes Gelderland.
 - =--ticks 2=: Holland takes Zeeland, Brabant takes Dutch Limburg and Frisia
@@ -127,33 +129,37 @@ Watch the story tick by tick by changing =--ticks=:
   claims Lüneburg (16 owned).
 - =--ticks 4=: Holland takes East Flanders, Brabant takes Flemish Brabant and
   Frisia takes Schleswig-Holstein (19 owned); later ticks fill Flanders,
-  Wallonia, Luxembourg, Denmark and Germany, and all 67 land provinces are owned
-  on tick 35.
+  Wallonia, Luxembourg, Denmark, Germany and Poland.  Frisia reaches West
+  Pomerania on tick 19 and claims Polish regions while Brabant continues
+  through Germany, and all 84 land provinces are owned on tick 35.
 
 The demo map also carries dated province data.  Each land province has default
 2024 country, culture, religion, inhabitants and major municipalities/cities
 (Dutch and Flemish =gemeente=, Walloon and Luxembourgish =commune=, bilingual
-Brussels =gemeente/commune=, Danish =kommune= and German =stadt=), plus
-historical eras.  For example:
+Brussels =gemeente/commune=, Danish =kommune=, German =stadt= and Polish
+=miasto=), plus historical eras.  For example:
 
 #+begin_src scheme
 (province-data-at "liege" 100)        ; country rome, culture latin, religion roman-pagan
 (province-data-at "cologne" 1200)     ; country electorate_of_cologne, culture germanic, religion catholic
 (province-data-at "hovedstaden" 1600) ; country denmark_norway, culture danish, religion lutheran
+(province-data-at "lesser_poland" 1200) ; country kingdom_of_poland, culture slavic, religion catholic
 (province-data "upper_bavaria")       ; country germany, culture german, 4,720,000 inhabitants
 #+end_src
 
 The demo map also carries localised names.  Default names are English
-(=language en=); the map has Dutch, French, German, Frisian and Danish
+(=language en=); the map has Dutch, French, German, Frisian, Danish and Polish
 translations, Friesland declares its own language (=fy=) and endonym
-(=Fryslân=), Brussels is bilingual (Dutch and French), and Luxembourg declares
-Luxembourgish, French and German.  The rules give each realm a language, so the
-summary follows the viewer:
+(=Fryslân=), Brussels is bilingual (Dutch and French), Luxembourg declares
+Luxembourgish, French and German, and Polish regions declare Polish endonyms
+such as =Małopolskie=.  The rules give each realm a language, so the summary
+follows the viewer:
 
 #+begin_src sh
 kortr examples/demo --ticks 0 --language nl       # scenario: De Lage Landen
 kortr examples/demo --ticks 0 --as-realm frisia   # scenario: De Lege Lannen
 kortr examples/demo --ticks 0 --language de       # scenario: Die Niederen Lande
+kortr examples/demo --ticks 0 --language pl       # scenario: Niderlandy
 #+end_src
 
 The same map can be coloured in five modes.  =--map-mode political= (the
@@ -317,8 +323,8 @@ S-expression fast path that preserves 1-based line numbers on schema errors.
 #+end_src
 
 The full demo map in =examples/demo/map.scm= uses the same forms for the
-Netherlands, Belgium, Luxembourg, Denmark and Germany, with shared edges along
-real land borders from the NUTS 2021 level-2 outlines.
+Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, with shared
+edges along real land borders from the NUTS 2021 level-2 outlines.
 
 ** Reader syntax
 
@@ -494,11 +500,12 @@ on them, and the renderer has no label pass yet.
   form, which is how islands are drawn.  Extra rings belong to the same
   province and need no link: Texel is a ring of Noord-Holland, the Wadden
   islands are rings of Friesland and Groningen, Zeeland's detached land is
-  split across three rings, several Belgian provinces have exclaves, and the
+  split across three rings, several Belgian provinces have exclaves, the
   German and Danish coasts add islands such as Rügen, Sylt, Fehmarn, Bornholm,
-  Funen, Zealand, Lolland, Falster and Møn.  A province can also have =hole=
-  forms that cut rings out of one outer ring.  Declare the sea zone before the
-  land so island rings paint over the sea.
+  Funen, Zealand, Lolland, Falster and Møn, and Polish Pomerania adds detached
+  rings for the Hel peninsula.  A province can also have =hole= forms that cut
+  rings out of one outer ring.  Declare the sea zone before the land so island
+  rings paint over the sea.
 - *Separate islands, sea zones and straits need a link.*  A sea zone under the
   land, a separate island province or a strait shares no complete edge with its
   neighbour, so edge topology alone gives it no neighbours.  Add =(link A B)=
@@ -506,7 +513,9 @@ on them, and the renderer has no label pass yet.
   each other and to the coast.  Enclaves cut out with =hole= need no link: the
   shared hole edges make them neighbours (as with =brussels= and
   =vlaams_brabant=, =antwerpen= and =noord_brabant=, =berlin= and
-  =brandenburg=, or the small =bremen= exclave ring and =lueneburg=).
+  =brandenburg=, the small =bremen= exclave ring and =lueneburg=, the shared
+  =warsaw_capital= and =mazovia= rings, and the small =mazovia= and =silesia=
+  exclave rings in =kuyavia_pomerania= and =lesser_poland=).
 - *Links are bidirectional and checked.*  A duplicate link is harmless.  An
   unknown province key, a self-link, a malformed key or a wrong arity is an
   error that names the line.
@@ -784,7 +793,7 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.7.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.8.0= and exits with status 0. |
 
 Exit status is 0 on success (or a clean =--check=), 1 when =--check= finds
 issues, and 2 for errors.  Errors are printed to standard error as
@@ -867,8 +876,8 @@ A save is a readable UTF-8 text file in the =kortr-save 2= format:
 #+begin_example
 kortr-save 2
 map "The Low Countries"
-size 2340 2880
-provinces 72
+size 3600 2880
+provinces 89
 tick 2
 event 3 harvest "north field"
 realm frisia "#3f7fd1"
@@ -907,8 +916,8 @@ A command log is a readable UTF-8 text file in the =kortr-log 1= format:
 #+begin_example
 kortr-log 1
 map "The Low Countries"
-size 2340 2880
-provinces 72
+size 3600 2880
+provinces 89
 realm-color frisia "#3f7fd1"
 event 2 harvest "north field"
 tick 1
@@ -1070,7 +1079,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.7.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.8.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
 | =--check cannot be used with run options= | Check mode only checks; it does not run, save, log or render | Remove =--ticks=, =--load=, =--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=, =--map-mode=, =--language= and =--as-realm= |
 | =check: N issue(s)= and exit status 1 | The checker found geometry or rule-key problems | Read the issue lines above; run =kortr DIR --check= again after the fix |

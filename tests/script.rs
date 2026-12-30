@@ -58,8 +58,8 @@ fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
     let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
     check_eq(map.name(), "The Low Countries", "map name")?;
-    check_eq(map.len(), 72, "province count")?;
-    check_eq(map.width(), 2340, "map width")?;
+    check_eq(map.len(), 89, "province count")?;
+    check_eq(map.width(), 3600, "map width")?;
     check_eq(map.height(), 2880, "map height")?;
     check_eq(map.primary_language(), Some("en"), "map primary language")?;
     check_eq(
@@ -163,6 +163,46 @@ fn run() -> Result<(), String> {
         map.province_exonym("schleswig_holstein", "da"),
         Some("Slesvig-Holsten"),
         "Danish exonym for Schleswig-Holstein",
+    )?;
+    check_eq(
+        map.name_for(&Viewer::new(["pl"])),
+        "Niderlandy",
+        "Polish map name",
+    )?;
+    check_eq(
+        map.province_endonym("warsaw_capital"),
+        Some("Warszawski stołeczny"),
+        "Warsaw Capital Region endonym",
+    )?;
+    check_eq(
+        map.province_exonym("warsaw_capital", "de"),
+        Some("Hauptstadtregion Warschau"),
+        "German exonym for the Warsaw Capital Region",
+    )?;
+    check_eq(
+        map.province_endonym("lesser_poland"),
+        Some("Małopolskie"),
+        "Lesser Poland endonym",
+    )?;
+    check_eq(
+        map.province_exonym("lesser_poland", "fr"),
+        Some("Petite-Pologne"),
+        "French exonym for Lesser Poland",
+    )?;
+    check_eq(
+        map.province_name_in("silesia", "nl"),
+        Some("Silezië"),
+        "Dutch name for Silesia",
+    )?;
+    check_eq(
+        map.province_endonym("lodz"),
+        Some("Łódzkie"),
+        "Łódź Voivodeship endonym",
+    )?;
+    check_eq(
+        map.province_exonym("lower_silesia", "pl"),
+        None,
+        "Polish is an own language of Lower Silesia",
     )?;
 
     check_eq(map.year(), Some(2024), "map reference year")?;
@@ -613,6 +653,93 @@ fn run() -> Result<(), String> {
         "Copenhagen city role",
     )?;
 
+    let modern_warsaw_capital = map
+        .province_data("warsaw_capital")
+        .ok_or_else(|| "warsaw_capital has no province data".to_owned())?;
+    check_eq(
+        modern_warsaw_capital.country.as_deref(),
+        Some("poland"),
+        "modern Warsaw Capital Region country",
+    )?;
+    check_eq(
+        modern_warsaw_capital.culture.as_deref(),
+        Some("polish"),
+        "modern Warsaw Capital Region culture",
+    )?;
+    check_eq(
+        modern_warsaw_capital.religion.as_deref(),
+        Some("secular"),
+        "modern Warsaw Capital Region religion",
+    )?;
+    check_eq(
+        modern_warsaw_capital.inhabitants,
+        Some(3_110_000),
+        "modern Warsaw Capital Region inhabitants",
+    )?;
+    check_eq(
+        modern_warsaw_capital.property("nuts2021"),
+        Some("PL91"),
+        "Warsaw Capital Region NUTS property",
+    )?;
+    check_eq(
+        modern_warsaw_capital.divisions.len(),
+        4,
+        "modern Warsaw Capital Region divisions",
+    )?;
+    check_eq(
+        modern_warsaw_capital.divisions[0].name.as_str(),
+        "Warszawa",
+        "Warsaw local name",
+    )?;
+    check_eq(
+        modern_warsaw_capital.divisions[0].localized_name("en"),
+        Some("Warsaw"),
+        "Warsaw English division name",
+    )?;
+    check_eq(
+        modern_warsaw_capital.divisions[0].local_kind.as_deref(),
+        Some("miasto"),
+        "Polish city local kind",
+    )?;
+    check_eq(
+        modern_warsaw_capital.divisions[0].role.as_deref(),
+        Some("national-capital"),
+        "Warsaw city role",
+    )?;
+
+    let medieval_lesser_poland = map
+        .province_data_at("lesser_poland", 1200)
+        .ok_or_else(|| "lesser_poland has no data at year 1200".to_owned())?;
+    check_eq(
+        medieval_lesser_poland.country.as_deref(),
+        Some("kingdom_of_poland"),
+        "medieval Lesser Poland country",
+    )?;
+    check_eq(
+        medieval_lesser_poland.culture.as_deref(),
+        Some("slavic"),
+        "medieval Lesser Poland culture",
+    )?;
+    check_eq(
+        medieval_lesser_poland.religion.as_deref(),
+        Some("catholic"),
+        "medieval Lesser Poland religion",
+    )?;
+
+    let early_silesia = map
+        .province_data_at("silesia", 1700)
+        .ok_or_else(|| "silesia has no data at year 1700".to_owned())?;
+    check_eq(
+        early_silesia.country.as_deref(),
+        Some("kingdom_of_prussia"),
+        "early-modern Silesia country",
+    )?;
+    check_eq(
+        early_silesia.religion.as_deref(),
+        Some("catholic"),
+        "early-modern Silesia religion",
+    )?;
+
     let neighbours = |key: &str| -> Result<Vec<String>, String> {
         let id = province(&map, key)?;
         let province = map
@@ -626,9 +753,9 @@ fn run() -> Result<(), String> {
     };
 
     // Lock the whole neighbour graph: shared-edge land borders between all
-    // 67 land provinces, links across straits and sea zones, enclave holes
-    // (Brussels, Antwerp, Berlin, Bremen) and the shared seams of the five
-    // sea zones.
+    // 84 land provinces, links across straits and sea zones, enclave holes
+    // (Brussels, Antwerp, Berlin, Bremen, and the Polish NUTS holes) and the
+    // shared seams of the five sea zones.
     let topology: &[(&str, &[&str])] = &[
         (
             "north_sea",
@@ -678,10 +805,13 @@ fn run() -> Result<(), String> {
                 "kattegat",
                 "mecklenburg_vorpommern",
                 "north_sea",
+                "pomerania",
                 "schleswig_holstein",
                 "sjaelland",
                 "syddanmark",
                 "wadden_sea",
+                "warmia_masuria",
+                "west_pomerania",
             ],
         ),
         (
@@ -966,6 +1096,7 @@ fn run() -> Result<(), String> {
                 "brandenburg",
                 "lueneburg",
                 "schleswig_holstein",
+                "west_pomerania",
             ],
         ),
         (
@@ -974,9 +1105,11 @@ fn run() -> Result<(), String> {
                 "berlin",
                 "dresden",
                 "leipzig",
+                "lubusz",
                 "lueneburg",
                 "mecklenburg_vorpommern",
                 "saxony_anhalt",
+                "west_pomerania",
             ],
         ),
         ("berlin", &["brandenburg"]),
@@ -1000,7 +1133,16 @@ fn run() -> Result<(), String> {
                 "thuringia",
             ],
         ),
-        ("dresden", &["brandenburg", "chemnitz", "leipzig"]),
+        (
+            "dresden",
+            &[
+                "brandenburg",
+                "chemnitz",
+                "leipzig",
+                "lower_silesia",
+                "lubusz",
+            ],
+        ),
         (
             "chemnitz",
             &["dresden", "leipzig", "thuringia", "upper_franconia"],
@@ -1201,6 +1343,120 @@ fn run() -> Result<(), String> {
                 "upper_palatinate",
             ],
         ),
+        (
+            "west_pomerania",
+            &[
+                "baltic_sea",
+                "brandenburg",
+                "greater_poland",
+                "lubusz",
+                "mecklenburg_vorpommern",
+                "pomerania",
+            ],
+        ),
+        (
+            "lubusz",
+            &[
+                "brandenburg",
+                "dresden",
+                "greater_poland",
+                "lower_silesia",
+                "west_pomerania",
+            ],
+        ),
+        (
+            "greater_poland",
+            &[
+                "kuyavia_pomerania",
+                "lodz",
+                "lower_silesia",
+                "lubusz",
+                "opole",
+                "pomerania",
+                "west_pomerania",
+            ],
+        ),
+        (
+            "kuyavia_pomerania",
+            &[
+                "greater_poland",
+                "lodz",
+                "mazovia",
+                "pomerania",
+                "warmia_masuria",
+            ],
+        ),
+        (
+            "pomerania",
+            &[
+                "baltic_sea",
+                "greater_poland",
+                "kuyavia_pomerania",
+                "warmia_masuria",
+                "west_pomerania",
+            ],
+        ),
+        (
+            "warmia_masuria",
+            &[
+                "baltic_sea",
+                "kuyavia_pomerania",
+                "mazovia",
+                "podlasie",
+                "pomerania",
+            ],
+        ),
+        ("podlasie", &["lublin", "mazovia", "warmia_masuria"]),
+        ("warsaw_capital", &["mazovia"]),
+        (
+            "mazovia",
+            &[
+                "holy_cross",
+                "kuyavia_pomerania",
+                "lodz",
+                "lublin",
+                "podlasie",
+                "warmia_masuria",
+                "warsaw_capital",
+            ],
+        ),
+        (
+            "lodz",
+            &[
+                "greater_poland",
+                "holy_cross",
+                "kuyavia_pomerania",
+                "mazovia",
+                "opole",
+                "silesia",
+            ],
+        ),
+        (
+            "lublin",
+            &["holy_cross", "mazovia", "podlasie", "subcarpathia"],
+        ),
+        (
+            "lower_silesia",
+            &["dresden", "greater_poland", "lubusz", "opole"],
+        ),
+        (
+            "opole",
+            &["greater_poland", "lodz", "lower_silesia", "silesia"],
+        ),
+        ("silesia", &["holy_cross", "lesser_poland", "lodz", "opole"]),
+        ("lesser_poland", &["holy_cross", "silesia", "subcarpathia"]),
+        (
+            "holy_cross",
+            &[
+                "lesser_poland",
+                "lodz",
+                "lublin",
+                "mazovia",
+                "silesia",
+                "subcarpathia",
+            ],
+        ),
+        ("subcarpathia", &["holy_cross", "lesser_poland", "lublin"]),
     ];
     for &(key, expected) in topology {
         let mut actual = neighbours(key)?;
@@ -1210,13 +1466,11 @@ fn run() -> Result<(), String> {
     }
 
     // Extra rings belong to their province and need no separate link: Texel
-    // is part of Noord-Holland, the Wadden islands belong to Friesland and
-    // Groningen, Zeeland's detached land is split across three rings, and
-    // several Belgian provinces have exclaves or multiple rings.
-    // Extra rings belong to their province and need no separate link: Texel
-    // and the Wadden islands, Zeeland's delta, the German and Danish islands
-    // (including Rügen, Sylt, Fehmarn and Bornholm), and detached land rings
-    // in the Netherlands, Belgium, Denmark and Germany.
+    // and the Wadden islands, Zeeland's delta, Belgian exclaves, the German
+    // and Danish islands (including Rügen, Sylt, Fehmarn and Bornholm),
+    // detached rings in the Netherlands, Belgium, Denmark and Germany, and
+    // the Hel peninsula and NUTS exclave rings of Polish Pomerania, Silesia,
+    // Mazovia and the Warsaw Capital Region.
     let ring_count = |key: &str| map.province_by_key(key).map(|p| p.polygons.len());
     for (key, expected) in [
         ("north_sea", 1),
@@ -1291,6 +1545,23 @@ fn run() -> Result<(), String> {
         ("upper_palatinate", 1),
         ("lower_bavaria", 1),
         ("upper_bavaria", 1),
+        ("west_pomerania", 1),
+        ("lubusz", 1),
+        ("greater_poland", 1),
+        ("kuyavia_pomerania", 1),
+        ("pomerania", 3),
+        ("warmia_masuria", 1),
+        ("podlasie", 1),
+        ("warsaw_capital", 2),
+        ("mazovia", 3),
+        ("lodz", 1),
+        ("lublin", 1),
+        ("lower_silesia", 1),
+        ("opole", 1),
+        ("silesia", 2),
+        ("lesser_poland", 1),
+        ("holy_cross", 1),
+        ("subcarpathia", 1),
     ] {
         check_eq(
             ring_count(key),
@@ -1340,8 +1611,9 @@ fn run() -> Result<(), String> {
     )?;
     // Berlin fills the hole cut out of Brandenburg; Bremen's small exclave
     // ring fills the hole cut out of Lüneburg.  NUTS2's small exclave rings
-    // use the same mechanism in Leipzig, Chemnitz, Karlsruhe and Middle
-    // Franconia.
+    // use the same mechanism in Leipzig, Chemnitz, Karlsruhe, Middle
+    // Franconia, and the Polish holes shared by Mazovia, the Warsaw Capital
+    // Region, Kuyavia-Pomerania and Lesser Poland.
     let brandenburg = map
         .province_by_key("brandenburg")
         .ok_or_else(|| "brandenburg missing".to_owned())?;
@@ -1384,6 +1656,10 @@ fn run() -> Result<(), String> {
         ("hamburg", 0),
         ("bremen", 0),
         ("luxembourg", 0),
+        ("kuyavia_pomerania", 1),
+        ("warsaw_capital", 1),
+        ("mazovia", 2),
+        ("lesser_poland", 1),
     ] {
         check_eq(
             hole_count(key),
@@ -1559,7 +1835,7 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 72 (province-count))
+  (unless (= 89 (province-count))
     (error "wrong province count"))
   (unless (string=? "en" (map-language))
     (error "wrong map language"))
@@ -1610,6 +1886,13 @@ fn run() -> Result<(), String> {
     (error "wrong English name for the Capital Region"))
   (unless (string=? "Lëtzebuerg" (province-endonym "luxembourg"))
     (error "wrong Luxembourg endonym"))
+  (unless (string=? "Niderlandy" (map-name-in "pl"))
+    (error "wrong Polish map name"))
+  (unless (string=? "Małopolskie" (province-endonym "lesser_poland"))
+    (error "wrong Lesser Poland endonym"))
+  (unless (string=? "Hauptstadtregion Warschau"
+                    (province-exonym "warsaw_capital" "de"))
+    (error "wrong German exonym for the Warsaw Capital Region"))
   (unless (= 2024 (map-year))
     (error "wrong map year"))
   (let ((data (province-data "limburg")))
@@ -1671,6 +1954,18 @@ fn run() -> Result<(), String> {
   (let ((early (province-data-at "hovedstaden" 1600)))
     (unless (eq? 'denmark_norway (cdr (assq 'country early)))
       (error "wrong early-modern country for hovedstaden")))
+  (let ((data (province-data "warsaw_capital")))
+    (unless (eq? 'poland (cdr (assq 'country data)))
+      (error "wrong modern country for warsaw_capital"))
+    (unless (eq? 'polish (cdr (assq 'culture data)))
+      (error "wrong modern culture for warsaw_capital"))
+    (unless (string=? "PL91"
+                      (cdr (assq 'nuts2021
+                                 (cdr (assq 'properties data)))))
+      (error "wrong nuts property for warsaw_capital")))
+  (let ((medieval (province-data-at "lesser_poland" 1200)))
+    (unless (eq? 'kingdom_of_poland (cdr (assq 'country medieval)))
+      (error "wrong medieval country for lesser_poland")))
   (unless (eq? #f (province-data "missing"))
     (error "missing province data should be #f"))
   (unless (eq? #f (province-data-at "limburg" "not-a-year"))
@@ -1888,15 +2183,16 @@ fn run() -> Result<(), String> {
     )?;
     check_eq(expanded.owned_count(), 19, "owned provinces after tick 4")?;
 
-    // Later ticks spread through Denmark, Luxembourg and Germany.  The full
-    // thirty-five tick run claims every land province and leaves the sea alone.
+    // Later ticks spread through Denmark, Luxembourg, Germany and Poland.
+    // The full thirty-five tick run claims every land province and leaves the
+    // sea alone.
     let mut finished = expanded.clone();
     for tick in 5..=35 {
         engine
             .run_tick(&mut finished, tick)
             .map_err(|error| format!("tick {tick} failed: {error}"))?;
     }
-    check_eq(finished.owned_count(), 67, "owned provinces after tick 35")?;
+    check_eq(finished.owned_count(), 84, "owned provinces after tick 35")?;
     check_eq(finished.owner_key(north_sea_id), None, "sea stays unowned")?;
     check_eq(
         finished.owner_key(hovedstaden_id),
@@ -1918,6 +2214,16 @@ fn run() -> Result<(), String> {
         Some("brabant"),
         "brabant holds Upper Bavaria",
     )?;
+    check_eq(
+        finished.owner_key(province(finished.map(), "west_pomerania")?),
+        Some("frisia"),
+        "frisia holds West Pomerania",
+    )?;
+    check_eq(
+        finished.owner_key(province(finished.map(), "subcarpathia")?),
+        Some("frisia"),
+        "frisia holds Subcarpathia",
+    )?;
 
     // The campaign clock, deterministic state hash and save round-trip.
     let hash_before_tick = campaign.state_hash();
@@ -1931,7 +2237,7 @@ fn run() -> Result<(), String> {
     let save = save_text(&campaign);
     check(
         save.starts_with(
-            "kortr-save 2\nmap \"The Low Countries\"\nsize 2340 2880\nprovinces 72\ntick 2\n",
+            "kortr-save 2\nmap \"The Low Countries\"\nsize 3600 2880\nprovinces 89\ntick 2\n",
         ),
         "unexpected save header",
     )?;
@@ -2007,7 +2313,7 @@ fn run() -> Result<(), String> {
         "limburg owner after the resumed tick",
     )?;
 
-    // Render at 480x270: the 2340x2880 map is letterboxed left and right at
+    // Render at 480x270: the 3600x2880 map is letterboxed left and right at
     // scale 270/2880.
     let frame = render_software(&campaign, 480, 270, MapMode::Political)
         .map_err(|error| error.to_string())?;
@@ -2055,9 +2361,9 @@ fn run() -> Result<(), String> {
         Some(Rgb::new(0x3f, 0x7f, 0xd1)),
         "groningen colour",
     )?;
-    // Texel's ring shifts with the map: pixel (178,118) samples the island.
+    // Texel's ring shifts with the map: pixel (119,118) samples the island.
     check_eq(
-        frame.province_at(178, 118),
+        frame.province_at(119, 118),
         Some(noord_holland_id),
         "picking Texel as part of Noord-Holland",
     )?;

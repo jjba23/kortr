@@ -23,22 +23,24 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 650 :alt Animated demo of Kortr rendering the map of the Low Countries — the Netherlands, Belgium, Luxembourg, Denmark and Germany, 67 land provinces and five sea zones — while Guile Scheme rules run setup and 35 ticks, spreading three realm colours from the Dutch provinces across Belgium, Luxembourg, Denmark and Germany
+#+attr_html: :width 650 :alt Animated demo of Kortr rendering the map of the Low Countries — the Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland, 84 land provinces and five sea zones — while Guile Scheme rules run setup and 35 ticks, spreading three realm colours from the Dutch provinces across Belgium, Luxembourg, Denmark, Germany and Poland
 [[file:docs/demo.gif]]
 
 *The Low Countries demo.*  Setup and ticks 1–35, drawn by the software renderer
 with no GPU.  The map covers the whole of the Netherlands, Belgium, Luxembourg,
-Denmark and Germany: 67 land provinces from Eurostat GISCO NUTS 2021 level 2
-(twelve Dutch, eleven Belgian, one Luxembourg, five Danish and 38 German),
-islands and enclave holes, and five sea zones around the coast.  The rules play
-Frisia, Holland and Brabant over the Dutch provinces; ticks 1–2 fill the
-Netherlands while Frisia crosses into Germany, tick 3 claims Antwerp, Belgian
-Limburg and Lüneburg, tick 4 takes East Flanders, Flemish Brabant and
+Denmark, Germany and Poland: 84 land provinces from Eurostat GISCO NUTS 2021
+level 2 (twelve Dutch, eleven Belgian, one Luxembourg, five Danish, 38 German
+and 17 Polish), islands and enclave holes, and five sea zones around the coast.
+The rules play Frisia, Holland and Brabant over the Dutch provinces; ticks 1–2
+fill the Netherlands while Frisia crosses into Germany, tick 3 claims Antwerp,
+Belgian Limburg and Lüneburg, tick 4 takes East Flanders, Flemish Brabant and
 Schleswig-Holstein, and later ticks spread through Flanders, Wallonia,
-Luxembourg, Denmark and Germany until all 67 land provinces are owned on tick
-35.  The map frames are actual BMP files written by =kortr examples/demo --out
-...= at ticks 0 through 35; the captions were added when the GIF was assembled.
-The tick-35 still frame lives at =docs/demo.png=.
+Luxembourg, Denmark, Germany and Poland.  Frisia reaches West Pomerania on tick
+19 and claims Polish regions while Brabant continues through Germany until all
+84 land provinces are owned on tick 35.  The map frames are actual BMP files
+written by =kortr examples/demo --out ...= at ticks 0 through 35; the captions
+were added when the GIF was assembled.  The tick-35 still frame lives at
+=docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
@@ -76,14 +78,14 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.7.0 expands the worked example to the whole of Germany, Luxembourg
-and Denmark alongside the Netherlands and Belgium: 67 land provinces and five
-sea zones, with localised names, cities, date-aware data, historical eras,
-island rings and enclave holes.  It also brings the map checker,
-keyword-argument map helpers, polygon holes and enclaves, optional event
-payloads, and a refreshed README demo GIF.  Command logs and replay from 0.6.0
-still work without changes.  It is still a vertical slice, not a finished
-engine.
+Version 0.8.0 adds the whole of Poland to the worked example: 89 provinces
+(84 land and five sea zones) across the Netherlands, Belgium, Luxembourg,
+Denmark, Germany and Poland, with localised names, cities, date-aware data,
+historical eras, island rings and enclave holes.  The README demo GIF is
+remade for the wider map.  It also includes a shared scanline helper for the
+map checker and software renderer and an RAII guard for checker key capture.
+Command logs and replay from 0.6.0 still work without changes.  It is still a
+vertical slice, not a finished engine.
 
 ** Works now
 
@@ -263,7 +265,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.7.0
+kortr --version        # kortr 0.8.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -272,11 +274,11 @@ with =cargo run --release -- ...=.
 
 * Quick start: your first map in under a minute
 
-The worked example is [[file:examples/demo/map.scm][The Low Countries]], a
-72-province map (67 land, five sea): the twelve Dutch provinces, the eleven
-Belgian NUTS 2021 regions, Luxembourg, the five Danish regions and the 38
-German NUTS 2021 regions, with three realms and 35 ticks that claim every land
-province:
+The worked example is [[file:examples/demo/map.scm][The Low Countries]], an
+89-province map (84 land, five sea): the twelve Dutch provinces, the eleven
+Belgian NUTS 2021 regions, Luxembourg, the five Danish regions, the 38 German
+NUTS 2021 regions and the 17 Polish NUTS 2021 regions, with three realms and 35
+ticks that claim every land province:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -287,13 +289,13 @@ Ryzen 5 7640U):
 
 #+begin_example
 scenario: The Low Countries
-provinces: 72
+provinces: 89
 realms: 3 (13 owned provinces)
 ticks: 2
-state: 9e3b0789c00e4945
+state: 12d88484f38cf3fa
 map-mode: political
 renderer: software
-wrote: /tmp/kortr-demo.bmp (1280x720, 9.3 ms)
+wrote: /tmp/kortr-demo.bmp (1280x720, 12.1 ms)
 #+end_example
 
 =examples/demo/map.scm= is the world; [[file:examples/demo/rules.scm][rules.scm]]
@@ -302,15 +304,17 @@ take Guile keyword arguments (=#:name= style), quasiquote and list processing
 build a =(map ...)= datum that Rust then validates.  A static quoted datum is still read without Guile for fast,
 line-numbered schema errors.
 The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions for
-all five countries, projected with the same equirectangular transform so every
-international border shares complete edges; Texel, the Wadden islands, the
-separate Zeeland land rings, Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand,
-Lolland, Falster, Møn and other coastal islands are extra rings of their
-provinces.  Brussels is cut out of Flemish Brabant, the Antwerp exclave ring
-out of Noord-Brabant, Berlin out of Brandenburg and a small Bremen exclave ring
-out of Lüneburg with =(hole ...)= rings; each enclave or exclave ring is filled
-by a later province with the same ring, so the shared hole edges make the
-neighbours without a link.  The output
+all six countries, projected with the same equirectangular transform so every
+international border shares complete edges; extra rings cover Texel, the
+Wadden islands, the separate Zeeland land rings, Rügen, Sylt, Fehmarn,
+Bornholm, Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula and other
+coastal features.  Brussels is cut out of Flemish Brabant, the Antwerp exclave
+ring out of Noord-Brabant, Berlin out of Brandenburg, a small Bremen exclave
+ring out of Lüneburg, and the Warsaw Capital Region and Mazovia share hole and
+exclave rings; small NUTS exclave rings also fill holes in Kuyavia-Pomerania
+(from Mazovia) and Lesser Poland (from Silesia).  Each enclave or exclave ring
+is filled by a later province with the same ring, so the shared hole edges
+make the neighbours without a link.  The output
 is a 24-bit BMP that any image viewer opens.  To convert it to PNG (ImageMagick
 7; use =convert= on ImageMagick 6):
 
@@ -334,42 +338,51 @@ Frisia crosses into Germany at Weser-Ems (13 owned), so all twelve Dutch land
 provinces are claimed while the sea stays unowned.  Tick 3 adds Antwerp,
 Belgian Limburg and Lüneburg (16 owned).  Tick 4 adds East Flanders, Flemish
 Brabant and Schleswig-Holstein (19 owned).  Later ticks fill Flanders, Wallonia,
-Luxembourg, Denmark and Germany: Frisia takes Denmark and northern and eastern
-Germany, Brabant takes Luxembourg and central, western and southern Germany,
-and all 67 land provinces are owned on tick 35 while the five sea zones stay
-unowned.
+Luxembourg, Denmark, Germany and Poland: Frisia takes Denmark, northern and
+eastern Germany and from tick 19 Poland, while Brabant takes Luxembourg and
+central, western and southern Germany, and all 84 land provinces are owned on
+tick 35 while the five sea zones stay unowned.
 
 The demo provinces also carry dated data.  Each has default 2024 country,
 culture, religion, inhabitants and major municipalities/cities (=gemeente= in
 the Netherlands and Flanders, =commune= in Wallonia and Luxembourg, bilingual
-=gemeente/commune= in Brussels, =kommune= in Denmark and =stadt= in Germany),
-plus historical eras.  For example, Liege is Roman with =latin= culture and
-=roman-pagan= religion in year 100, Cologne is an electorate in 1200, and the
-Danish Capital Region is Danish and Lutheran in 1600:
+=gemeente/commune= in Brussels, =kommune= in Denmark, =stadt= in Germany and
+=miasto= in Poland), plus historical eras.  For example, Liege is Roman with
+=latin= culture and =roman-pagan= religion in year 100, Cologne is an
+electorate in 1200, the Danish Capital Region is Danish and Lutheran in 1600,
+and Lesser Poland is part of the Kingdom of Poland in 1200:
 
 #+begin_src scheme
 (province-data-at "liege" 100)        ; country rome, culture latin, religion roman-pagan
 (province-data-at "cologne" 1200)     ; country electorate_of_cologne, culture germanic, religion catholic
 (province-data-at "hovedstaden" 1600) ; country denmark_norway, culture danish, religion lutheran
+(province-data-at "lesser_poland" 1200) ; country kingdom_of_poland, culture slavic, religion catholic
 (province-data "upper_bavaria")       ; country germany, culture german, 4,720,000 inhabitants
 #+end_src
 
 The demo map is localised: default names are English (=language en=), with
-Dutch, French, German, Frisian and Danish translations; Brussels is bilingual
-(Dutch and French), Luxembourg declares Luxembourgish, French and German, and
-Friesland's Frisian endonym is =Fryslân=.  The rules give each realm a
-language, so the summary follows the viewer:
+Dutch, French, German, Frisian, Danish and Polish translations; Brussels is
+bilingual (Dutch and French), Luxembourg declares Luxembourgish, French and
+German, Friesland's Frisian endonym is =Fryslân=, and Polish regions declare
+Polish endonyms such as =Małopolskie= for Lesser Poland.  The rules give each
+realm a language, so the summary follows the viewer:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 0 --language nl      # scenario: De Lage Landen
 cargo run --release -- examples/demo --ticks 0 --as-realm frisia  # scenario: De Lege Lannen
 cargo run --release -- examples/demo --ticks 0 --language de      # scenario: Die Niederen Lande
+cargo run --release -- examples/demo --ticks 0 --language pl      # scenario: Niderlandy
+#+end_src
+
+#+begin_src scheme
+(province-endonym "lesser_poland")        ; Małopolskie
+(province-exonym "warsaw_capital" "de")   ; Hauptstadtregion Warschau
 #+end_src
 
 Recolour the same map in other modes.  =culture= shows Frisian Friesland apart
 from the Dutch and Belgian provinces; =country= separates the Netherlands,
-Belgium, Luxembourg, Denmark and Germany; =religion= and =terrain= colour the
-same province ID map:
+Belgium, Luxembourg, Denmark, Germany and Poland; =religion= and =terrain=
+colour the same province ID map:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
@@ -448,7 +461,7 @@ OPTIONS:
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.7.0=. |
+| =-V=, =--version= | Print =kortr 0.8.0=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -486,8 +499,8 @@ path that keeps 1-based line numbers.
 ** Map format at a glance
 
 A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
-72 provinces: 12 Dutch, 11 Belgian, 1 Luxembourg, 5 Danish, 38 German and 5
-sea zones, with detailed outlines):
+89 provinces: 12 Dutch, 11 Belgian, 1 Luxembourg, 5 Danish, 38 German, 17
+Polish and 5 sea zones, with detailed outlines):
 
 #+begin_src scheme
 ; The final value of map.scm is a (map ...) datum.  A static quoted datum is
@@ -741,7 +754,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.7.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.8.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -816,17 +829,18 @@ land colour.  Saves are readable UTF-8 text in the =kortr-save 2= format
 #+begin_example
 src/sexp.rs             deterministic Scheme/Lisp data reader for map.scm
 src/map.rs              Scheme map schema, geometry, topology, localized names, province data and eras
+src/scanline.rs         shared even-odd ring crossings and scanline spans for the checker and renderer
 src/campaign.rs         realms, owners, colours, languages, scheduled events, clock, state hash
 src/save.rs             kortr-save 2 text saves (version 1 still loads), validation, atomic load
 src/log.rs              kortr-log 1 command logs, recording types, validation, atomic replay
 src/script/             Guile runtime, hook lookup, exception handling
-src/script/callbacks.rs (kortr engine) callbacks on the C ABI boundary
+src/script/callbacks.rs (kortr engine) callbacks on the C ABI boundary, RAII key-capture guard
 src/script/sys.rs       reviewed libguile declarations
 src/render/frame.rs     Frame, FrameError, BMP encoder and writer
 src/render/mod.rs       MapRenderer trait, RendererHost seam
 src/render/mode.rs      map modes: political, terrain, culture, religion, country; shared palette and border-group builders
 src/render/plan.rs      tiers, fallback ladder, quality profiles
-src/render/software.rs  scanline renderer, per-mode palette and border groups, picking
+src/render/software.rs  software renderer through src/scanline.rs, per-mode palette and border groups, picking
 src/scenario.rs         run one scenario directory (run_with_host), load, save, log, replay
 src/main.rs             command line
 examples/demo/          the Low Countries map.scm and its rules

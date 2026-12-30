@@ -54,8 +54,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::campaign::Campaign;
 use crate::map::{Map, MapError};
+pub(crate) use callbacks::KeyCapture;
 use callbacks::{ActiveCampaign, ENGINE_MODULE, init_engine_module};
-pub(crate) use callbacks::{end_key_capture, start_key_capture};
 
 /// What is wrong with a province or realm key used by a rules callback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

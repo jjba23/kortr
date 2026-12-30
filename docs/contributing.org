@@ -75,7 +75,7 @@ instead.
 
 `cargo test` builds and runs:
 
-- *79 library unit tests and 5 binary unit tests* in =src/= covering the
+- *82 library unit tests and 5 binary unit tests* in =src/= covering the
   Scheme/Lisp S-expression reader, map schema, polygons and holes, topology, links, language forms,
   province data and historical eras, map checker geometry (gaps, all pairs in
   three-way overlaps, sea-sea and sea-over-land overlaps, allowed
@@ -92,13 +92,14 @@ instead.
   static map loading without starting Guile and a pointer ABI check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime against the Low Countries demo (Netherlands,
-  Belgium, Luxembourg, Denmark and Germany): bad callback arguments,
+  Belgium, Luxembourg, Denmark, Germany and Poland): bad callback arguments,
   setup-only scenarios, setup and all 35 ticks that claim every land province,
-  island and exclave ring counts for the Dutch, Belgian, Danish and German
-  coasts, the Brussels, Antwerp, Berlin and Bremen holes and hole counts,
-  shared-edge and linked neighbours, localized names (Frisian and Luxembourg
-  endonyms, bilingual Brussels, Dutch/French/German/Danish exonyms), dated
-  province data and divisions, Scheme data
+  island and exclave ring counts for the Dutch, Belgian, Danish, German and
+  Polish coasts, the Brussels, Antwerp, Berlin and Bremen holes plus the Polish
+  NUTS exclave holes and hole counts, shared-edge and linked neighbours,
+  localized names (Frisian, Luxembourg and Polish endonyms, bilingual Brussels,
+  Dutch/French/German/Danish/Polish exonyms), dated province data and
+  divisions, Scheme data
   callbacks, module reset with a full-then-setup-only reload, a missing =tick=,
   a missing scenario module, a captured Scheme exception, picking (including
   Texel and Brussels), colours, data-mode map rendering (culture, religion,
@@ -165,21 +166,22 @@ green run.
 |------+----------------|
 | =src/sexp.rs= | Deterministic Scheme/Lisp data reader for =map.scm=: lists, symbols, strings, integers, quotes, =;= and =#|= comments, line numbers |
 | =src/map.rs= | Static Scheme map reader and schema, keys, polygons and holes, bounds, localized names, province data and historical eras, shared-edge topology, =link= validation, line-numbered errors |
+| =src/scanline.rs= | Shared even-odd ring crossings and scanline spans for the map checker and the software renderer, including holes and half-open vertex handling |
 | =src/check.rs= | Map checker (=Map::check=, =Scenario::check=): sampled geometry checks for gaps, overlaps, unreachable provinces and missing neighbours; rule-key probe; =CheckIssue=, =KeyProblem= and =CheckReport= |
 | =src/campaign.rs= | Dense province ownership, realm interning, colours, languages, scheduled event queue with optional payloads, tick clock, deterministic state hash, optional command recording |
 | =src/save.rs= | =kortr-save 2= text saves with optional event payloads (version 1 and old payload-less saves still load), validation, atomic load, shared save/log tokenizer |
 | =src/log.rs= | =kortr-log 1= command logs with optional event payloads: =Command=, =CommandLog=, text writer, parser with line-numbered errors, atomic replay (=apply_log=/=apply_log_file=, =ReplaySummary=) |
 | =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
-| =src/script/callbacks.rs= | The twenty-two =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow, rejected-key capture for the map checker |
+| =src/script/callbacks.rs= | The twenty-two =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow, rejected-key capture for the map checker through an RAII guard |
 | =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, =dispatch_events= for the =event= hook, rules-only load for resume, exception catching, checker key-capture hooks |
 | =src/render/frame.rs= | =Frame= (colours + 16-bit province IDs), =FrameError=, BMP encoder/writer, frame limits |
 | =src/render/mode.rs= | =MapMode=: political, terrain, culture, religion and country modes, shared palette and border-group builders |
 | =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
 | =src/render/mod.rs= | =MapRenderer= trait (receives a =MapMode=), =RendererHost=, =SelectedRenderer=, factories, host tests |
-| =src/render/software.rs= | Software backend: viewport, scanline rasteriser with holes, per-mode palette and border groups, picking frame |
+| =src/render/software.rs= | Software backend: viewport, polygon fills through =src/scanline.rs=, per-mode palette and border groups, picking frame |
 | =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
 | =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
-| =examples/demo/= | The Low Countries =map.scm= (Netherlands, Belgium, Luxembourg, Denmark and Germany: 67 land provinces and 5 sea zones), rules and walkthrough |
+| =examples/demo/= | The Low Countries =map.scm= (Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland: 84 land provinces and 5 sea zones), rules and walkthrough |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
@@ -239,7 +241,8 @@ Useful tests to extend: =sexp::tests=, =map::tests=, =check::tests= and
 4. Add a unit or integration check in =tests/script.rs= for a good argument and
    a bad argument (which must answer =#f= and leave state unchanged).  If the
    callback takes a province or realm key, use the key helpers in
-   =callbacks.rs= so =--check= can report rejected keys.
+   =callbacks.rs= so =--check= can report rejected keys; the key-capture guard
+   stops capture on every exit path.
 5. Update the Scheme API table in =README.org=, =docs/guide.org= and, if the
    boundary changes, =docs/architecture.org=.
 
@@ -299,7 +302,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0 and 0.7.0 follow the same steps.
+0.4.0, 0.5.0, 0.6.0, 0.7.0 and 0.8.0 follow the same steps.
 
 * Commit messages and style
 

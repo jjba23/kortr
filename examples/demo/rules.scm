@@ -54,7 +54,7 @@
 
 ;; Each tick, every realm takes the first unowned land province it can reach.
 ;; Ticks 1-2 fill the Dutch provinces while Frisia crosses into Germany.
-;; Later ticks spread through Belgium, Luxembourg, Denmark and Germany until
-;; all 67 land provinces are claimed on tick 35.
+;; Later ticks spread through Belgium, Luxembourg, Denmark, Germany and Poland
+;; until all 84 land provinces are claimed on tick 35.
 (define (tick _tick)
   (for-each claim-one! realms))

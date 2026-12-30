@@ -10,6 +10,58 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.8.0 — 2026-12-30
+
+The worked example now covers the whole of Poland alongside the Netherlands,
+Belgium, Luxembourg, Denmark and Germany, with all 17 Polish NUTS 2021 level-2
+regions, localised names, cities and dated history.  The README demo GIF is
+remade for the wider map, and the map checker and renderer now share one
+scanline helper.
+
+** Added
+
+- *Complete Polish geography*: =examples/demo/map.scm= now has 89 provinces
+  (84 land and five sea zones), adding the 17 Polish NUTS 2021 level-2
+  regions: West Pomerania, Lubusz, Greater Poland, Kuyavia-Pomerania,
+  Pomerania, Warmia-Masuria, Podlasie, Warsaw Capital Region, Mazovia, Łódź,
+  Lublin, Lower Silesia, Opole, Silesia, Lesser Poland, Holy Cross and
+  Subcarpathia.  The canvas grows to 3600×2880 to hold Poland, the sea zones
+  extend east to the new edge, and the German-Polish border shares complete
+  edges with Brandenburg, Mecklenburg-Western Pomerania and Dresden.  Extra
+  rings cover the Hel peninsula; the Warsaw Capital Region and Mazovia share
+  hole and exclave rings; and small NUTS exclave rings fill holes in
+  Kuyavia-Pomerania (from Mazovia) and Lesser Poland (from Silesia).
+- *Polish metadata*: English default names, Polish endonyms, German, Dutch,
+  French and Danish exonyms, four major cities per region (=miasto=), and
+  three historical eras from antiquity to 1829.  The map also has a Polish
+  name, =Niderlandy=.  The 35-tick rules story now fills all 84 land provinces:
+  Frisia reaches Poland on tick 19 while Brabant continues through Germany.
+- *README demo GIF*: =docs/demo.gif= is remade for the new map: 36 frames for
+  setup and ticks 0–35 at 650×564 (650×520 map plus a 44-pixel caption band),
+  and =docs/demo.png= is the tick-35 still at 1800×1440.
+
+** Changed
+
+- The map checker and software renderer now share one even-odd scanline helper
+  in =src/scanline.rs= for ring crossings, holes and spans, so the two cannot
+  drift apart.  The checker's key-capture state is an RAII guard that stops
+  capture on every exit path.
+- The crate version is 0.8.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked= and
+  =cargo test --locked= pass: 87 unit tests (82 library plus 5
+  CLI) and six integration processes (=script=, =scenario=, =resume=,
+  =events=, =replay= and =check=).
+- =kortr examples/demo --check= reports 89 provinces and =check: ok=.
+- The demo at tick 2 reports 13 owned provinces and state
+  =12d88484f38cf3fa=; at tick 35 it reports 84 owned provinces and state
+  =2a777685215d4b0e=.
+
 * 0.7.0 — 2026-12-30
 
 The worked example now covers the whole of the Netherlands, Belgium,

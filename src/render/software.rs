@@ -19,6 +19,7 @@ use crate::render::frame::{Frame, FrameError, MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
 use crate::render::mode::{BACKGROUND, build_border_groups, build_palette};
 use crate::render::plan::RenderTier;
 use crate::render::{MapMode, MapRenderer};
+use crate::scanline::{ScanGrid, visit_polygon_spans};
 
 const BORDER: Rgb = Rgb::new(15, 18, 26);
 const STRONG_BORDER_MIX: f32 = 0.58;
@@ -86,23 +87,25 @@ pub fn render_software(
     let map = campaign.map();
     let viewport = Viewport::fit(map.width(), map.height(), width, height);
     let mut ids = vec![EMPTY_PROVINCE_ID; pixel_count];
+    let grid = ScanGrid {
+        width: width as usize,
+        height: height as usize,
+        scale_x: 1.0,
+        scale_y: 1.0,
+    };
 
     for province in map.provinces() {
         for (outer_index, polygon) in province.polygons.iter().enumerate() {
-            let holes: Vec<&[crate::map::Point]> = province
-                .holes
-                .iter()
-                .filter(|hole| hole.outer == outer_index)
-                .map(|hole| hole.ring.as_slice())
-                .collect();
-            rasterise_polygon(
+            visit_polygon_spans(
                 polygon,
-                &holes,
-                &viewport,
-                &mut ids,
-                width,
-                height,
-                province.id.0,
+                &province.holes,
+                outer_index,
+                grid,
+                |point| (viewport.x(point.x), viewport.y(point.y)),
+                |row, start, end| {
+                    let row_base = row * grid.width;
+                    ids[row_base + start..row_base + end].fill(province.id.0);
+                },
             );
         }
     }
@@ -220,94 +223,6 @@ fn mix_rgb(from: Rgb, to: Rgb, amount: f32) -> Rgb {
         channel(from.g, to.g),
         channel(from.b, to.b),
     )
-}
-
-/// Fill one outer ring, minus its holes, into the ID buffer with a scanline
-/// even-odd rule.
-///
-/// The outer ring and the holes that cut it contribute crossings to the same
-/// list, so even-odd pairs leave the hole area untouched: the province keeps
-/// its ID outside the holes and earlier IDs show through inside them.  Edges
-/// are half-open in `y`, so a scanline through a vertex counts that vertex
-/// once.  Coordinates are transformed to frame pixels and tested against
-/// pixel centres `(x + 0.5, y + 0.5)`.
-fn rasterise_polygon(
-    polygon: &[crate::map::Point],
-    holes: &[&[crate::map::Point]],
-    viewport: &Viewport,
-    ids: &mut [u16],
-    width: u32,
-    height: u32,
-    province_id: u16,
-) {
-    if polygon.len() < 3 {
-        return;
-    }
-
-    let mut rings: Vec<Vec<(f64, f64)>> = Vec::with_capacity(1 + holes.len());
-    rings.push(
-        polygon
-            .iter()
-            .map(|point| (viewport.x(point.x), viewport.y(point.y)))
-            .collect(),
-    );
-    for hole in holes {
-        if hole.len() < 3 {
-            continue;
-        }
-        rings.push(
-            hole.iter()
-                .map(|point| (viewport.x(point.x), viewport.y(point.y)))
-                .collect(),
-        );
-    }
-
-    let mut min_y = f64::INFINITY;
-    let mut max_y = f64::NEG_INFINITY;
-    for ring in &rings {
-        for &(_, y) in ring {
-            min_y = min_y.min(y);
-            max_y = max_y.max(y);
-        }
-    }
-
-    let first_row = (min_y.floor() as i64).clamp(0, height as i64) as usize;
-    let last_row = (max_y.ceil() as i64).clamp(0, height as i64) as usize;
-    let mut crossings: Vec<f64> = Vec::with_capacity(8);
-    let frame_width = width as usize;
-
-    for y in first_row..last_row {
-        let sample_y = y as f64 + 0.5;
-        crossings.clear();
-
-        for ring in &rings {
-            for index in 0..ring.len() {
-                let (x0, y0) = ring[index];
-                let (x1, y1) = ring[(index + 1) % ring.len()];
-                let crosses =
-                    (y0 <= sample_y && sample_y < y1) || (y1 <= sample_y && sample_y < y0);
-                if crosses {
-                    let t = (sample_y - y0) / (y1 - y0);
-                    crossings.push(x0 + t * (x1 - x0));
-                }
-            }
-        }
-
-        crossings.sort_by(|left, right| left.total_cmp(right));
-
-        for [left, right] in crossings.as_chunks::<2>().0 {
-            // Pixel x is inside when xa <= x + 0.5 < xb.
-            let start = (*left - 0.5).ceil().clamp(0.0, width as f64) as usize;
-            let end = (*right - 0.5).ceil().clamp(0.0, width as f64) as usize;
-
-            if start < end {
-                let row = y * frame_width;
-                for slot in &mut ids[row + start..row + end] {
-                    *slot = province_id;
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]

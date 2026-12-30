@@ -16,6 +16,7 @@ pub mod log;
 pub mod map;
 pub mod render;
 pub mod save;
+mod scanline;
 pub mod scenario;
 pub mod script;
 mod sexp;

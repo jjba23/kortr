@@ -84,14 +84,30 @@ thread_local! {
     static CAPTURED_KEYS: RefCell<Option<Vec<CapturedKey>>> = const { RefCell::new(None) };
 }
 
-/// Start recording keys rejected by engine callbacks for the checker probe.
-pub(crate) fn start_key_capture() {
-    CAPTURED_KEYS.with(|keys| *keys.borrow_mut() = Some(Vec::new()));
+/// Records keys rejected by engine callbacks for the checker probe while it
+/// is alive.  Dropping the guard stops recording, so an early return or panic
+/// cannot leave key capture active.
+pub(crate) struct KeyCapture;
+
+impl KeyCapture {
+    /// Start recording keys rejected by engine callbacks.
+    pub(crate) fn start() -> Self {
+        CAPTURED_KEYS.with(|keys| *keys.borrow_mut() = Some(Vec::new()));
+        Self
+    }
+
+    /// Stop recording and return the keys rejected since [`KeyCapture::start`].
+    pub(crate) fn finish(self) -> Vec<CapturedKey> {
+        CAPTURED_KEYS.with(|keys| keys.borrow_mut().take().unwrap_or_default())
+    }
 }
 
-/// Stop recording and return the keys rejected since [`start_key_capture`].
-pub(crate) fn end_key_capture() -> Vec<CapturedKey> {
-    CAPTURED_KEYS.with(|keys| keys.borrow_mut().take().unwrap_or_default())
+impl Drop for KeyCapture {
+    fn drop(&mut self) {
+        CAPTURED_KEYS.with(|keys| {
+            keys.borrow_mut().take();
+        });
+    }
 }
 
 fn record_key_issue(callback: &'static str, key: &str, problem: KeyProblem) {
@@ -735,5 +751,25 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
 
     for name in ENGINE_EXPORTS {
         sys::export(name);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dropped_guard_stops_key_capture() {
+        let panic = std::panic::catch_unwind(|| {
+            let _capture = KeyCapture::start();
+            record_key_issue("test", "missing", KeyProblem::UnknownProvince);
+            panic!("simulated early exit");
+        });
+        assert!(panic.is_err());
+        assert!(!CAPTURED_KEYS.with(|keys| keys.borrow().is_some()));
+
+        record_key_issue("test", "ignored", KeyProblem::UnknownProvince);
+        let capture = KeyCapture::start();
+        assert!(capture.finish().is_empty());
     }
 }
