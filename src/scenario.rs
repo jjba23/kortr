@@ -150,6 +150,7 @@ pub enum RunError {
     Frame(FrameError),
     ViewerRealm(String),
     TickOverflow { start: u32, count: u32 },
+    ReplayNoTicks,
 }
 
 impl fmt::Display for RunError {
@@ -172,6 +173,9 @@ impl fmt::Display for RunError {
                 "cannot run {count} ticks from tick {start}: the tick number would exceed {}",
                 u32::MAX
             ),
+            Self::ReplayNoTicks => {
+                formatter.write_str("cannot advance ticks in a replay run (no rules engine loaded)")
+            }
         }
     }
 }
@@ -185,7 +189,7 @@ impl std::error::Error for RunError {
             Self::Log(error) => Some(error),
             Self::RenderPlan(error) => Some(error),
             Self::Frame(error) => Some(error),
-            Self::ViewerRealm(_) | Self::TickOverflow { .. } => None,
+            Self::ViewerRealm(_) | Self::TickOverflow { .. } | Self::ReplayNoTicks => None,
         }
     }
 }
@@ -208,6 +212,34 @@ impl Scenario {
 
     pub fn rules_path(&self) -> &Path {
         &self.rules
+    }
+
+    /// Run setup or load/replay and the requested ticks, resolving the viewer
+    /// and keeping the rules engine alive for interactive tick stepping.
+    ///
+    /// The interactive window uses this session; an explicit renderer request
+    /// is selected before Guile starts, so an unavailable native request still
+    /// fails without running rules.  Save and log files requested in `options`
+    /// are written when [`ScenarioSession::finish`] is called, so they include
+    /// ticks stepped in the window.
+    pub fn open_session(&self, options: &RunOptions) -> Result<ScenarioSession, RunError> {
+        let _ = RendererHost::built_in()
+            .select(options.renderer)
+            .map_err(RunError::RenderPlan)?;
+        let prepared = self.prepare_campaign(options)?;
+        let viewer = resolve_viewer(&prepared.campaign, options)?;
+
+        Ok(ScenarioSession {
+            campaign: prepared.campaign,
+            engine: prepared.engine,
+            viewer,
+            map_mode: options.map_mode,
+            events_fired: prepared.events_fired,
+            ticks_run: prepared.ticks_run,
+            replayed: prepared.replayed,
+            save: options.save.clone(),
+            log: options.log.clone().filter(|_| options.replay.is_none()),
+        })
     }
 
     /// Run the rules, tick the campaign, optionally save, choose a renderer
@@ -250,46 +282,14 @@ impl Scenario {
             .select(options.renderer)
             .map_err(RunError::RenderPlan)?;
         let render_plan = renderer.plan();
-
-        let mut campaign = Campaign::new(self.map.clone());
-        let mut ticks_run = 0u32;
-        let mut events_fired = 0u32;
-        let mut replayed = None;
-
-        if let Some(path) = &options.replay {
-            let summary = apply_log_file(&mut campaign, path).map_err(RunError::Log)?;
-            events_fired = summary.events_fired;
-            replayed = Some(path.clone());
-        } else {
-            if options.log.is_some() {
-                campaign.start_recording();
-            }
-            let engine = ScriptEngine::new().map_err(RunError::Script)?;
-            if let Some(path) = &options.load {
-                engine
-                    .load_rules(&mut campaign, &self.rules)
-                    .map_err(RunError::Script)?;
-                load_save_file(&mut campaign, path).map_err(RunError::Save)?;
-            } else {
-                engine
-                    .load_scenario(&mut campaign, &self.rules)
-                    .map_err(RunError::Script)?;
-            }
-
-            let start_tick = campaign.tick();
-            for offset in 1..=options.ticks {
-                let tick = start_tick
-                    .checked_add(offset)
-                    .ok_or(RunError::TickOverflow {
-                        start: start_tick,
-                        count: options.ticks,
-                    })?;
-                let fired = step_tick(&engine, &mut campaign, tick).map_err(RunError::Script)?;
-                events_fired =
-                    events_fired.saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
-            }
-            ticks_run = options.ticks;
-        }
+        let prepared = self.prepare_campaign(options)?;
+        let PreparedCampaign {
+            campaign,
+            engine: _,
+            ticks_run,
+            events_fired,
+            replayed,
+        } = prepared;
 
         let viewer = resolve_viewer(&campaign, options)?;
 
@@ -348,6 +348,160 @@ impl Scenario {
             replayed,
             render_time,
         })
+    }
+
+    fn prepare_campaign(&self, options: &RunOptions) -> Result<PreparedCampaign, RunError> {
+        let mut campaign = Campaign::new(self.map.clone());
+        let mut ticks_run = 0u32;
+        let mut events_fired = 0u32;
+        let mut replayed = None;
+
+        if let Some(path) = &options.replay {
+            let summary = apply_log_file(&mut campaign, path).map_err(RunError::Log)?;
+            events_fired = summary.events_fired;
+            replayed = Some(path.clone());
+            return Ok(PreparedCampaign {
+                campaign,
+                engine: None,
+                ticks_run,
+                events_fired,
+                replayed,
+            });
+        }
+
+        if options.log.is_some() {
+            campaign.start_recording();
+        }
+        let engine = ScriptEngine::new().map_err(RunError::Script)?;
+        if let Some(path) = &options.load {
+            engine
+                .load_rules(&mut campaign, &self.rules)
+                .map_err(RunError::Script)?;
+            load_save_file(&mut campaign, path).map_err(RunError::Save)?;
+        } else {
+            engine
+                .load_scenario(&mut campaign, &self.rules)
+                .map_err(RunError::Script)?;
+        }
+
+        let start_tick = campaign.tick();
+        for offset in 1..=options.ticks {
+            let tick = start_tick
+                .checked_add(offset)
+                .ok_or(RunError::TickOverflow {
+                    start: start_tick,
+                    count: options.ticks,
+                })?;
+            let fired = step_tick(&engine, &mut campaign, tick).map_err(RunError::Script)?;
+            events_fired = events_fired.saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
+        }
+        ticks_run = options.ticks;
+
+        Ok(PreparedCampaign {
+            campaign,
+            engine: Some(engine),
+            ticks_run,
+            events_fired,
+            replayed,
+        })
+    }
+}
+
+struct PreparedCampaign {
+    campaign: Campaign,
+    engine: Option<ScriptEngine>,
+    ticks_run: u32,
+    events_fired: u32,
+    replayed: Option<PathBuf>,
+}
+
+/// A live campaign after setup, load or replay and its initial ticks.
+///
+/// Unlike [`RunReport`], a session keeps the rules engine and the campaign so
+/// an interactive window can step further ticks.  Presentation choices such
+/// as the camera and highlights belong to the window; the map mode lives here
+/// because it is shared state between the CLI and the window.
+pub struct ScenarioSession {
+    campaign: Campaign,
+    engine: Option<ScriptEngine>,
+    viewer: Viewer,
+    map_mode: MapMode,
+    events_fired: u32,
+    ticks_run: u32,
+    replayed: Option<PathBuf>,
+    save: Option<PathBuf>,
+    log: Option<PathBuf>,
+}
+
+impl ScenarioSession {
+    pub fn campaign(&self) -> &Campaign {
+        &self.campaign
+    }
+
+    pub fn viewer(&self) -> &Viewer {
+        &self.viewer
+    }
+
+    pub fn map_mode(&self) -> MapMode {
+        self.map_mode
+    }
+
+    pub fn set_map_mode(&mut self, mode: MapMode) {
+        self.map_mode = mode;
+    }
+
+    pub fn ticks_run(&self) -> u32 {
+        self.ticks_run
+    }
+
+    pub fn events_fired(&self) -> u32 {
+        self.events_fired
+    }
+
+    pub fn replayed(&self) -> Option<&Path> {
+        self.replayed.as_deref()
+    }
+
+    /// True when a rules engine is loaded and the window can step ticks.
+    pub fn can_advance(&self) -> bool {
+        self.engine.is_some()
+    }
+
+    /// Step one more tick through the loaded rules.  A replay session has no
+    /// rules engine and returns an error.
+    pub fn advance_tick(&mut self) -> Result<usize, RunError> {
+        let Some(engine) = &self.engine else {
+            return Err(RunError::ReplayNoTicks);
+        };
+        let next = self
+            .campaign
+            .tick()
+            .checked_add(1)
+            .ok_or(RunError::TickOverflow {
+                start: self.campaign.tick(),
+                count: 1,
+            })?;
+        let fired = step_tick(engine, &mut self.campaign, next).map_err(RunError::Script)?;
+        self.ticks_run = self.ticks_run.saturating_add(1);
+        self.events_fired = self
+            .events_fired
+            .saturating_add(u32::try_from(fired).unwrap_or(u32::MAX));
+        Ok(fired)
+    }
+
+    /// Write the requested save and log files from the current campaign state.
+    pub fn finish(&self) -> Result<(Option<PathBuf>, Option<PathBuf>), RunError> {
+        let mut saved = None;
+        if let Some(path) = &self.save {
+            save_to_file(&self.campaign, path).map_err(RunError::Save)?;
+            saved = Some(path.clone());
+        }
+        let mut logged = None;
+        if let Some(path) = &self.log {
+            write_log_file(&self.campaign, path).map_err(RunError::Log)?;
+            logged = Some(path.clone());
+        }
+        Ok((saved, logged))
     }
 }
 

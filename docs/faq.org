@@ -47,16 +47,19 @@ reads as named fields.
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.12.0 yet; they are the next milestone.  The
-software tier is also the safe mode, remote-desktop path, VM path and CI path.
+backends are not implemented in 0.13.0 yet; they are the next milestone.  The
+software tier is also the safe mode, remote-desktop path, VM path and CI path,
+and it backs the interactive =--window=.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.12.0.  The tier table, quality profiles (FXAA, MSAA, terrain relief,
-normal maps, gradient borders, post-processing) and backend seam exist as
-tested policy, but no GPU renderer is built yet.  =--renderer native= returns
-an error instead of silently falling back; =--renderer auto= and
-=--renderer compatibility= resolve to software on the built-in host.
+Not in 0.13.0.  =--window= opens an interactive native window, but it
+presents the software renderer; the GPU tier table, quality profiles (FXAA,
+MSAA, terrain relief, normal maps, gradient borders, post-processing) and
+backend seam exist as tested policy and no GPU renderer is built yet.
+=--renderer native= returns an error instead of silently falling back;
+=--renderer auto= and =--renderer compatibility= resolve to software on the
+built-in host.
 
 * Is it fast with thousands of provinces?
 
@@ -70,15 +73,17 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.12.0.  The fallback ladder deliberately
+Because no native backend is built in 0.13.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
 * Does Kortr need a window or display?
 
-No.  The command line scenario runner and the software renderer work headless,
-which is why the same path is used in CI and in image export.  The window,
-input and UI are milestones for later.
+No.  The command line scenario runner, the software renderer, =--out= image
+export and =--check= work headless, which is why the same path is used in CI.
+=kortr DIR --window= opens an optional Wayland or X11 window with pan, zoom,
+picking, map modes and tick stepping; it needs a display, while a text UI and
+the GPU backends are still milestones for later.
 
 * How do I make islands and straits?
 

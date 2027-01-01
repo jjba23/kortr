@@ -10,14 +10,34 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
-* Unreleased
+* 0.13.0 — 2027-01-01
 
-The Europe demo now covers the whole Balkans, Ukraine and the European
-microstates.  The canvas grows to 8000×9500 and the map to 261 provinces (253
-land, eight sea) across 36 countries.
+Kortr opens its first interactive window: =kortr DIR --window= presents the
+software-rendered map in a native Wayland or X11 window with a camera, mouse
+picking, hover/selection highlights, map-mode switching and tick stepping.
+The same release extends the Europe demo to 36 countries: the whole Balkans,
+Ukraine and the European microstates.
 
 ** Added
 
+- *Interactive window*: =--window= opens a resizable winit window presented
+  through softbuffer.  Drag with the left mouse button or use the arrow keys
+  or WASD to pan, scroll or use + and - to zoom around the cursor, F fits the
+  map, 1-5 or M switch political, terrain, culture, religion and country
+  modes, Space advances one tick when rules are loaded (replays stay static),
+  and Q or Escape closes the window.  A click selects a province and the
+  window title shows the selected and hovered localized names, tick, map mode
+  and replay state.  The window uses the software renderer baseline; an
+  explicit =--renderer native= still fails before Guile starts.
+- *Camera and view rendering*: =src/render/view.rs= adds the public =Camera=
+  transform (fit, pan with clamping, zoom around a screen point, resize while
+  keeping the centre and relative zoom) and =render_software_view= draws a
+  sub-view into the same CPU-readable =Frame= with hovered/selected province
+  highlights, so picking is still one ID lookup.
+- *Interactive sessions*: =Scenario::open_session= runs setup/load/replay and
+  the initial ticks, resolves the viewer and keeps the rules engine beside the
+  campaign so the window can step more ticks.  =--save= and =--log= are
+  written when the window closes, including ticks stepped there.
 - *The Balkans*: the NUTS 2021 level-2 regions of Albania (3), Bulgaria (6),
   Greece (13), Montenegro (1), North Macedonia (1), Romania (8) and Serbia (4)
   join the existing Slovenia and Croatia, with English names, endonyms in
@@ -52,18 +72,25 @@ land, eight sea) across 36 countries.
   and claim the same provinces on ticks 1 to 4 (47, 62, 76 and 90 owned);
   they now fill the Balkans, Ukraine and the microstates and own all 253 land
   provinces on tick 32.
-- *Tests and docs*: the locked neighbour graph, ring and hole counts, tick
-  story, render pixels, save headers and CLI count move to 261 provinces, and
-  the script test adds endonym, exonym, property, division and era checks for
-  the new countries.  The README, user guide and contributing guide describe
-  the wider map, the new data sources and the rebuild recipe.
+- *CLI and tests*: =--window= joins the command line and conflicts with
+  =--out=; =--size= sets the initial window size.  Unit tests cover the
+  camera, the highlighted sub-view, CLI parsing and the interactive session,
+  and the locked neighbour graph, ring and hole counts, tick story, render
+  pixels, save headers and CLI count move to 261 provinces.  The README, user
+  guide, architecture, FAQ, rendering guide and contributing guide describe
+  the window, the wider map, the new data sources and the rebuild recipe.
 - *Demo GIF and still*: =tools/build_demo_gif.scm= uses 800×950 frames for the
   wider canvas and is rebuilt for the 32-tick story.
-- Save format =kortr-save 2=, log format =kortr-log 1= and state hash tag
-  =kortr-state-3= are unchanged.
+- The crate version is 0.13.0 and the crate now depends on winit 0.30 and
+  softbuffer 0.4 (both dynamically load Wayland/X11, so the build needs no new
+  system packages).  Save format =kortr-save 2=, log format =kortr-log 1= and
+  state hash tag =kortr-state-3= are unchanged.
 
 ** Limits
 
+- The window is the first milestone: it presents the software renderer and
+  covers Linux Wayland and X11 through winit.  The Compatibility and Native
+  GPU backends, cached ID tiles and a text UI are still milestones for later.
 - The British Isles, the Baltic states, Belarus, Moldova, Russia and Turkey
   are still not modelled, and the sea zones cover their area.
 - Bosnia and Herzegovina, Kosovo, Ukraine and the microstates are single
@@ -75,12 +102,15 @@ land, eight sea) across 36 countries.
 - =cargo fmt --all -- --check=,
   =cargo clippy --all-targets --locked -- -D warnings=,
   =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
-  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
-  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 93 unit
+  tests (87 library plus 6 CLI) and six integration processes (=script=,
   =scenario=, =resume=, =events=, =replay= and =check=).
 - =guile tools/build_demo_map.scm= run twice writes the same bytes for
   =examples/demo/map.scm= (261 provinces, 8 sea zones, 1.45 MB).
 - =kortr examples/demo --check= reports 261 provinces and =check: ok=.
+- =kortr examples/demo --window --ticks 0= opens an interactive window on the
+  Wayland display and on X11 without errors; =--window --out= and
+  =--window --renderer native= fail before Guile starts.
 - =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (33 frames,
   800×994) and =docs/demo.png= (2000×2375).
 - The demo at tick 2 reports 62 owned provinces and state

@@ -8,8 +8,9 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:guide.org][User guide]] · [[file:rendering.org][Rendering & performance]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This file is the working design for Kortr and its milestones.
-Where it describes GPU behaviour it says so plainly: the software renderer and
-the tier policy exist today; the two GPU tiers are the next milestone.
+Where it describes GPU behaviour it says so plainly: the software renderer,
+the tier policy and the first interactive window exist today; the two GPU
+tiers are the next milestone.
 
 * 1. What Kortr is
 
@@ -226,8 +227,12 @@ Extras are layered on top and can be switched off independently:
 
 - Picking reads the ID under the cursor from the same ID buffer (a CPU copy of
   the visible tile for GPU; the =Frame= ID vector for software or GPU
-  readback).  A click cost does not depend on the number of provinces.
-- Hovering is a lookup per mouse-move event, not a per-frame polygon test.
+  readback).  A click cost does not depend on the number of provinces.  The
+  first window milestone already does this through =render_software_view= and
+  =Camera= (=src/render/view.rs=): the window keeps the last =Frame=, inverts
+  the camera for hover and reads the ID for a click.
+- Hovering is a lookup per mouse-move event, not a per-frame polygon test.  The
+  hovered and selected provinces are tinted in the software frame.
 - Labels use the province's bounding-box centre.  A label that must sit inside
   an irregular province can be moved to the pole of inaccessibility offline
   and cached with the province.
@@ -419,13 +424,16 @@ and then a setup-only file to prove the module reset, and loads a file without
 
 ** M1: Window, input, GPU baseline
 
-- Open a window on Linux first (Wayland and X11), then the other desktop
-  platforms through the same host boundary.
-- Build the ID tile generator from vector maps and cache tiles on disk.
-- Implement Compatibility and Native backends behind =RendererHost= and
-  =MapRenderer= (the seam and plan selection exist; only Software is
-  registered); draw fills, crisp borders and palette changes only.
-- Pan, zoom, hover and click via the ID buffer.
+- *Done in 0.13.0*: =--window= opens a Wayland or X11 window through winit and
+  presents the software renderer through softbuffer; the camera pans and
+  zooms, hover and click pick through the ID buffer, map modes switch and
+  Space steps ticks through a live =ScenarioSession=.  The implementation is
+  =src/window.rs= and =src/render/view.rs=.
+- Remaining: the other desktop platforms through the same host boundary; the
+  ID tile generator and disk cache; Compatibility and Native backends behind
+  =RendererHost= and =MapRenderer= (the seam and plan selection exist; only
+  Software is registered), drawing fills, crisp borders and palette changes
+  only.
 - Acceptance: 5,000 provinces at 1080p on an integrated GPU; =auto= falls back
   cleanly when a backend is broken; software output still matches the GPU
   baseline for the demo map.
@@ -463,10 +471,13 @@ and then a setup-only file to prove the module reset, and loads a file without
 
 * 9. Open decisions
 
-- Exact windowing/GPU crate choices.  The policy code does not depend on them;
-  the leading option is =wgpu= for Native and Compatibility.  Supporting
-  hardware below the GLES 3.0 Compatibility floor would need a separate small
-  OpenGL ES 2 path, and only if real hardware proves GLES 3.0 is not enough.
+- Windowing/GPU crate choices.  The window milestone chose =winit= 0.30 for
+  Wayland/X11 windows and =softbuffer= 0.4 to present the software frame; both
+  load the display libraries dynamically, so CI needs no new system packages.
+  The policy code does not depend on them; =wgpu= remains the leading option
+  for the Native and Compatibility backends.  Supporting hardware below the
+  GLES 3.0 Compatibility floor would need a separate small OpenGL ES 2 path,
+  and only if real hardware proves GLES 3.0 is not enough.
 - Whether the software renderer becomes the embeddable reference in tests only
   or also ships in the interactive binary (it must stay linkable for headless
   CI and safe mode either way).

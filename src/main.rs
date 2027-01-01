@@ -8,7 +8,10 @@ use std::process::ExitCode;
 
 use kortr::render::RendererRequest;
 use kortr::render::{MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
-use kortr::{MapMode, OutputOptions, RunOptions, Scenario, is_valid_key, is_valid_language_tag};
+use kortr::{
+    MapMode, OutputOptions, RunOptions, Scenario, ScenarioSession, WindowOptions, is_valid_key,
+    is_valid_language_tag, run_window,
+};
 
 const USAGE: &str = "\
 kortr - a map-first grand strategy engine with a Rust core and Guile Scheme rules
@@ -27,7 +30,8 @@ OPTIONS:
     --replay <FILE>      Replay a command log without loading rules or ticking
     --check              Check the map and rules script, then exit
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
-    --size <WxH>         Image size for --out (default: 1280x720)
+    --window             Open the interactive window instead of writing a BMP
+    --size <WxH>         Image or window size (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
     --map-mode <NAME>    political, terrain, culture, religion or country
                          (default: political)
@@ -48,6 +52,14 @@ engine is not started (a program map.scm still uses the map sandbox when the
 scenario is opened; static map data needs no Guile).  --ticks, --load and
 --log cannot be used with it, while --save, --out, --language, --as-realm
 and --map-mode work on the replayed state.
+
+--window opens a native Wayland or X11 window with the software renderer:
+drag or use the arrow keys or WASD to pan, scroll or use +/- to zoom around the
+cursor, F fits the map, 1-5 or M switch map modes, Space advances one tick when
+rules are loaded (not in a replay), and Q or Escape closes the window.  A
+click selects a province; the title shows the selected and hovered names.  It
+cannot be combined with --out; --save and --log are written when the window
+closes, so they include ticks stepped interactively.
 
 Localized names are resolved for the viewer: --as-realm puts that realm's
 language (set by rules.scm) first, then --language tags in order, then the
@@ -89,6 +101,8 @@ enum Action {
 struct Cli {
     scenario: PathBuf,
     options: RunOptions,
+    size: (u32, u32),
+    window: bool,
 }
 
 fn main() -> ExitCode {
@@ -123,6 +137,9 @@ fn main() -> ExitCode {
 }
 
 fn execute(cli: Cli) -> Result<(), String> {
+    if cli.window {
+        return execute_window(cli);
+    }
     let scenario = Scenario::open(&cli.scenario).map_err(|error| error.to_string())?;
     let report = scenario
         .run(&cli.options)
@@ -169,6 +186,58 @@ fn execute(cli: Cli) -> Result<(), String> {
     Ok(())
 }
 
+fn execute_window(cli: Cli) -> Result<(), String> {
+    let scenario = Scenario::open(&cli.scenario).map_err(|error| error.to_string())?;
+    let mut session = scenario
+        .open_session(&cli.options)
+        .map_err(|error| error.to_string())?;
+    print_session_summary(&session);
+    println!(
+        "window: {}x{} (drag or arrows/WASD pan, wheel or +/- zoom, F fit, 1-5/M map mode, Space tick, Q quit)",
+        cli.size.0, cli.size.1
+    );
+    run_window(
+        &mut session,
+        WindowOptions {
+            width: cli.size.0,
+            height: cli.size.1,
+        },
+    )
+    .map_err(|error| error.to_string())?;
+    let (saved, logged) = session.finish().map_err(|error| error.to_string())?;
+    if let Some(path) = saved {
+        println!("saved: {}", path.display());
+    }
+    if let Some(path) = logged {
+        println!("logged: {}", path.display());
+    }
+    println!(
+        "closed: tick {}, state {:016x}",
+        session.campaign().tick(),
+        session.campaign().state_hash()
+    );
+    Ok(())
+}
+
+fn print_session_summary(session: &ScenarioSession) {
+    let campaign = session.campaign();
+    let map = campaign.map();
+    println!("scenario: {}", map.name_for(session.viewer()));
+    println!("provinces: {}", map.len());
+    println!(
+        "realms: {} ({} owned provinces)",
+        campaign.realm_count(),
+        campaign.owned_count()
+    );
+    println!("ticks: {}", session.ticks_run());
+    println!("state: {:016x}", campaign.state_hash());
+    println!("map-mode: {}", session.map_mode());
+    if session.events_fired() > 0 {
+        println!("events: {}", session.events_fired());
+    }
+    println!("renderer: software");
+}
+
 fn execute_check(directory: &std::path::Path) -> Result<ExitCode, String> {
     let scenario = Scenario::open(directory).map_err(|error| error.to_string())?;
     let report = scenario.check();
@@ -200,6 +269,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut map_mode = MapMode::Political;
     let mut size = (1280u32, 720u32);
     let mut check = false;
+    let mut window = false;
     let mut run_option = false;
     let mut args = args.peekable();
 
@@ -220,6 +290,12 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
                     return Err("--check may appear only once".to_owned());
                 }
                 check = true;
+            }
+            "--window" => {
+                if window {
+                    return Err("--window may appear only once".to_owned());
+                }
+                window = true;
             }
             "--ticks" => {
                 let value = next_value(&mut args, "--ticks")?;
@@ -325,6 +401,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
         }
     }
 
+    if window && output_path.is_some() {
+        return Err("--window cannot be used with --out".to_owned());
+    }
+
     let scenario = scenario.ok_or_else(|| "missing scenario directory".to_owned())?;
     let output = output_path.map(|path| OutputOptions {
         width: size.0,
@@ -346,6 +426,8 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
             viewer_realm,
             map_mode,
         },
+        size,
+        window,
     })))
 }
 
@@ -531,6 +613,38 @@ mod tests {
         assert!(error.contains("missing scenario directory"), "{error}");
         let error = parse_args(args(&["demo", "--check", "--check"])).unwrap_err();
         assert!(error.contains("--check may appear only once"), "{error}");
+    }
+
+    #[test]
+    fn parses_window_option_and_rejects_out_or_duplicates() {
+        let Action::Run(cli) =
+            parse_args(args(&["demo", "--window", "--size", "800x600"])).unwrap()
+        else {
+            panic!("expected a run action");
+        };
+        assert!(cli.window);
+        assert_eq!(cli.size, (800, 600));
+        assert!(cli.options.output.is_none());
+        assert_eq!(
+            cli.options.ticks,
+            RunOptions::default().ticks,
+            "window keeps the default tick count"
+        );
+
+        let error = parse_args(args(&["demo", "--window", "--out", "/tmp/a.bmp"])).unwrap_err();
+        assert!(
+            error.contains("--window cannot be used with --out"),
+            "{error}"
+        );
+
+        let error = parse_args(args(&["demo", "--window", "--window"])).unwrap_err();
+        assert!(error.contains("--window may appear only once"), "{error}");
+
+        let error = parse_args(args(&["demo", "--window", "--check"])).unwrap_err();
+        assert!(
+            error.contains("--check cannot be used with run options"),
+            "{error}"
+        );
     }
 
     #[test]

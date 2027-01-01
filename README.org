@@ -53,10 +53,10 @@ and assembles the GIF with gifsicle.  The tick-32 still frame lives at
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
 | *What it is*           | A map-first grand strategy engine with a Rust core and Scheme rules |
-| *Runs today*           | Scheme/Lisp map.scm reader with keyword-argument helpers, map checker, localized names, campaign state, scheduled events, saves, command logs and replay, Scheme hooks, software renderer with five map modes, BMP export |
+| *Runs today*           | Scheme/Lisp map.scm reader with keyword-argument helpers, map checker, localized names, campaign state, scheduled events, saves, command logs and replay, Scheme hooks, software renderer with five map modes, interactive window with camera and picking, BMP export |
 | *Scale*                | Up to 65,535 provinces (16-bit IDs); tested with 5,000 provinces |
-| *Needs*                | Rust 1.92+ and GNU Guile 3.0 development files; no GPU required  |
-| *Not yet built*        | Window, input, UI, GPU backends, map importer |
+| *Needs*                | Rust 1.92+ and GNU Guile 3.0 development files; no GPU required; a Wayland or X11 display for =--window= |
+| *Not yet built*        | GPU backends, cached ID tiles, a text UI, map importer |
 | *License*              | MIT                                                              |
 
 * What is Kortr, in five seconds?
@@ -86,17 +86,17 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.12.0 cuts the inland water out of the Europe demo.  The NUTS regions
-hand the IJsselmeer and the Markermeer to Flevoland, Friesland and
-Noord-Holland, and big lakes such as Vänern, Saimaa, Balaton, Lake Geneva and
-Bodensee to the regions around them; the generator now clips the bundled
-Natural Earth lake outlines out of the provinces with an exact-rational polygon
-difference, so the sea shows through the water and the polders stay land.  The
-demo plays fifteen realms from Frisia and Castile to Sweden and Venice for 32
-ticks until all 253 land provinces are claimed, and the map covers 261
-provinces (253 land and eight sea zones) across 36 countries, including the
-Balkans, Ukraine and the European microstates.  Command logs and replay from
-0.6.0 still work without changes.  It is still a vertical slice, not a finished engine.
+Version 0.13.0 opens Kortr's first interactive window.  =kortr DIR --window=
+presents the software-rendered map in a native Wayland or X11 window (winit and
+softbuffer): drag or use the keyboard to pan, scroll to zoom around the cursor,
+click to pick a province, switch the five map modes and step ticks while the
+rules engine stays alive.  The same release extends the Europe demo to 36
+countries and 261 provinces (253 land and eight sea zones): the whole Balkans,
+Ukraine and the European microstates, with the 0.12.0 lake cut-outs still in
+place.  The demo plays fifteen realms from Frisia and Castile to Sweden and
+Venice for 32 ticks until all 253 land provinces are claimed.  Command logs
+and replay from 0.6.0 still work without changes.  It is still a vertical
+slice, not a finished engine.
 
 ** Works now
 
@@ -203,6 +203,12 @@ Balkans, Ukraine and the European microstates.  Command logs and replay from
 - *Software renderer*: draws the map from a per-pixel province ID buffer plus
   a per-mode palette, darkens province/realm/coast/data borders, supports
   picking from the same buffer, and writes a 24-bit BMP.  No GPU is needed.
+- *Interactive window*: =--window= opens a native Wayland or X11 window through
+  winit and softbuffer, presents the software frame, and adds a public camera
+  (pan, zoom around the cursor, fit), hover and click picking with highlights,
+  map-mode keys and a Space bar that steps ticks through a live rules session.
+  =--save= and =--log= are written when the window closes.  It stays optional:
+  the command line and BMP export still work headlessly.
 - *Renderer policy and seam*: chooses a tier with a fallback ladder and a
   quality profile per adapter class.  Backends implement =MapRenderer= and
   register with =RendererHost=, which hands the chosen plan to the backend's
@@ -211,10 +217,10 @@ Balkans, Ukraine and the European microstates.  Command logs and replay from
   registered today; the GPU tiers are contracts with a clear plan.
 - *Checks*: unit tests for the map, map checker, names, province data and
   history, campaign and event queue, saves, command logs and replay, map modes,
-  renderer and policy, a 5,000 province render test, and six end-to-end
-  processes through Guile: rules and callbacks, a scenario run with a stub
-  Compatibility host, resuming a saved campaign, scheduled events, command log
-  replay and the map checker.
+  renderer and policy, the camera and highlighted sub-view, a 5,000 province
+  render test, and six end-to-end processes through Guile: rules and callbacks,
+  a scenario run with a stub Compatibility host, resuming a saved campaign,
+  scheduled events, command log replay and the map checker.
 - *A small command line*: one command opens a scenario, runs ticks, can resume
   and write saves, record and replay command logs, check the map and rules,
   resolves localized names for a viewer, chooses a map mode, prints a summary
@@ -222,8 +228,8 @@ Balkans, Ukraine and the European microstates.  Command logs and replay from
 
 ** Not built yet
 
-- A window, input, camera controls and a UI.
 - The OpenGL compatibility and native (Vulkan/Metal/D3D12) renderers.
+- Cached ID tiles and a text UI beyond the interactive window.
 - Diplomacy or terrain-relief map modes.
 - A map importer (bitmap or GeoJSON) and an editor.
 
@@ -286,7 +292,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.12.0
+kortr --version        # kortr 0.13.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -363,6 +369,19 @@ The output is a 24-bit BMP that any image viewer opens.  To convert it to PNG
 #+begin_src sh
 magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png
 #+end_src
+
+Open the same map as an interactive window instead of an image:
+
+#+begin_src sh
+cargo run --release -- examples/demo --window --ticks 2
+#+end_src
+
+Drag with the left mouse button or use the arrow keys or WASD to pan, scroll
+or use + and - to zoom around the cursor, press F to fit the map, 1-5 or M to
+switch map modes, Space to advance one tick and Q or Escape to close.  A click
+selects a province and the title shows the selected and hovered localized
+names; =--save= and =--log= are written when the window closes, including
+ticks stepped interactively.  =--window= cannot be combined with =--out=.
 
 Try the story one tick at a time:
 
@@ -506,7 +525,8 @@ OPTIONS:
     --replay <FILE>      Replay a command log without loading rules or ticking
     --check              Check map geometry and rule keys, then exit
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
-    --size <WxH>         Image size for --out (default: 1280x720)
+    --window             Open the interactive window instead of writing a BMP
+    --size <WxH>         Image or window size (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
     --map-mode <NAME>    political, terrain, culture, religion or country
                          (default: political)
@@ -525,13 +545,14 @@ OPTIONS:
 | =--replay FILE= | Apply a =kortr-log 1= file to a fresh campaign on the map instead of loading rules and ticking: =rules.scm= is not read, no rules or ticks run and the rules engine is not started (static map data needs no Guile).  Cannot be used with =--ticks=, =--load= or =--log=; =--save=, =--out=, =--size=, =--language=, =--as-realm= and =--map-mode= work on the replayed state. |
 | =--check= | Checks the scenario and exits without running the full scenario or writing a save, log or image.  Reports gaps, overlaps, unreachable provinces, missing neighbours and province or realm keys that =rules.scm= rejects in =setup= or the first tick.  Cannot be used with run options.  The summary prints =check: ok= or an issue list; exit status is 0 when clean and 1 when issues are found. |
 | =--out FILE= | Renders after the last tick and writes a 24-bit BMP.  Without it, no image is made. |
-| =--size WxH= | Output size for =--out=.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
+| =--window= | Opens a native Wayland or X11 window instead of writing a BMP.  Drag or arrows/WASD pan, wheel or +/- zoom around the cursor, F fits, 1-5 or M switch map modes, click selects, Space advances a tick when rules are loaded, Q or Escape closes.  Cannot be combined with =--out=; =--save= and =--log= are written when the window closes. |
+| =--size WxH= | Output or initial window size.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
 | =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
 | =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; the other modes colour the same province ID map from map data. |
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.12.0=. |
+| =-V=, =--version= | Print =kortr 0.13.0=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -824,7 +845,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.12.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.13.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -929,9 +950,10 @@ NEWS.org                release notes
 
 * Roadmap
 
-1. *Window and GPU baseline*: open a window, add the Compatibility and Native
-   tiers, render tiled ID maps with palette lookups, add camera pan/zoom and
-   mouse picking.
+1. *Window and GPU baseline*: the first window milestone is in place — =--window=
+   opens a Wayland or X11 window with camera pan/zoom, hover, click picking,
+   map-mode switching and tick stepping over the software renderer.  Next:
+   cached ID tiles and the Compatibility and Native GPU tiers.
 2. *Runtime quality control*: watch frame time; drop post effects, then MSAA,
    then relief, then render scale; fall back a tier after device loss.
 3. *Map pipeline*: the map checker (=kortr DIR --check=) reports gaps,

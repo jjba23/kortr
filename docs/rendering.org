@@ -13,16 +13,20 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.12.0
+* Status in 0.13.0
 
-- The *software* tier is implemented and registered.
+- The *software* tier is implemented and registered, and it backs both image
+export and the interactive =--window=.  The window adds a public =Camera=
+(=src/render/view.rs=) and =render_software_view=, which draws the visible
+sub-view and hovered/selected highlights into the same =Frame= and ID buffer.
 - The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /
   D3D12) tiers are design contracts for the next milestone.  Their policy,
   quality profiles, fallback ladder and backend seam exist and are tested with
   a stub backend; their graphics code is not written yet.
-- =Scenario::run= uses =RendererHost::built_in()=, which registers only the
-  software backend on a CPU adapter.  An explicit =native= request therefore
-  fails before Guile starts; =auto= and =compatibility= resolve to =software=.
+- =Scenario::run= and =Scenario::open_session= use =RendererHost::built_in()=,
+  which registers only the software backend on a CPU adapter.  An explicit
+  =native= request therefore fails before Guile starts; =auto= and
+  =compatibility= resolve to =software=.
 
 * Why provinces are pixels, not draw calls
 

@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.12.0 release provides.
+documents every file, callback and option the 0.13.0 release provides.
 
 * 1. Install and build
 
@@ -38,6 +38,11 @@ Typical packages:
 - *Guix and Nix:* use the distribution's GNU Guile 3 package and =pkg-config=;
   the development files come with Guile.
 
+The build downloads the Rust windowing crates =winit= and =softbuffer=, which
+load Wayland and X11 dynamically; no extra development packages are needed.
+Running =--window= needs a Wayland or X11 display on Linux; the command line,
+image export and map checker work without one.
+
 If =guile-config= is installed outside =PATH=, name it explicitly:
 
 #+begin_src sh
@@ -51,7 +56,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.12.0
+kortr --version                         # kortr 0.13.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -809,6 +814,31 @@ kortr: scenario does not export a `setup` procedure
 kortr: Scheme raised an exception: (#f "Unbound variable: ~S" (mem) #f)
 #+end_example
 
+* Interactive window
+
+=kortr DIR --window= opens a native Wayland or X11 window through winit and
+presents the software-rendered frame with softbuffer.  It runs setup or loads
+a save, replays a log, or runs the requested ticks, then keeps the campaign
+and its rules engine alive so the window can step further ticks:
+
+| Input | Action |
+|-------+--------|
+| Left drag, arrow keys or W A S D | Pan the map, clamped to the canvas |
+| Mouse wheel, =+= or =-= | Zoom around the cursor or the window centre |
+| =F= or Home | Fit the whole map again |
+| =1=..=5=, =M= or Tab | Political, terrain, culture, religion or country mode |
+| Left click | Select the province under the cursor (highlighted) |
+| Hover | Show the province name in the window title |
+| =Space= | Advance one tick (disabled in a =--replay= session) |
+| =Q= or Escape | Close the window |
+
+The camera transform lives in =src/render/view.rs= and =render_software_view=
+draws the visible sub-view into the same =Frame= with its province ID buffer,
+so picking is one lookup.  =--save= and =--log= are written when the window
+closes, so they include interactive ticks.  An explicit =--renderer native=
+still fails before Guile starts because the GPU tiers are the next milestone.
+Without a display, use =--out= or =--check= as before; the window is optional.
+
 * 6. Command line reference
 
 #+begin_example
@@ -821,7 +851,8 @@ kortr <SCENARIO_DIR> [OPTIONS]
   --replay <FILE>      Replay a command log without loading rules or ticking
   --check              Check the map and rules script, then exit
   --out <FILE.bmp>     Render the map after the ticks and write a BMP
-  --size <WxH>         Image size for --out (default: 1280x720)
+  --window             Open the interactive window instead of writing a BMP
+  --size <WxH>         Image or window size (default: 1280x720)
   --renderer <NAME>    auto, software, compatibility or native (default: auto)
   --map-mode <NAME>    political, terrain, culture, religion or country
                        (default: political)
@@ -840,13 +871,14 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--replay FILE= | Applies a =kortr-log 1= file to a fresh campaign on the map instead of loading rules and ticking: =rules.scm= is not read, no rules or ticks run and the rules engine is not started (static map data needs no Guile; a program =map.scm= still uses the map sandbox when the scenario is opened).  Cannot be used with =--ticks=, =--load= or =--log=; =--save=, =--out=, =--size=, =--language=, =--as-realm= and =--map-mode= work on the replayed state.  The summary prints =ticks: 0= and =replayed: FILE=. |
 | =--check= | Checks the scenario instead of a normal run: geometry gaps, overlaps, unreachable provinces, missing neighbours and keys rejected by the rules.  Prints =check: ok= or one line per issue plus =check: N issue(s)=.  Cannot be combined with run options. |
 | =--out FILE= | Writes an uncompressed 24-bit BMP after the last tick.  Without =--out=, no frame is rendered and the summary omits the =wrote:= line. |
-| =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels. |
+| =--window= | Opens a resizable native Wayland or X11 window with the software renderer instead of writing a BMP.  Drag or arrows/WASD pan, wheel or +/- zoom around the cursor, F fits, 1-5 or M switch map modes, a click selects, Space advances a tick when rules are loaded, Q or Escape closes.  The title shows the tick, map mode and selected and hovered localized names.  Cannot be combined with =--out=; =--save= and =--log= are written when the window closes, including ticks stepped interactively. |
+| =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels.  With =--window= it sets the initial window size. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
 | =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; Terrain shows land and sea; the data modes derive stable colours and border groups from each province's default map data. |
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.12.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.13.0= and exits with status 0. |
 
 Exit status is 0 on success (or a clean =--check=), 1 when =--check= finds
 issues, and 2 for errors.  Errors are printed to standard error as
@@ -869,6 +901,9 @@ kortr examples/demo --ticks 3 --size 1920x1080 --out /tmp/low-countries.bmp
 # Colour the same map by culture or country instead of owners
 kortr examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
 kortr examples/demo --ticks 2 --map-mode country --out /tmp/country.bmp
+
+# Open the interactive window: pan, zoom, pick provinces, switch modes and step ticks
+kortr examples/demo --window --ticks 2 --size 1280x720
 
 # Resolve names for a viewer language, or for the realm being played
 kortr examples/demo --ticks 0 --language nl
@@ -1132,7 +1167,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.12.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.13.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
 | =--check cannot be used with run options= | Check mode only checks; it does not run, save, log or render | Remove =--ticks=, =--load=, =--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=, =--map-mode=, =--language= and =--as-realm= |
 | =check: N issue(s)= and exit status 1 | The checker found geometry or rule-key problems | Read the issue lines above; run =kortr DIR --check= again after the fix |

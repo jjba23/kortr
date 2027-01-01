@@ -20,6 +20,7 @@ mod scanline;
 pub mod scenario;
 pub mod script;
 mod sexp;
+pub mod window;
 
 pub use campaign::{Campaign, CampaignError, Realm, RealmId, Rgb, ScheduledEvent};
 pub use check::{CheckIssue, CheckReport, KeyProblem, MAX_CHECK_SAMPLES, check_map};
@@ -37,4 +38,5 @@ pub use render::{
     SelectedRenderer,
 };
 pub use save::{SaveError, load_save, load_save_file, save_text, save_to_file};
-pub use scenario::{OutputOptions, RunError, RunOptions, RunReport, Scenario};
+pub use scenario::{OutputOptions, RunError, RunOptions, RunReport, Scenario, ScenarioSession};
+pub use window::{WindowError, WindowOptions, run_window};

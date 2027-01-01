@@ -18,7 +18,7 @@ use kortr::render::plan::{RenderTier, RendererRequest};
 use kortr::render::software::render_software;
 use kortr::save::{load_save, save_text};
 use kortr::script::ScriptEngine;
-use kortr::{MapMode, ProvinceId, Rgb, Viewer};
+use kortr::{MapMode, ProvinceId, Rgb, RunOptions, Scenario, Viewer};
 
 fn main() -> ExitCode {
     match run() {
@@ -5112,6 +5112,56 @@ fn run() -> Result<(), String> {
         message.contains("deliberate boom"),
         format!("Scheme error lost its reason: {message}"),
     )?;
+
+    // The interactive session keeps the rules engine alive beside the
+    // campaign: it opens at setup, steps one tick on demand, and writes the
+    // requested save and log when the window would close.
+    let session_save =
+        std::env::temp_dir().join(format!("kortr-session-save-{}.save", std::process::id()));
+    let session_log =
+        std::env::temp_dir().join(format!("kortr-session-log-{}.log", std::process::id()));
+    let scenario = Scenario::open(&directory).map_err(|error| error.to_string())?;
+    let mut session = scenario
+        .open_session(&RunOptions {
+            ticks: 0,
+            save: Some(session_save.clone()),
+            log: Some(session_log.clone()),
+            ..RunOptions::default()
+        })
+        .map_err(|error| error.to_string())?;
+    check(session.can_advance(), "a rules session can advance ticks")?;
+    check_eq(session.campaign().tick(), 0, "session opens at tick 0")?;
+    check_eq(session.ticks_run(), 0, "session ticks run")?;
+    check_eq(
+        session.campaign().owned_count(),
+        32,
+        "session setup owned provinces",
+    )?;
+    session.advance_tick().map_err(|error| error.to_string())?;
+    check_eq(session.campaign().tick(), 1, "session advances one tick")?;
+    check_eq(session.ticks_run(), 1, "session ticks after advance")?;
+    check_eq(
+        session.campaign().owned_count(),
+        47,
+        "session owned provinces after one tick",
+    )?;
+    let (saved, logged) = session.finish().map_err(|error| error.to_string())?;
+    check_eq(saved, Some(session_save.clone()), "session saved path")?;
+    check_eq(logged, Some(session_log.clone()), "session logged path")?;
+    let save_text = std::fs::read_to_string(&session_save)
+        .map_err(|error| format!("could not read the session save: {error}"))?;
+    check(
+        save_text.contains("provinces 261\ntick 1\n"),
+        format!("session save did not include the stepped tick: {save_text}"),
+    )?;
+    let log_text = std::fs::read_to_string(&session_log)
+        .map_err(|error| format!("could not read the session log: {error}"))?;
+    check(
+        log_text.contains("owner overijssel frisia\n"),
+        format!("session log did not record the stepped tick: {log_text}"),
+    )?;
+    let _ = std::fs::remove_file(&session_save);
+    let _ = std::fs::remove_file(&session_log);
 
     Ok(())
 }

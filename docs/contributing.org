@@ -75,7 +75,7 @@ instead.
 
 `cargo test` builds and runs:
 
-- *82 library unit tests and 5 binary unit tests* in =src/= covering the
+- *87 library unit tests and 6 binary unit tests* in =src/= covering the
   Scheme/Lisp S-expression reader, map schema, polygons and holes, topology, links, language forms,
   province data and historical eras, map checker geometry (gaps, all pairs in
   three-way overlaps, sea-sea and sea-over-land overlaps, allowed
@@ -88,12 +88,15 @@ instead.
   not-recording refusal and log file I/O errors naming the path, map mode
   names and shared palette and border-group builders, renderer policy, the
   host seam, the software renderer (including holes and enclaves), the
-  5,000-province case, BMP encoding, CLI parsing (including =--check=),
-  static map loading without starting Guile and a pointer ABI check.
+  5,000-province case, BMP encoding, CLI parsing (including =--check=,
+  =--window= and its conflicts), static map loading without starting Guile,
+  the camera transform, the highlighted software sub-view, and a pointer ABI
+  check.
 - *=tests/script.rs=*: a custom-main integration test (its own process) that
   drives the real Guile runtime against the Europe demo (36 countries, from
   Portugal to Ukraine, played by 15 realms): bad callback arguments,
   setup-only scenarios, setup and all 32 ticks that claim every land province,
+  a live =ScenarioSession= that steps a tick on demand,
   island and exclave ring counts
   for every coast from the Dutch Wadden islands to the Norwegian fjords and the
   Greek archipelagos, the Brussels, Antwerp, Berlin, Bremen, Budapest, San
@@ -182,9 +185,11 @@ green run.
 | =src/render/mode.rs= | =MapMode=: political, terrain, culture, religion and country modes, shared palette and border-group builders |
 | =src/render/plan.rs= | Tiers, adapter classes, fallback ladder, quality profiles, request parsing |
 | =src/render/mod.rs= | =MapRenderer= trait (receives a =MapMode=), =RendererHost=, =SelectedRenderer=, factories, host tests |
-| =src/render/software.rs= | Software backend: viewport, polygon fills through =src/scanline.rs=, per-mode palette and border groups, picking frame |
-| =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report |
-| =src/main.rs= | Command line parsing (including =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
+| =src/render/view.rs= | Public =Camera= transform: fit, clamped pan, zoom around a frame point and resize preserving centre and zoom |
+| =src/render/software.rs= | Software backend: camera view, polygon fills through =src/scanline.rs=, per-mode palette and border groups, hover/selection highlights and picking frame |
+| =src/scenario.rs= | Open a scenario directory, select a renderer, run Guile/ticks or replay a log, resolve viewer, save, log, render, report; =ScenarioSession= keeps the campaign and rules engine alive for the window |
+| =src/window.rs= | Interactive window: winit Wayland/X11 window, softbuffer presentation, pan/zoom/hover/click input, map modes and tick stepping |
+| =src/main.rs= | Command line parsing (including =--window=, =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
 | =examples/demo/= | The Europe =map.scm= (36 countries, Portugal to Ukraine: 253 land provinces and 8 sea zones), rules and walkthrough |
 | =tools/= | Demo map generator =build_demo_map.scm= and demo GIF builder =build_demo_gif.scm= (both Guile 3, bundled modules only), the bundled 29-country NUTS 2021 level-2 GeoJSON subset, the GISCO Countries 2020 outlines for the non-NUTS countries and microstates, and the Natural Earth lake outlines the map generator cuts inland water out with |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
@@ -416,7 +421,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.11.0 and 0.12.0 follow the same steps.
+0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.11.0, 0.12.0 and 0.13.0 follow the same steps.
 
 * Commit messages and style
 

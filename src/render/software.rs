@@ -14,46 +14,28 @@
 //! buffer, not a polygon test.
 
 use crate::campaign::{Campaign, Rgb};
-use crate::map::{EMPTY_PROVINCE_ID, ProvinceKind};
+use crate::map::{EMPTY_PROVINCE_ID, ProvinceId, ProvinceKind};
 use crate::render::frame::{Frame, FrameError, MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
 use crate::render::mode::{BACKGROUND, build_border_groups, build_palette};
 use crate::render::plan::RenderTier;
+use crate::render::view::Camera;
 use crate::render::{MapMode, MapRenderer};
 use crate::scanline::{ScanGrid, visit_polygon_spans};
 
 const BORDER: Rgb = Rgb::new(15, 18, 26);
 const STRONG_BORDER_MIX: f32 = 0.58;
 const SUBTLE_BORDER_MIX: f32 = 0.22;
+const SELECTED_MIX: f32 = 0.34;
+const HOVERED_MIX: f32 = 0.18;
+const SELECTED_COLOR: Rgb = Rgb::new(255, 236, 120);
+const HOVERED_COLOR: Rgb = Rgb::new(255, 255, 255);
 
-/// Transform from integer map units to continuous frame pixels.
-#[derive(Debug, Clone, Copy)]
-struct Viewport {
-    scale: f64,
-    offset_x: f64,
-    offset_y: f64,
-}
-
-impl Viewport {
-    fn fit(map_width: u32, map_height: u32, frame_width: u32, frame_height: u32) -> Self {
-        let scale =
-            (frame_width as f64 / map_width as f64).min(frame_height as f64 / map_height as f64);
-        let scaled_width = map_width as f64 * scale;
-        let scaled_height = map_height as f64 * scale;
-
-        Self {
-            scale,
-            offset_x: (frame_width as f64 - scaled_width) / 2.0,
-            offset_y: (frame_height as f64 - scaled_height) / 2.0,
-        }
-    }
-
-    fn x(self, map_x: i32) -> f64 {
-        self.offset_x + map_x as f64 * self.scale
-    }
-
-    fn y(self, map_y: i32) -> f64 {
-        self.offset_y + map_y as f64 * self.scale
-    }
+/// Provinces to draw brighter than the rest, e.g. the hovered and clicked
+/// province in an interactive window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Highlights {
+    pub hovered: Option<ProvinceId>,
+    pub selected: Option<ProvinceId>,
 }
 
 /// Render the campaign into an RGB frame using only the CPU, coloured by
@@ -72,6 +54,27 @@ pub fn render_software(
     height: u32,
     mode: MapMode,
 ) -> Result<Frame, FrameError> {
+    let camera = Camera::fit(
+        campaign.map().width(),
+        campaign.map().height(),
+        width,
+        height,
+    );
+    render_software_view(campaign, width, height, mode, camera, Highlights::default())
+}
+
+/// Render the campaign through `camera` into an RGB frame, highlighting the
+/// requested provinces.  The frame is still a full CPU-readable [`Frame`] for
+/// picking; a camera showing part of the map leaves the rest of the frame as
+/// the background colour.
+pub fn render_software_view(
+    campaign: &Campaign,
+    width: u32,
+    height: u32,
+    mode: MapMode,
+    camera: Camera,
+    highlights: Highlights,
+) -> Result<Frame, FrameError> {
     if width == 0 || height == 0 {
         return Err(FrameError::ZeroSize);
     }
@@ -85,7 +88,6 @@ pub fn render_software(
         .ok_or(FrameError::TooLarge { width, height })?;
 
     let map = campaign.map();
-    let viewport = Viewport::fit(map.width(), map.height(), width, height);
     let mut ids = vec![EMPTY_PROVINCE_ID; pixel_count];
     let grid = ScanGrid {
         width: width as usize,
@@ -101,7 +103,7 @@ pub fn render_software(
                 &province.holes,
                 outer_index,
                 grid,
-                |point| (viewport.x(point.x), viewport.y(point.y)),
+                |point| camera.map_to_frame(point),
                 |row, start, end| {
                     let row_base = row * grid.width;
                     ids[row_base + start..row_base + end].fill(province.id.0);
@@ -121,14 +123,22 @@ pub fn render_software(
     let frame_width = width as usize;
     let frame_height = height as usize;
 
-    // 1. Flat fill from the current mode's palette.
+    // 1. Flat fill from the current mode's palette, with the hovered and
+    //    selected provinces tinted.
     for y in 0..frame_height {
         let row = y * frame_width;
         for x in 0..frame_width {
             let id = ids[row + x];
-            if id != EMPTY_PROVINCE_ID {
-                pixels[row + x] = palette[id as usize];
+            if id == EMPTY_PROVINCE_ID {
+                continue;
             }
+            let mut color = palette[id as usize];
+            if highlights.selected == Some(ProvinceId(id)) {
+                color = mix_rgb(color, SELECTED_COLOR, SELECTED_MIX);
+            } else if highlights.hovered == Some(ProvinceId(id)) {
+                color = mix_rgb(color, HOVERED_COLOR, HOVERED_MIX);
+            }
+            pixels[row + x] = color;
         }
     }
 
@@ -175,7 +185,7 @@ pub fn render_software(
             }
 
             if mix > 0.0 {
-                pixels[index] = mix_rgb(palette[id as usize], BORDER, mix);
+                pixels[index] = mix_rgb(pixels[index], BORDER, mix);
             }
         }
     }
@@ -317,6 +327,41 @@ mod tests {
             frame.pixel(49, 25),
             Some(mix_rgb(Rgb::new(200, 40, 40), BORDER, STRONG_BORDER_MIX))
         );
+    }
+
+    #[test]
+    fn camera_view_highlights_and_picks_inside_the_subview() {
+        let campaign = two_province_campaign();
+        let a = campaign.map().id_of("a").unwrap();
+        let b = campaign.map().id_of("b").unwrap();
+        let fit = Camera::fit(100, 50, 100, 50);
+        let zoomed = fit.zoom_at(25.0, 25.0, 2.0);
+
+        let plain = render_software_view(
+            &campaign,
+            100,
+            50,
+            MapMode::Political,
+            zoomed,
+            Highlights::default(),
+        )
+        .unwrap();
+        assert_eq!(plain.province_at(25, 25), Some(a));
+
+        let highlighted = render_software_view(
+            &campaign,
+            100,
+            50,
+            MapMode::Political,
+            zoomed,
+            Highlights {
+                hovered: Some(b),
+                selected: Some(a),
+            },
+        )
+        .unwrap();
+        assert_eq!(highlighted.province_at(25, 25), Some(a));
+        assert_ne!(highlighted.pixel(25, 25), plain.pixel(25, 25));
     }
 
     #[test]

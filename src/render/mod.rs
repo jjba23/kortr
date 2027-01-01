@@ -25,6 +25,7 @@ pub mod frame;
 pub mod mode;
 pub mod plan;
 pub mod software;
+pub mod view;
 
 use std::collections::BTreeMap;
 
@@ -35,7 +36,8 @@ pub use mode::MapMode;
 pub use plan::{
     AdapterClass, AntiAliasing, PlanError, Quality, RenderPlan, RenderTier, RendererRequest,
 };
-pub use software::{SoftwareRenderer, render_software};
+pub use software::{Highlights, SoftwareRenderer, render_software, render_software_view};
+pub use view::{Camera, MAX_ZOOM};
 
 /// A renderer backend.  A backend draws a campaign into a frame; it never
 /// changes campaign state.
