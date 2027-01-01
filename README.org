@@ -441,6 +441,13 @@ built by =cargo build --release=; no extra packages are needed):
 cargo run --release -- examples/demo --window --ticks 2
 #+end_src
 
+With [[https://github.com/jjba23/maak][maak]] installed, =maak window= does the same in one word: it builds the
+release binary if it is missing and opens the window on the example map at
+setup (=maak window 1600x1000= for another size).  The rest of the checkout's
+common tasks — =maak check=, =maak demo-map=, =maak gif=, =maak release= — are
+in [[file:maak.scm][maak.scm]] and listed in the
+[[file:docs/contributing.org][contributing guide]].
+
 The window opens at 1280×720 by default; add =--size 1600x1000= to start at
 another size, or =--ticks 0= to start at setup before any tick has run.  Once
 the window is open, the map can be driven entirely with the mouse, entirely

@@ -63,6 +63,19 @@ cargo run --release -- examples/demo --check
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 #+end_src
 
+The same recipes live in =maak.scm= for [[https://github.com/jjba23/maak][maak]], the command runner the
+repositories of this project use.  =maak= is optional — every task is a short
+sequence of the commands above — but it is the shortest way to do the common
+things:
+
+#+begin_src sh
+maak window            # build and open the interactive window on examples/demo
+maak check             # the map rebuild, formatting, lints, rustdoc and the suite
+maak demo-map          # rebuild examples/demo/map.scm and check it is committed
+maak gif               # rebuild docs/demo.gif and docs/demo.png
+maak release 0.18.0    # the release ritual, from the copies to the release
+#+end_src
+
 The GitHub Actions workflow in =.github/workflows/ci.yml= runs the same
 format, lint, documentation and test checks on a Linux runner, plus a minimum
 Rust 1.92 job that checks the toolchain promise.
@@ -201,12 +214,36 @@ green run.
 | =src/window/paint.rs= | Overlay pixel primitives: blended pixels, rectangles, lines and triangles |
 | =src/main.rs= | Command line parsing (including =--window=, =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
 | =examples/demo/= | The Europe =map.scm= (39 countries, Ireland and Portugal to Ukraine and Moldova: 326 land provinces and 28 sea zones), rules and walkthrough |
+| =maak.scm= | The tasks a checkout keeps, for the =maak= command runner: build, test, lint, fmt, doc, check, demo-map, check-map, demo, gif, window and the release ritual |
 | =tools/= | Demo map generator =build_demo_map.scm= and demo GIF builder =build_demo_gif.scm= (both Guile 3, bundled modules only), the bundled 30-country NUTS 2021 level-2 GeoJSON subset, the 41 NUTS 2016 level-2 regions of the United Kingdom, the GISCO Countries 2020 outlines for the non-NUTS countries and microstates, the GeoBoundaries ADM1 province outlines of Ukraine and Moldova partitioned on the map grid, and the Natural Earth lake outlines the map generator cuts inland water out with |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
 | =badges/=, =logo.svg=, =README.org=, =NEWS.org= | Landing page, visual identity and release notes |
 
 * Recipes
+
+** The tasks a checkout keeps
+
+=maak.scm= is a [[https://github.com/jjba23/maak][maak]] file: every task in it is a Guile procedure, and
+=maak --list= prints them with their docstrings.
+
+| Task | What it does |
+|------+--------------|
+| =maak window [SIZE]= | Build the release binary and open the interactive window on =examples/demo= at setup (default 1280×720).  The scenario's =window.conf= supplies the controls and theme; =Q= or Escape closes it |
+| =maak build= | Build the release binary |
+| =maak test=, =maak lint=, =maak fmt=, =maak doc= | The suite, clippy with warnings denied, formatting, rustdoc with warnings denied |
+| =maak check= | What CI runs: the map rebuild, =fmt --check=, lints, rustdoc and the suite |
+| =maak demo-map= | Rebuild =examples/demo/map.scm= and fail when the committed map differs |
+| =maak check-map= | =kortr examples/demo --check=: gaps, overlaps, neighbours, unreachable provinces |
+| =maak demo [FILE]= | Render the demo after two ticks to a BMP (default =/tmp/kortr-demo.bmp=) |
+| =maak gif= | Regenerate =docs/demo.gif= and =docs/demo.png= |
+| =maak version=, =maak version-check=, =maak sync-version= | Read the version, check the copies agree, write them |
+| =maak release [X.Y.Z] [NOTES]= | The release ritual: versions, notes, the gate, the commit, the tag, the push and the release on the forge |
+
+The tasks that read the demo build the release binary first, so =maak window=
+works in a fresh checkout.  The release task refuses a dirty worktree, runs
+=check= and =check-map= before committing, takes the release notes from the
+=NEWS.org= entry for the version, and publishes them with the release.
 
 ** Rebuild the demo map
 
@@ -216,6 +253,9 @@ from the repository root with:
 #+begin_src sh
 guile tools/build_demo_map.scm
 #+end_src
+
+or =maak demo-map=, which runs the same script and then checks that the
+committed map is what the rebuild wrote.
 
 The script is a Guile 3 program that uses only modules shipped with Guile,
 including its own small JSON reader, so the toolchain is the same one Kortr
@@ -342,6 +382,8 @@ carry the patches the newer zones leave them.
 cargo build --release
 guile tools/build_demo_gif.scm
 #+end_src
+
+or with =maak gif=, which builds the release binary first.
 
 The script renders =examples/demo= with =target/release/kortr= at setup and
 after every tick, and reads the tick count, the realms and each tick's claims
@@ -475,6 +517,13 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    [[https://github.com/jjba23/gh-styr][gh-styr]] when available; Kortr follows the
    account's conventions (default branch =trunk=, issues on, wiki off, secret
    scanning on, squash/rebase merges, delete branch on merge).
+
+=maak release= does steps 1 to 5 for a clean tree: =maak release 0.18.0= writes
+the version into =Cargo.toml=, the lock file and the pages that name it, takes
+the notes from the =NEWS.org= entry for that version (writing a stub one when
+the entry is missing), runs =maak check= and =maak check-map=, commits, tags
+v0.18.0, pushes the branch and the tag and opens the release with the notes.
+Write the =NEWS.org= entry first — it is what the release says about itself.
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
 0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0 and 0.17.0
