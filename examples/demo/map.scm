@@ -19,7 +19,15 @@
 ;;; with its 27 oblasts, Crimea and Sevastopol; the British Isles (the 41
 ;;; NUTS regions of the United Kingdom and the three regions of Ireland);
 ;;; and the microstates (Andorra, Liechtenstein, Malta, Monaco, San Marino
-;;; and Vatican City): 326 land provinces and fifteen sea zones.  The NUTS
+;;; and Vatican City): 326 land provinces and twenty-eight sea zones.  The
+;;; sea is cut into the Atlantic, the Norwegian and Barents Seas, the White
+;;; Sea, the North Sea with the Wadden Sea, the Skagerrak, the Kattegat and
+;;; the Kiel Canal, the Baltic Sea with the Gulf of Bothnia, the Gulf of
+;;; Finland and the Gulf of Riga, the Bay of Biscay, the Celtic Sea, the
+;;; English Channel, the Irish Sea, the North Channel and St George's
+;;; Channel, the Mediterranean with the Alboran, Ligurian, Tyrrhenian,
+;;; Adriatic, Ionian and Aegean Seas, and the Black Sea with the Sea of
+;;; Azov.  The NUTS
 ;;; 2021 level-2 regions cover 30 countries, the United Kingdom keeps the
 ;;; 41 level-2 regions of NUTS 2016 (the last release that covers it),
 ;;; the Ukrainian provinces and the three Moldovan development regions
@@ -67,10 +75,15 @@
 ;;; Names are localised: default names are English (`language en`),
 ;;; `own-language` gives endonym languages, and `names` holds translations
 ;;; and exonyms.  Province data is dated: default data describes 2024
-;;; (country, culture, religion, inhabitants, major cities and a nuts2021,
-;;; iso3166 or development-region property); `history` adds inclusive
-;;; Roman (-57..475), medieval (476..1499) and early-modern (1500..1829)
-;;; eras.  Population figures and historical polities are approximate and
+;;; (country, culture, religion, inhabitants, major cities, terrain traits
+;;; and a nuts2021, iso3166 or development-region property); `history`
+;;; adds inclusive Roman (-57..475), medieval (476..1499) and
+;;; early-modern (1500..1829) eras.  Every province carries at least one
+;;; terrain trait, dominant first: land is mountainous, hilly, plateau,
+;;; valley, plain, forest, marsh, swamp, steppe, tundra, desert, volcanic
+;;; or island, and sea is rough, calm, shallow, deep, tidal, icy or reefs.
+;;; Terrain mode colours a province by its first trait.  Population
+;;; figures, terrain and historical polities are approximate and
 ;;; illustrative.
 
 ; --- helpers available to the map program ---
@@ -183,10 +196,16 @@
       #:name "The Atlantic Ocean"
       #:kind 'sea
       #:names '((nl . "De Atlantische Oceaan") (fr . "L'océan Atlantique") (de . "Der Atlantik") (fy . "De Atlantyske Oseaan") (da . "Atlanterhavet") (pl . "Ocean Atlantycki") (es . "El océano Atlántico") (pt . "O Oceano Atlântico") (it . "L'oceano Atlantico") (sv . "Atlanten") (no . "Atlanterhavet") (ga . "An tAigéan Atlantach") (cy . "Yr Iwerydd"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait deep)
+      )
       #:polygons '(
         (0 0 1580 0 1580 4250 0 4250)
         (0 4250 700 4250 700 5150 0 5150)
-        (0 7400 1580 7400 1580 9500 0 9500)
+        (0 7400 1580 7400 1580 8710 0 8710)
+        (0 8710 900 8710 900 9500 0 9500)
       )
     )
     (province-form
@@ -194,6 +213,12 @@
       #:name "The Celtic Sea"
       #:kind 'sea
       #:names '((nl . "De Keltische Zee") (fr . "La mer Celtique") (de . "Die Keltische See") (ga . "An Mhuir Cheltach") (cy . "Môr Celtaidd"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait shallow)
+        '(trait tidal)
+      )
       #:polygons '(
         (0 5150 950 5150 950 5900 0 5900)
       )
@@ -203,6 +228,11 @@
       #:name "The Bay of Biscay"
       #:kind 'sea
       #:names '((nl . "De Golf van Biskaje") (fr . "Le golfe de Gascogne") (de . "Der Golf von Biskaya") (es . "El golfo de Vizcaya"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait deep)
+      )
       #:polygons '(
         (0 5900 1580 5900 1580 7400 0 7400)
       )
@@ -212,8 +242,44 @@
       #:name "The Irish Sea"
       #:kind 'sea
       #:names '((nl . "De Ierse Zee") (fr . "La mer d'Irlande") (de . "Die Irische See") (ga . "Muir Éireann") (cy . "Môr Iwerddon"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait shallow)
+        '(trait tidal)
+      )
       #:polygons '(
-        (700 4250 1580 4250 1580 5150 700 5150)
+        (700 4350 1580 4350 1580 4550 700 4550)
+        (950 4550 1580 4550 1580 5150 950 5150)
+      )
+    )
+    (province-form
+      #:key 'north_channel
+      #:name "The North Channel"
+      #:kind 'sea
+      #:names '((nl . "Het Noorderkanaal") (fr . "Le canal du Nord") (de . "Der Nordkanal") (ga . "An Caol Thuaidh"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait deep)
+        '(trait tidal)
+      )
+      #:polygons '(
+        (700 4250 1580 4250 1580 4350 700 4350)
+      )
+    )
+    (province-form
+      #:key 'st_georges_channel
+      #:name "St George's Channel"
+      #:kind 'sea
+      #:names '((nl . "Het Sint-Georgekanaal") (fr . "Le canal Saint-Georges") (de . "Der St.-Georgs-Kanal") (cy . "Sianel San Siôr") (ga . "Cuan San Seoirse"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait tidal)
+      )
+      #:polygons '(
+        (700 4550 950 4550 950 5150 700 5150)
       )
     )
     (province-form
@@ -221,6 +287,12 @@
       #:name "The English Channel"
       #:kind 'sea
       #:names '((nl . "Het Kanaal") (fr . "La Manche") (de . "Der Ärmelkanal") (cy . "Môr Udd"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait shallow)
+        '(trait tidal)
+      )
       #:polygons '(
         (950 5150 2050 5150 2050 5900 950 5900)
       )
@@ -230,6 +302,12 @@
       #:name "The Norwegian Sea"
       #:kind 'sea
       #:names '((nl . "De Noorse Zee") (fr . "La mer de Norvège") (de . "Das Europäische Nordmeer") (da . "Norskehavet") (no . "Norskehavet") (sv . "Norska havet") (pl . "Morze Norweskie"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait deep)
+        '(trait icy)
+      )
       #:polygons '(
         (1580 0 2980 0 2980 1900 1580 1900)
       )
@@ -239,12 +317,18 @@
       #:name "The North Sea"
       #:kind 'sea
       #:names '((nl . "De Noordzee") (fr . "La Mer du Nord") (de . "Die Nordsee") (fy . "De Noardsee") (da . "Nordsøen") (pl . "Morze Północne") (no . "Nordsjøen") (sv . "Nordsjön"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait shallow)
+        '(trait tidal)
+      )
       #:polygons '(
         (1580 1900 2980 1900 2980 4100 1580 4100)
-        (1580 4100 2350 4100 2350 4800 1580 4800)
-        (1580 4800 2980 4800 2980 5150 1580 5150)
-        (2050 5150 2980 5150 2980 5900 2050 5900)
-        (1580 5900 2980 5900 2980 6900 1580 6900)
+        (1580 4100 2350 4100 2350 5150 1580 5150)
+        (2350 4800 2980 4800 2980 6900 2350 6900)
+        (2050 5150 2350 5150 2350 6900 2050 6900)
+        (1580 5900 2050 5900 2050 6900 1580 6900)
       )
     )
     (province-form
@@ -252,6 +336,12 @@
       #:name "The Wadden Sea"
       #:kind 'sea
       #:names '((nl . "De Waddenzee") (fy . "De Waadsee") (de . "Das Wattenmeer") (da . "Vadehavet"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait tidal)
+      )
       #:polygons '(
         (2350 4100 2980 4100 2980 4800 2350 4800)
       )
@@ -261,8 +351,29 @@
       #:name "The Skagerrak"
       #:kind 'sea
       #:names '((nl . "Het Skagerrak") (fr . "Le Skagerrak") (de . "Das Skagerrak") (da . "Skagerrak") (no . "Skagerrak") (sv . "Skagerrak"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait deep)
+        '(trait tidal)
+      )
       #:polygons '(
-        (2980 3300 3600 3300 3600 3900 2980 3900)
+        (2980 3300 3320 3300 3320 3900 2980 3900)
+      )
+    )
+    (province-form
+      #:key 'kattegat
+      #:name "The Kattegat"
+      #:kind 'sea
+      #:names '((nl . "Het Kattegat") (fr . "Le Kattegat") (de . "Das Kattegat") (da . "Kattegat") (sv . "Kattegatt"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait tidal)
+      )
+      #:polygons '(
+        (3320 3300 3600 3300 3600 4350 3320 4350)
       )
     )
     (province-form
@@ -270,6 +381,11 @@
       #:name "The Kiel Canal"
       #:kind 'sea
       #:names '((de . "Der Nord-Ostsee-Kanal") (nl . "Het Kielerkanaal") (fr . "Le canal de Kiel") (da . "Kielerkanalen"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+      )
       #:polygons '(
         (2980 4350 3320 4350 3320 4550 2980 4550)
       )
@@ -279,12 +395,67 @@
       #:name "The Baltic Sea"
       #:kind 'sea
       #:names '((nl . "De Oostzee") (fr . "La Mer Baltique") (de . "Die Ostsee") (da . "Østersøen") (fy . "De Eastsee") (pl . "Morze Bałtyckie") (sv . "Östersjön") (fi . "Itämeri"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait icy)
+      )
       #:polygons '(
-        (2980 0 5480 0 5480 3300 2980 3300)
-        (3600 3300 5480 3300 5480 3900 3600 3900)
-        (2980 3900 5480 3900 5480 4350 2980 4350)
-        (3320 4350 5480 4350 5480 4550 3320 4550)
-        (2980 4550 5480 4550 5480 6900 2980 6900)
+        (2980 0 5480 0 5480 1490 2980 1490)
+        (2980 1490 4430 1490 4430 3300 2980 3300)
+        (4430 2820 5050 2820 5050 6600 4430 6600)
+        (3600 3300 4430 3300 4430 6600 3600 6600)
+        (2980 3900 3320 3900 3320 4350 2980 4350)
+        (5050 3900 5480 3900 5480 6900 5050 6900)
+        (3320 4350 3600 4350 3600 6900 3320 6900)
+        (2980 4550 3320 4550 3320 6900 2980 6900)
+        (4750 6600 5050 6600 5050 6900 4750 6900)
+      )
+    )
+    (province-form
+      #:key 'gulf_of_bothnia
+      #:name "The Gulf of Bothnia"
+      #:kind 'sea
+      #:names '((nl . "De Botnische Golf") (fr . "Le golfe de Botnie") (de . "Der Bottnische Meerbusen") (sv . "Bottniska viken") (fi . "Pohjanlahti"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait icy)
+      )
+      #:polygons '(
+        (4430 1490 5480 1490 5480 2820 4430 2820)
+      )
+    )
+    (province-form
+      #:key 'gulf_of_finland
+      #:name "The Gulf of Finland"
+      #:kind 'sea
+      #:names '((nl . "De Finse Golf") (fr . "Le golfe de Finlande") (de . "Der Finnische Meerbusen") (sv . "Finska viken") (fi . "Suomenlahti"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait icy)
+      )
+      #:polygons '(
+        (5050 2820 5480 2820 5480 3300 5050 3300)
+      )
+    )
+    (province-form
+      #:key 'gulf_of_riga
+      #:name "The Gulf of Riga"
+      #:kind 'sea
+      #:names '((nl . "De Golf van Riga") (fr . "Le golfe de Riga") (de . "Der Rigaer Meerbusen") (fi . "Riianlahti") (sv . "Rigabukten"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait icy)
+      )
+      #:polygons '(
+        (5050 3300 5480 3300 5480 3900 5050 3900)
       )
     )
     (province-form
@@ -292,17 +463,85 @@
       #:name "The Barents Sea"
       #:kind 'sea
       #:names '((nl . "De Barentszzee") (fr . "La mer de Barents") (de . "Die Barentssee") (pl . "Morze Barentsa") (no . "Barentshavet") (fi . "Barentsinmeri"))
+      #:data
+      (list
+        '(trait rough)
+        '(trait deep)
+        '(trait icy)
+      )
       #:polygons '(
-        (5480 0 8080 0 8080 1900 5480 1900)
+        (5480 0 6850 0 6850 1900 5480 1900)
       )
     )
     (province-form
-      #:key 'black_sea
-      #:name "The Black Sea"
+      #:key 'white_sea
+      #:name "The White Sea"
       #:kind 'sea
-      #:names '((nl . "De Zwarte Zee") (fr . "La mer Noire") (de . "Das Schwarze Meer") (pl . "Morze Czarne") (sv . "Svarta havet"))
+      #:names '((nl . "De Witte Zee") (fr . "La mer Blanche") (de . "Das Weiße Meer") (fi . "Vienanmeri") (sv . "Vita havet"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait icy)
+        '(trait shallow)
+      )
       #:polygons '(
-        (5480 1900 8080 1900 8080 7600 5480 7600)
+        (6850 0 8080 0 8080 1900 6850 1900)
+      )
+    )
+    (province-form
+      #:key 'ligurian_sea
+      #:name "The Ligurian Sea"
+      #:kind 'sea
+      #:names '((nl . "De Ligurische Zee") (fr . "La mer Ligure") (de . "Das Ligurische Meer") (it . "Il mar Ligure"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait deep)
+      )
+      #:polygons '(
+        (3180 6900 3600 6900 3600 7180 3180 7180)
+      )
+    )
+    (province-form
+      #:key 'tyrrhenian_sea
+      #:name "The Tyrrhenian Sea"
+      #:kind 'sea
+      #:names '((nl . "De Tyrreense Zee") (fr . "La mer Tyrrhénienne") (de . "Das Tyrrhenische Meer") (it . "Il mar Tirreno"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait deep)
+      )
+      #:polygons '(
+        (3180 7180 3600 7180 3600 8380 3180 8380)
+      )
+    )
+    (province-form
+      #:key 'adriatic_sea
+      #:name "The Adriatic Sea"
+      #:kind 'sea
+      #:names '((nl . "De Adriatische Zee") (fr . "La mer Adriatique") (de . "Die Adria") (it . "Il mare Adriatico") (hr . "Jadransko more"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+      )
+      #:polygons '(
+        (3600 6600 4750 6600 4750 7900 3600 7900)
+      )
+    )
+    (province-form
+      #:key 'ionian_sea
+      #:name "The Ionian Sea"
+      #:kind 'sea
+      #:names '((nl . "De Ionische Zee") (fr . "La mer Ionienne") (de . "Das Ionische Meer") (it . "Il mar Ionio"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait deep)
+      )
+      #:polygons '(
+        (4200 7900 5130 7900 5130 8900 4200 8900)
       )
     )
     (province-form
@@ -310,8 +549,32 @@
       #:name "The Mediterranean Sea"
       #:kind 'sea
       #:names '((nl . "De Middellandse Zee") (fr . "La mer Méditerranée") (de . "Das Mittelmeer") (da . "Middelhavet") (pl . "Morze Śródziemne") (es . "El mar Mediterráneo") (pt . "O mar Mediterrâneo") (it . "Il mar Mediterraneo") (sv . "Medelhavet"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait deep)
+      )
       #:polygons '(
-        (1580 6900 5480 6900 5480 9500 1580 9500)
+        (1580 6900 3180 6900 3180 9500 1580 9500)
+        (4750 6900 5480 6900 5480 7900 4750 7900)
+        (3600 7900 4200 7900 4200 9500 3600 9500)
+        (5130 7900 5480 7900 5480 9500 5130 9500)
+        (3180 8380 3600 8380 3600 9500 3180 9500)
+        (4200 8900 5130 8900 5130 9500 4200 9500)
+      )
+    )
+    (province-form
+      #:key 'alboran_sea
+      #:name "The Alboran Sea"
+      #:kind 'sea
+      #:names '((nl . "De Alboránzee") (fr . "La mer d'Alboran") (de . "Das Alborán-Meer") (es . "El mar de Alborán"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait deep)
+      )
+      #:polygons '(
+        (900 8710 1580 8710 1580 9500 900 9500)
       )
     )
     (province-form
@@ -319,8 +582,46 @@
       #:name "The Aegean Sea"
       #:kind 'sea
       #:names '((nl . "De Egeïsche Zee") (fr . "La mer Égée") (de . "Die Ägäis") (pl . "Morze Egejskie"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait reefs)
+      )
       #:polygons '(
         (5480 7600 8080 7600 8080 9500 5480 9500)
+      )
+    )
+    (province-form
+      #:key 'sea_of_azov
+      #:name "The Sea of Azov"
+      #:kind 'sea
+      #:names '((nl . "De Zee van Azov") (fr . "La mer d'Azov") (de . "Das Asowsche Meer"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait shallow)
+        '(trait icy)
+      )
+      #:polygons '(
+        (7100 6200 7900 6200 7900 6780 7100 6780)
+      )
+    )
+    (province-form
+      #:key 'black_sea
+      #:name "The Black Sea"
+      #:kind 'sea
+      #:names '((nl . "De Zwarte Zee") (fr . "La mer Noire") (de . "Das Schwarze Meer") (pl . "Morze Czarne") (sv . "Svarta havet"))
+      #:data
+      (list
+        '(trait calm)
+        '(trait deep)
+        '(trait icy)
+      )
+      #:polygons '(
+        (5480 1900 8080 1900 8080 6200 5480 6200)
+        (5480 6200 7100 6200 7100 7600 5480 7600)
+        (7900 6200 8080 6200 8080 7600 7900 7600)
+        (7100 6780 7900 6780 7900 7600 7100 7600)
       )
     )
     (province-form
@@ -335,6 +636,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 596000)
+        '(trait marsh)
+        '(trait plain)
         '(property nuts2021 NL11)
         (division-list
           #:kind 'municipality
@@ -420,6 +723,8 @@
         '(culture frisian)
         '(religion secular)
         '(inhabitants 660000)
+        '(trait marsh)
+        '(trait plain)
         '(property nuts2021 NL12)
         (division-list
           #:kind 'municipality
@@ -510,6 +815,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 502000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 NL13)
         (division-list
           #:kind 'municipality
@@ -592,6 +899,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 1184000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 NL21)
         (division-list
           #:kind 'municipality
@@ -676,6 +985,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 444000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 NL23)
         (division-list
           #:kind 'municipality
@@ -762,6 +1073,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 2134000)
+        '(trait forest)
+        '(trait hilly)
         '(property nuts2021 NL22)
         (division-list
           #:kind 'municipality
@@ -845,6 +1158,7 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 1388000)
+        '(trait plain)
         '(property nuts2021 NL31)
         (division-list
           #:kind 'municipality
@@ -927,6 +1241,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 2976000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 NL32)
         (division-list
           #:kind 'municipality
@@ -1010,6 +1326,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 3805000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 NL33)
         (division-list
           #:kind 'municipality
@@ -1093,6 +1411,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 391000)
+        '(trait marsh)
+        '(trait island)
         '(property nuts2021 NL34)
         (division-list
           #:kind 'municipality
@@ -1177,6 +1497,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 2626000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 NL41)
         (division-list
           #:kind 'municipality
@@ -1262,6 +1584,8 @@
         '(culture dutch)
         '(religion secular)
         '(inhabitants 1128000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 NL42)
         (division-list
           #:kind 'municipality
@@ -1344,6 +1668,7 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1926000)
+        '(trait plain)
         '(property nuts2021 BE21)
         (division-list
           #:kind 'municipality
@@ -1429,6 +1754,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 897000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 BE22)
         (division-list
           #:kind 'municipality
@@ -1513,6 +1840,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1572000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 BE23)
         (division-list
           #:kind 'municipality
@@ -1599,6 +1928,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1196000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 BE24)
         (division-list
           #:kind 'municipality
@@ -1688,6 +2019,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1226000)
+        '(trait marsh)
+        '(trait plain)
         '(property nuts2021 BE25)
         (division-list
           #:kind 'municipality
@@ -1774,6 +2107,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 414000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 BE31)
         (division-list
           #:kind 'municipality
@@ -1857,6 +2192,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1360000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 BE32)
         (division-list
           #:kind 'municipality
@@ -1942,6 +2279,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1119000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 BE33)
         (division-list
           #:kind 'municipality
@@ -2025,6 +2364,8 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 297000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 BE34)
         (division-list
           #:kind 'municipality
@@ -2109,6 +2450,9 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 503000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 BE35)
         (division-list
           #:kind 'municipality
@@ -2192,6 +2536,7 @@
         '(culture belgian)
         '(religion secular)
         '(inhabitants 1270000)
+        '(trait plain)
         '(property nuts2021 BE10)
         (division-list
           #:kind 'municipality
@@ -2277,6 +2622,8 @@
         '(culture luxembourgish)
         '(religion secular)
         '(inhabitants 660000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 LU00)
         (division-list
           #:kind 'municipality
@@ -2360,6 +2707,7 @@
         '(culture danish)
         '(religion secular)
         '(inhabitants 1870000)
+        '(trait plain)
         '(property nuts2021 DK01)
         (division-list
           #:kind 'municipality
@@ -2451,6 +2799,8 @@
         '(culture danish)
         '(religion secular)
         '(inhabitants 840000)
+        '(trait plain)
+        '(trait island)
         '(property nuts2021 DK02)
         (division-list
           #:kind 'municipality
@@ -2554,6 +2904,9 @@
         '(culture danish)
         '(religion secular)
         '(inhabitants 1230000)
+        '(trait marsh)
+        '(trait plain)
+        '(trait island)
         '(property nuts2021 DK03)
         (division-list
           #:kind 'municipality
@@ -2668,6 +3021,9 @@
         '(culture danish)
         '(religion secular)
         '(inhabitants 1330000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DK04)
         (division-list
           #:kind 'municipality
@@ -2763,6 +3119,8 @@
         '(culture danish)
         '(religion secular)
         '(inhabitants 590000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 DK05)
         (division-list
           #:kind 'municipality
@@ -2851,6 +3209,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2750000)
+        '(trait marsh)
+        '(trait plain)
         '(property nuts2021 DE94)
         (division-list
           #:kind 'municipality
@@ -2942,6 +3302,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2930000)
+        '(trait marsh)
+        '(trait plain)
         '(property nuts2021 DEF0)
         (division-list
           #:kind 'municipality
@@ -3046,6 +3408,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DE60)
         (division-list
           #:kind 'municipality
@@ -3130,6 +3494,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1740000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 DE93)
         (division-list
           #:kind 'municipality
@@ -3215,6 +3581,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2170000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 DE92)
         (division-list
           #:kind 'municipality
@@ -3298,6 +3666,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE91)
         (division-list
           #:kind 'municipality
@@ -3381,6 +3752,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 685000)
+        '(trait marsh)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DE50)
         (division-list
           #:kind 'municipality
@@ -3465,6 +3839,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1610000)
+        '(trait plain)
+        '(trait marsh)
+        '(trait island)
         '(property nuts2021 DE80)
         (division-list
           #:kind 'municipality
@@ -3558,6 +3935,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2570000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 DE40)
         (division-list
           #:kind 'municipality
@@ -3645,6 +4024,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 3870000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DE30)
         (division-list
           #:kind 'municipality
@@ -3727,6 +4108,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2180000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DEE0)
         (division-list
           #:kind 'municipality
@@ -3809,6 +4192,7 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1070000)
+        '(trait plain)
         '(property nuts2021 DED5)
         (division-list
           #:kind 'municipality
@@ -3894,6 +4278,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 DED2)
         (division-list
           #:kind 'municipality
@@ -3978,6 +4364,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1090000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DED4)
         (division-list
           #:kind 'municipality
@@ -4063,6 +4451,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2120000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DEG0)
         (division-list
           #:kind 'municipality
@@ -4145,6 +4535,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 5220000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DEA1)
         (division-list
           #:kind 'municipality
@@ -4227,6 +4619,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 4530000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DEA2)
         (division-list
           #:kind 'municipality
@@ -4311,6 +4705,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 3590000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DEA5)
         (division-list
           #:kind 'municipality
@@ -4393,6 +4789,7 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2630000)
+        '(trait plain)
         '(property nuts2021 DEA3)
         (division-list
           #:kind 'municipality
@@ -4475,6 +4872,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2070000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DEA4)
         (division-list
           #:kind 'municipality
@@ -4557,6 +4956,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1220000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE73)
         (division-list
           #:kind 'municipality
@@ -4639,6 +5040,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1050000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE72)
         (division-list
           #:kind 'municipality
@@ -4721,6 +5124,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 4050000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 DE71)
         (division-list
           #:kind 'municipality
@@ -4804,6 +5209,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2070000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 DEB3)
         (division-list
           #:kind 'municipality
@@ -4887,6 +5295,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1530000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 DEB1)
         (division-list
           #:kind 'municipality
@@ -4970,6 +5381,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 550000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 DEB2)
         (division-list
           #:kind 'municipality
@@ -5053,6 +5467,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 990000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DEC0)
         (division-list
           #:kind 'municipality
@@ -5135,6 +5551,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2806000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DE12)
         (division-list
           #:kind 'municipality
@@ -5220,6 +5638,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 4159000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 DE11)
         (division-list
           #:kind 'municipality
@@ -5303,6 +5723,9 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 2264000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE13)
         (division-list
           #:kind 'municipality
@@ -5389,6 +5812,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1854000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE14)
         (division-list
           #:kind 'municipality
@@ -5475,6 +5900,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1910000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE27)
         (division-list
           #:kind 'municipality
@@ -5557,6 +5984,7 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1780000)
+        '(trait hilly)
         '(property nuts2021 DE25)
         (division-list
           #:kind 'municipality
@@ -5643,6 +6071,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1320000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 DE26)
         (division-list
           #:kind 'municipality
@@ -5726,6 +6156,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1060000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE24)
         (division-list
           #:kind 'municipality
@@ -5808,6 +6240,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1120000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 DE23)
         (division-list
           #:kind 'municipality
@@ -5890,6 +6324,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 1240000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 DE22)
         (division-list
           #:kind 'municipality
@@ -5972,6 +6408,8 @@
         '(culture german)
         '(religion secular)
         '(inhabitants 4720000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 DE21)
         (division-list
           #:kind 'municipality
@@ -6055,6 +6493,9 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 1660000)
+        '(trait plain)
+        '(trait marsh)
+        '(trait island)
         '(property nuts2021 PL42)
         (division-list
           #:kind 'municipality
@@ -6141,6 +6582,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 980000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 PL43)
         (division-list
           #:kind 'municipality
@@ -6226,6 +6669,7 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 3500000)
+        '(trait plain)
         '(property nuts2021 PL41)
         (division-list
           #:kind 'municipality
@@ -6310,6 +6754,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2020000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 PL61)
         (division-list
           #:kind 'municipality
@@ -6399,6 +6845,9 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2360000)
+        '(trait plain)
+        '(trait marsh)
+        '(trait island)
         '(property nuts2021 PL63)
         (division-list
           #:kind 'municipality
@@ -6487,6 +6936,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 1390000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 PL62)
         (division-list
           #:kind 'municipality
@@ -6579,6 +7030,9 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 1150000)
+        '(trait plain)
+        '(trait marsh)
+        '(trait forest)
         '(property nuts2021 PL84)
         (division-list
           #:kind 'municipality
@@ -6663,6 +7117,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 3110000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 PL91)
         (division-list
           #:kind 'municipality
@@ -6750,6 +7206,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2420000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 PL92)
         (division-list
           #:kind 'municipality
@@ -6838,6 +7296,7 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2390000)
+        '(trait plain)
         '(property nuts2021 PL71)
         (division-list
           #:kind 'municipality
@@ -6921,6 +7380,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2050000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 PL81)
         (division-list
           #:kind 'municipality
@@ -7003,6 +7464,9 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2900000)
+        '(trait plain)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 PL51)
         (division-list
           #:kind 'municipality
@@ -7086,6 +7550,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 940000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 PL52)
         (division-list
           #:kind 'municipality
@@ -7171,6 +7637,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 4280000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 PL22)
         (division-list
           #:kind 'municipality
@@ -7257,6 +7725,9 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 3430000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 PL21)
         (division-list
           #:kind 'municipality
@@ -7344,6 +7815,8 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 1180000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 PL72)
         (division-list
           #:kind 'municipality
@@ -7426,6 +7899,9 @@
         '(culture polish)
         '(religion secular)
         '(inhabitants 2090000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 PL82)
         (division-list
           #:kind 'municipality
@@ -7508,6 +7984,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 12300000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 FR10)
         (division-list
           #:kind 'municipality
@@ -7590,6 +8068,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 2570000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 FRB0)
         (division-list
           #:kind 'municipality
@@ -7672,6 +8152,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1610000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 FRC1)
         (division-list
           #:kind 'municipality
@@ -7754,6 +8236,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1170000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 FRC2)
         (division-list
           #:kind 'municipality
@@ -7836,6 +8320,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1470000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 FRD1)
         (division-list
           #:kind 'municipality
@@ -7919,6 +8405,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1840000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 FRD2)
         (division-list
           #:kind 'municipality
@@ -8004,6 +8493,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 4060000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 FRE1)
         (division-list
           #:kind 'municipality
@@ -8086,6 +8577,7 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1930000)
+        '(trait plain)
         '(property nuts2021 FRE2)
         (division-list
           #:kind 'municipality
@@ -8169,6 +8661,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1880000)
+        '(trait plain)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 FRF1)
         (division-list
           #:kind 'municipality
@@ -8251,6 +8746,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1330000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 FRF2)
         (division-list
           #:kind 'municipality
@@ -8333,6 +8830,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 2340000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 FRF3)
         (division-list
           #:kind 'municipality
@@ -8415,6 +8915,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 3660000)
+        '(trait plain)
+        '(trait valley)
+        '(trait marsh)
         '(property nuts2021 FRG0)
         (division-list
           #:kind 'municipality
@@ -8499,6 +9002,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 3340000)
+        '(trait hilly)
+        '(trait island)
+        '(trait marsh)
         '(property nuts2021 FRH0)
         (division-list
           #:kind 'municipality
@@ -8595,6 +9101,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 3300000)
+        '(trait plain)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 FRI1)
         (division-list
           #:kind 'municipality
@@ -8682,6 +9191,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 740000)
+        '(trait hilly)
+        '(trait plateau)
+        '(trait forest)
         '(property nuts2021 FRI2)
         (division-list
           #:kind 'municipality
@@ -8764,6 +9276,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1790000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 FRI3)
         (division-list
           #:kind 'municipality
@@ -8850,6 +9364,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 2820000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 FRJ1)
         (division-list
           #:kind 'municipality
@@ -8935,6 +9451,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 2950000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 FRJ2)
         (division-list
           #:kind 'municipality
@@ -9018,6 +9537,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 1350000)
+        '(trait mountainous)
+        '(trait volcanic)
+        '(trait valley)
         '(property nuts2021 FRK1)
         (division-list
           #:kind 'municipality
@@ -9100,6 +9622,8 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 6400000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 FRK2)
         (division-list
           #:kind 'municipality
@@ -9185,6 +9709,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 5020000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait island)
         '(property nuts2021 FRL0)
         (division-list
           #:kind 'municipality
@@ -9277,6 +9804,9 @@
         '(culture french)
         '(religion secular)
         '(inhabitants 340000)
+        '(trait mountainous)
+        '(trait island)
+        '(trait forest)
         '(property nuts2021 FRM0)
         (division-list
           #:kind 'municipality
@@ -9361,6 +9891,8 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 CH01)
         (division-list
           #:kind 'municipality
@@ -9448,6 +9980,9 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 1850000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 CH02)
         (division-list
           #:kind 'municipality
@@ -9537,6 +10072,8 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 1150000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 CH03)
         (division-list
           #:kind 'municipality
@@ -9620,6 +10157,8 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 1550000)
+        '(trait hilly)
+        '(trait plateau)
         '(property nuts2021 CH04)
         (division-list
           #:kind 'municipality
@@ -9702,6 +10241,8 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 1150000)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 CH05)
         (division-list
           #:kind 'municipality
@@ -9785,6 +10326,8 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 800000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 CH06)
         (division-list
           #:kind 'municipality
@@ -9867,6 +10410,9 @@
         '(culture swiss)
         '(religion secular)
         '(inhabitants 350000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 CH07)
         (division-list
           #:kind 'municipality
@@ -9952,6 +10498,8 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 290000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 AT11)
         (division-list
           #:kind 'municipality
@@ -10034,6 +10582,9 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 1690000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 AT12)
         (division-list
           #:kind 'municipality
@@ -10119,6 +10670,8 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 1930000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 AT13)
         (division-list
           #:kind 'municipality
@@ -10201,6 +10754,9 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 560000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 AT21)
         (division-list
           #:kind 'municipality
@@ -10283,6 +10839,9 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 1250000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 AT22)
         (division-list
           #:kind 'municipality
@@ -10365,6 +10924,9 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 1480000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 AT31)
         (division-list
           #:kind 'municipality
@@ -10447,6 +11009,8 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 560000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 AT32)
         (division-list
           #:kind 'municipality
@@ -10529,6 +11093,9 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 760000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 AT33)
         (division-list
           #:kind 'municipality
@@ -10612,6 +11179,8 @@
         '(culture austrian)
         '(religion secular)
         '(inhabitants 400000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 AT34)
         (division-list
           #:kind 'municipality
@@ -10694,6 +11263,8 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1300000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 CZ01)
         (division-list
           #:kind 'municipality
@@ -10776,6 +11347,9 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 CZ02)
         (division-list
           #:kind 'municipality
@@ -10861,6 +11435,8 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1220000)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 CZ03)
         (division-list
           #:kind 'municipality
@@ -10943,6 +11519,9 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1120000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 CZ04)
         (division-list
           #:kind 'municipality
@@ -11025,6 +11604,9 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1500000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 CZ05)
         (division-list
           #:kind 'municipality
@@ -11107,6 +11689,8 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1700000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 CZ06)
         (division-list
           #:kind 'municipality
@@ -11189,6 +11773,8 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 CZ07)
         (division-list
           #:kind 'municipality
@@ -11271,6 +11857,9 @@
         '(culture czech)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 CZ08)
         (division-list
           #:kind 'municipality
@@ -11353,6 +11942,9 @@
         '(culture slovak)
         '(religion secular)
         '(inhabitants 720000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 SK01)
         (division-list
           #:kind 'municipality
@@ -11435,6 +12027,8 @@
         '(culture slovak)
         '(religion secular)
         '(inhabitants 1850000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 SK02)
         (division-list
           #:kind 'municipality
@@ -11517,6 +12111,9 @@
         '(culture slovak)
         '(religion secular)
         '(inhabitants 1350000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 SK03)
         (division-list
           #:kind 'municipality
@@ -11599,6 +12196,9 @@
         '(culture slovak)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 SK04)
         (division-list
           #:kind 'municipality
@@ -11681,6 +12281,8 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 1750000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 HU11)
         (division-list
           #:kind 'municipality
@@ -11763,6 +12365,8 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 1250000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 HU12)
         (division-list
           #:kind 'municipality
@@ -11848,6 +12452,9 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 1060000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait plain)
         '(property nuts2021 HU21)
         (division-list
           #:kind 'municipality
@@ -11930,6 +12537,9 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 990000)
+        '(trait plain)
+        '(trait forest)
+        '(trait hilly)
         '(property nuts2021 HU22)
         (division-list
           #:kind 'municipality
@@ -12012,6 +12622,8 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 940000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 HU23)
         (division-list
           #:kind 'municipality
@@ -12098,6 +12710,9 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 1130000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 HU31)
         (division-list
           #:kind 'municipality
@@ -12180,6 +12795,8 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 1490000)
+        '(trait plain)
+        '(trait steppe)
         '(property nuts2021 HU32)
         (division-list
           #:kind 'municipality
@@ -12262,6 +12879,8 @@
         '(culture hungarian)
         '(religion secular)
         '(inhabitants 1270000)
+        '(trait plain)
+        '(trait steppe)
         '(property nuts2021 HU33)
         (division-list
           #:kind 'municipality
@@ -12344,6 +12963,9 @@
         '(culture slovenian)
         '(religion secular)
         '(inhabitants 1090000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 SI03)
         (division-list
           #:kind 'municipality
@@ -12426,6 +13048,9 @@
         '(culture slovenian)
         '(religion secular)
         '(inhabitants 930000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 SI04)
         (division-list
           #:kind 'municipality
@@ -12508,6 +13133,8 @@
         '(culture croatian)
         '(religion secular)
         '(inhabitants 770000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 HR05)
         (division-list
           #:kind 'municipality
@@ -12590,6 +13217,8 @@
         '(culture croatian)
         '(religion secular)
         '(inhabitants 1100000)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 HR06)
         (division-list
           #:kind 'municipality
@@ -12677,6 +13306,9 @@
         '(culture croatian)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait plain)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 HR02)
         (division-list
           #:kind 'municipality
@@ -12759,6 +13391,9 @@
         '(culture croatian)
         '(religion secular)
         '(inhabitants 1500000)
+        '(trait island)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 HR03)
         (division-list
           #:kind 'municipality
@@ -12932,6 +13567,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 4340000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait plain)
         '(property nuts2021 ITC1)
         (division-list
           #:kind 'municipality
@@ -13014,6 +13652,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 126000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 ITC2)
         (division-list
           #:kind 'municipality
@@ -13096,6 +13737,8 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 1550000)
+        '(trait hilly)
+        '(trait mountainous)
         '(property nuts2021 ITC3)
         (division-list
           #:kind 'municipality
@@ -13178,6 +13821,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 10000000)
+        '(trait plain)
+        '(trait valley)
+        '(trait mountainous)
         '(property nuts2021 ITC4)
         (division-list
           #:kind 'municipality
@@ -13261,6 +13907,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 530000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 ITH1)
         (division-list
           #:kind 'municipality
@@ -13343,6 +13992,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 540000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 ITH2)
         (division-list
           #:kind 'municipality
@@ -13425,6 +14077,10 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 4900000)
+        '(trait plain)
+        '(trait valley)
+        '(trait marsh)
+        '(trait mountainous)
         '(property nuts2021 ITH3)
         (division-list
           #:kind 'municipality
@@ -13516,6 +14172,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 1210000)
+        '(trait plain)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 ITH4)
         (division-list
           #:kind 'municipality
@@ -13604,6 +14263,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 4460000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 ITH5)
         (division-list
           #:kind 'municipality
@@ -13689,6 +14351,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 3700000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait island)
         '(property nuts2021 ITI1)
         (division-list
           #:kind 'municipality
@@ -13780,6 +14445,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 860000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 ITI2)
         (division-list
           #:kind 'municipality
@@ -13863,6 +14531,8 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 1500000)
+        '(trait hilly)
+        '(trait mountainous)
         '(property nuts2021 ITI3)
         (division-list
           #:kind 'municipality
@@ -13948,6 +14618,10 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 5700000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait volcanic)
+        '(trait island)
         '(property nuts2021 ITI4)
         (division-list
           #:kind 'municipality
@@ -14039,6 +14713,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 1270000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 ITF1)
         (division-list
           #:kind 'municipality
@@ -14121,6 +14798,8 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 290000)
+        '(trait hilly)
+        '(trait mountainous)
         '(property nuts2021 ITF2)
         (division-list
           #:kind 'municipality
@@ -14203,6 +14882,10 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 5600000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait volcanic)
+        '(trait island)
         '(property nuts2021 ITF3)
         (division-list
           #:kind 'municipality
@@ -14288,6 +14971,8 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 3900000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 ITF4)
         (division-list
           #:kind 'municipality
@@ -14373,6 +15058,8 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 540000)
+        '(trait hilly)
+        '(trait mountainous)
         '(property nuts2021 ITF5)
         (division-list
           #:kind 'municipality
@@ -14455,6 +15142,9 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 1850000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 ITF6)
         (division-list
           #:kind 'municipality
@@ -14537,6 +15227,10 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 4800000)
+        '(trait island)
+        '(trait hilly)
+        '(trait volcanic)
+        '(trait plain)
         '(property nuts2021 ITG1)
         (division-list
           #:kind 'municipality
@@ -14635,6 +15329,10 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait island)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait forest)
         '(property nuts2021 ITG2)
         (division-list
           #:kind 'municipality
@@ -14731,6 +15429,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 2700000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 ES11)
         (division-list
           #:kind 'municipality
@@ -14821,6 +15522,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 1010000)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 ES12)
         (division-list
           #:kind 'municipality
@@ -14903,6 +15606,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 590000)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 ES13)
         (division-list
           #:kind 'municipality
@@ -14986,6 +15691,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 2200000)
+        '(trait hilly)
+        '(trait mountainous)
         '(property nuts2021 ES21)
         (division-list
           #:kind 'municipality
@@ -15072,6 +15779,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 660000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 ES22)
         (division-list
           #:kind 'municipality
@@ -15156,6 +15866,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 320000)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 ES23)
         (division-list
           #:kind 'municipality
@@ -15242,6 +15954,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 1330000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait steppe)
         '(property nuts2021 ES24)
         (division-list
           #:kind 'municipality
@@ -15328,6 +16043,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 6700000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 ES30)
         (division-list
           #:kind 'municipality
@@ -15414,6 +16131,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 2400000)
+        '(trait plain)
+        '(trait plateau)
         '(property nuts2021 ES41)
         (division-list
           #:kind 'municipality
@@ -15502,6 +16221,8 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 2050000)
+        '(trait plain)
+        '(trait plateau)
         '(property nuts2021 ES42)
         (division-list
           #:kind 'municipality
@@ -15588,6 +16309,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 1050000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 ES43)
         (division-list
           #:kind 'municipality
@@ -15672,6 +16396,10 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 7680000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 ES51)
         (division-list
           #:kind 'municipality
@@ -15756,6 +16484,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 5000000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait marsh)
         '(property nuts2021 ES52)
         (division-list
           #:kind 'municipality
@@ -15839,6 +16570,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 1190000)
+        '(trait island)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 ES53)
         (division-list
           #:kind 'municipality
@@ -15932,6 +16666,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 8500000)
+        '(trait plain)
+        '(trait valley)
+        '(trait mountainous)
         '(property nuts2021 ES61)
         (division-list
           #:kind 'municipality
@@ -16015,6 +16752,9 @@
         '(culture spanish)
         '(religion secular)
         '(inhabitants 1500000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait steppe)
         '(property nuts2021 ES62)
         (division-list
           #:kind 'municipality
@@ -16100,6 +16840,10 @@
         '(culture portuguese)
         '(religion secular)
         '(inhabitants 3600000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 PT11)
         (division-list
           #:kind 'municipality
@@ -16183,6 +16927,9 @@
         '(culture portuguese)
         '(religion secular)
         '(inhabitants 2200000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait forest)
         '(property nuts2021 PT16)
         (division-list
           #:kind 'municipality
@@ -16269,6 +17016,8 @@
         '(culture portuguese)
         '(religion secular)
         '(inhabitants 2900000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 PT17)
         (division-list
           #:kind 'municipality
@@ -16352,6 +17101,8 @@
         '(culture portuguese)
         '(religion secular)
         '(inhabitants 700000)
+        '(trait plain)
+        '(trait plateau)
         '(property nuts2021 PT18)
         (division-list
           #:kind 'municipality
@@ -16434,6 +17185,8 @@
         '(culture portuguese)
         '(religion secular)
         '(inhabitants 470000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 PT15)
         (division-list
           #:kind 'municipality
@@ -16519,6 +17272,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 2400000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait island)
         '(property nuts2021 SE11)
         (division-list
           #:kind 'municipality
@@ -16714,6 +17470,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 1750000)
+        '(trait plain)
+        '(trait forest)
+        '(trait hilly)
         '(property nuts2021 SE12)
         (division-list
           #:kind 'municipality
@@ -16859,6 +17618,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 850000)
+        '(trait forest)
+        '(trait hilly)
+        '(trait island)
         '(property nuts2021 SE21)
         (division-list
           #:kind 'municipality
@@ -16983,6 +17745,8 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 SE22)
         (division-list
           #:kind 'municipality
@@ -17082,6 +17846,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 2100000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait island)
         '(property nuts2021 SE23)
         (division-list
           #:kind 'municipality
@@ -17230,6 +17997,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 850000)
+        '(trait mountainous)
+        '(trait forest)
+        '(trait hilly)
         '(property nuts2021 SE31)
         (division-list
           #:kind 'municipality
@@ -17348,6 +18118,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 380000)
+        '(trait forest)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 SE32)
         (division-list
           #:kind 'municipality
@@ -17466,6 +18239,9 @@
         '(culture swedish)
         '(religion secular)
         '(inhabitants 530000)
+        '(trait mountainous)
+        '(trait forest)
+        '(trait tundra)
         '(property nuts2021 SE33)
         (division-list
           #:kind 'municipality
@@ -17680,6 +18456,9 @@
         '(culture norwegian)
         '(religion secular)
         '(inhabitants 2500000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 NO08)
         (division-list
           #:kind 'municipality
@@ -17787,6 +18566,9 @@
         '(culture norwegian)
         '(religion secular)
         '(inhabitants 370000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 NO02)
         (division-list
           #:kind 'municipality
@@ -17871,6 +18653,9 @@
         '(culture norwegian)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait island)
         '(property nuts2021 NO09)
         (division-list
           #:kind 'municipality
@@ -18000,6 +18785,9 @@
         '(culture norwegian)
         '(religion secular)
         '(inhabitants 1500000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 NO0A)
         (division-list
           #:kind 'municipality
@@ -18328,6 +19116,10 @@
         '(culture norwegian)
         '(religion secular)
         '(inhabitants 480000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 NO06)
         (division-list
           #:kind 'municipality
@@ -18529,6 +19321,9 @@
         '(culture norwegian)
         '(religion secular)
         '(inhabitants 490000)
+        '(trait mountainous)
+        '(trait tundra)
+        '(trait island)
         '(property nuts2021 NO07)
         (division-list
           #:kind 'municipality
@@ -19000,6 +19795,9 @@
         '(culture finnish)
         '(religion secular)
         '(inhabitants 1700000)
+        '(trait plain)
+        '(trait forest)
+        '(trait island)
         '(property nuts2021 FI1B)
         (division-list
           #:kind 'municipality
@@ -19140,6 +19938,9 @@
         '(culture finnish)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait forest)
+        '(trait marsh)
+        '(trait plain)
         '(property nuts2021 FI19)
         (division-list
           #:kind 'municipality
@@ -19315,6 +20116,9 @@
         '(culture finnish)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait forest)
+        '(trait marsh)
+        '(trait island)
         '(property nuts2021 FI1C)
         (division-list
           #:kind 'municipality
@@ -19612,6 +20416,9 @@
         '(culture finnish)
         '(religion secular)
         '(inhabitants 1300000)
+        '(trait forest)
+        '(trait marsh)
+        '(trait tundra)
         '(property nuts2021 FI1D)
         (division-list
           #:kind 'municipality
@@ -19757,6 +20564,9 @@
         '(culture albanian)
         '(religion secular)
         '(inhabitants 700000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 AL01)
         (division-list
           #:kind 'municipality
@@ -19839,6 +20649,9 @@
         '(culture albanian)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 AL02)
         (division-list
           #:kind 'municipality
@@ -19921,6 +20734,9 @@
         '(culture albanian)
         '(religion secular)
         '(inhabitants 900000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 AL03)
         (division-list
           #:kind 'municipality
@@ -20004,6 +20820,9 @@
         '(culture bulgarian)
         '(religion secular)
         '(inhabitants 720000)
+        '(trait plain)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 BG31)
         (division-list
           #:kind 'municipality
@@ -20089,6 +20908,8 @@
         '(culture bulgarian)
         '(religion secular)
         '(inhabitants 780000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 BG32)
         (division-list
           #:kind 'municipality
@@ -20174,6 +20995,8 @@
         '(culture bulgarian)
         '(religion secular)
         '(inhabitants 980000)
+        '(trait plain)
+        '(trait steppe)
         '(property nuts2021 BG33)
         (division-list
           #:kind 'municipality
@@ -20257,6 +21080,9 @@
         '(culture bulgarian)
         '(religion secular)
         '(inhabitants 1050000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 BG34)
         (division-list
           #:kind 'municipality
@@ -20341,6 +21167,9 @@
         '(culture bulgarian)
         '(religion secular)
         '(inhabitants 1950000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 BG41)
         (division-list
           #:kind 'municipality
@@ -20423,6 +21252,9 @@
         '(culture bulgarian)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait mountainous)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 BG42)
         (division-list
           #:kind 'municipality
@@ -20505,6 +21337,10 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 3700000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait mountainous)
+        '(trait island)
         '(property nuts2021 EL30)
         (division-list
           #:kind 'municipality
@@ -20608,6 +21444,8 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 500000)
+        '(trait island)
+        '(trait hilly)
         '(property nuts2021 EL41)
         (division-list
           #:kind 'municipality
@@ -20706,6 +21544,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 600000)
+        '(trait island)
+        '(trait hilly)
+        '(trait volcanic)
         '(property nuts2021 EL42)
         (division-list
           #:kind 'municipality
@@ -20884,6 +21725,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 620000)
+        '(trait island)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 EL43)
         (division-list
           #:kind 'municipality
@@ -20979,6 +21823,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 560000)
+        '(trait plain)
+        '(trait mountainous)
+        '(trait hilly)
         '(property nuts2021 EL51)
         (division-list
           #:kind 'municipality
@@ -21064,6 +21911,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 1800000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait mountainous)
         '(property nuts2021 EL52)
         (division-list
           #:kind 'municipality
@@ -21148,6 +21998,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 250000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 EL53)
         (division-list
           #:kind 'municipality
@@ -21230,6 +22083,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 320000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 EL54)
         (division-list
           #:kind 'municipality
@@ -21313,6 +22169,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 690000)
+        '(trait plain)
+        '(trait valley)
+        '(trait mountainous)
         '(property nuts2021 EL61)
         (division-list
           #:kind 'municipality
@@ -21409,6 +22268,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 200000)
+        '(trait island)
+        '(trait hilly)
+        '(trait forest)
         '(property nuts2021 EL62)
         (division-list
           #:kind 'municipality
@@ -21516,6 +22378,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 650000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait hilly)
         '(property nuts2021 EL63)
         (division-list
           #:kind 'municipality
@@ -21599,6 +22464,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 550000)
+        '(trait mountainous)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 EL64)
         (division-list
           #:kind 'municipality
@@ -21693,6 +22561,9 @@
         '(culture greek)
         '(religion secular)
         '(inhabitants 570000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 EL65)
         (division-list
           #:kind 'municipality
@@ -21785,6 +22656,8 @@
         '(culture liechtensteiner)
         '(religion secular)
         '(inhabitants 40000)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 LI00)
         (division-list
           #:kind 'municipality
@@ -21867,6 +22740,8 @@
         '(culture maltese)
         '(religion secular)
         '(inhabitants 520000)
+        '(trait island)
+        '(trait plain)
         '(property nuts2021 MT00)
         (division-list
           #:kind 'municipality
@@ -21951,6 +22826,9 @@
         '(culture montenegrin)
         '(religion secular)
         '(inhabitants 620000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 ME00)
         (division-list
           #:kind 'municipality
@@ -22033,6 +22911,9 @@
         '(culture macedonian)
         '(religion secular)
         '(inhabitants 1800000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 MK00)
         (division-list
           #:kind 'municipality
@@ -22115,6 +22996,9 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 2600000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 RO11)
         (division-list
           #:kind 'municipality
@@ -22197,6 +23081,9 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 2400000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 RO12)
         (division-list
           #:kind 'municipality
@@ -22279,6 +23166,10 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 3300000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 RO21)
         (division-list
           #:kind 'municipality
@@ -22361,6 +23252,9 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 2500000)
+        '(trait plain)
+        '(trait valley)
+        '(trait marsh)
         '(property nuts2021 RO22)
         (division-list
           #:kind 'municipality
@@ -22445,6 +23339,8 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 3000000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 RO31)
         (division-list
           #:kind 'municipality
@@ -22531,6 +23427,8 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 2300000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 RO32)
         (division-list
           #:kind 'municipality
@@ -22613,6 +23511,9 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 2000000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 RO41)
         (division-list
           #:kind 'municipality
@@ -22699,6 +23600,9 @@
         '(culture romanian)
         '(religion secular)
         '(inhabitants 1800000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 RO42)
         (division-list
           #:kind 'municipality
@@ -22782,6 +23686,8 @@
         '(culture serbian)
         '(religion secular)
         '(inhabitants 1700000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 RS11)
         (division-list
           #:kind 'municipality
@@ -22864,6 +23770,9 @@
         '(culture serbian)
         '(religion secular)
         '(inhabitants 1800000)
+        '(trait plain)
+        '(trait valley)
+        '(trait steppe)
         '(property nuts2021 RS12)
         (division-list
           #:kind 'municipality
@@ -22946,6 +23855,10 @@
         '(culture serbian)
         '(religion secular)
         '(inhabitants 1800000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 RS21)
         (division-list
           #:kind 'municipality
@@ -23028,6 +23941,9 @@
         '(culture serbian)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 RS22)
         (division-list
           #:kind 'municipality
@@ -23110,6 +24026,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1030000)
+        '(trait plain)
+        '(trait forest)
+        '(trait marsh)
         '(property iso3166 UA-07)
         (division-list
           #:kind 'municipality
@@ -23192,6 +24111,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1150000)
+        '(trait plain)
+        '(trait forest)
+        '(trait marsh)
         '(property iso3166 UA-56)
         (division-list
           #:kind 'municipality
@@ -23274,6 +24196,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 2500000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait plain)
         '(property iso3166 UA-46)
         (division-list
           #:kind 'municipality
@@ -23356,6 +24281,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1250000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property iso3166 UA-21)
         (division-list
           #:kind 'municipality
@@ -23438,6 +24366,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1360000)
+        '(trait mountainous)
+        '(trait forest)
+        '(trait valley)
         '(property iso3166 UA-26)
         (division-list
           #:kind 'municipality
@@ -23521,6 +24452,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1040000)
+        '(trait plain)
+        '(trait hilly)
         '(property iso3166 UA-61)
         (division-list
           #:kind 'municipality
@@ -23603,6 +24536,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 900000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait valley)
         '(property iso3166 UA-77)
         (division-list
           #:kind 'municipality
@@ -23685,6 +24621,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1250000)
+        '(trait plain)
+        '(trait hilly)
         '(property iso3166 UA-68)
         (division-list
           #:kind 'municipality
@@ -23767,6 +24705,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1530000)
+        '(trait plain)
+        '(trait hilly)
         '(property iso3166 UA-05)
         (division-list
           #:kind 'municipality
@@ -23849,6 +24789,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1180000)
+        '(trait plain)
+        '(trait forest)
+        '(trait marsh)
         '(property iso3166 UA-18)
         (division-list
           #:kind 'municipality
@@ -23931,6 +24874,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1790000)
+        '(trait plain)
+        '(trait forest)
+        '(trait valley)
         '(property iso3166 UA-32)
         (division-list
           #:kind 'municipality
@@ -24018,6 +24964,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 2950000)
+        '(trait hilly)
+        '(trait valley)
         '(property iso3166 UA-30)
         (division-list
           #:kind 'municipality
@@ -24103,6 +25051,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1000000)
+        '(trait plain)
+        '(trait forest)
+        '(trait marsh)
         '(property iso3166 UA-74)
         (division-list
           #:kind 'municipality
@@ -24189,6 +25140,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1080000)
+        '(trait plain)
+        '(trait forest)
+        '(trait steppe)
         '(property iso3166 UA-59)
         (division-list
           #:kind 'municipality
@@ -24274,6 +25228,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1380000)
+        '(trait plain)
+        '(trait steppe)
+        '(trait valley)
         '(property iso3166 UA-53)
         (division-list
           #:kind 'municipality
@@ -24356,6 +25313,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait valley)
         '(property iso3166 UA-71)
         (division-list
           #:kind 'municipality
@@ -24438,6 +25398,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 920000)
+        '(trait plain)
+        '(trait steppe)
         '(property iso3166 UA-35)
         (division-list
           #:kind 'municipality
@@ -24521,6 +25483,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 3100000)
+        '(trait plain)
+        '(trait steppe)
+        '(trait valley)
         '(property iso3166 UA-12)
         (division-list
           #:kind 'municipality
@@ -24603,6 +25568,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 2650000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait steppe)
         '(property iso3166 UA-63)
         (division-list
           #:kind 'municipality
@@ -24685,6 +25653,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 2100000)
+        '(trait steppe)
+        '(trait hilly)
         '(property iso3166 UA-09)
         (division-list
           #:kind 'municipality
@@ -24767,6 +25737,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 4100000)
+        '(trait steppe)
+        '(trait hilly)
         '(property iso3166 UA-14)
         (division-list
           #:kind 'municipality
@@ -24850,6 +25822,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 2370000)
+        '(trait plain)
+        '(trait steppe)
         '(property iso3166 UA-51)
         (division-list
           #:kind 'municipality
@@ -24932,6 +25906,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1110000)
+        '(trait plain)
+        '(trait steppe)
+        '(trait valley)
         '(property iso3166 UA-48)
         (division-list
           #:kind 'municipality
@@ -25017,6 +25994,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1040000)
+        '(trait plain)
+        '(trait steppe)
         '(property iso3166 UA-65)
         (division-list
           #:kind 'municipality
@@ -25099,6 +26078,8 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1640000)
+        '(trait plain)
+        '(trait steppe)
         '(property iso3166 UA-23)
         (division-list
           #:kind 'municipality
@@ -25181,6 +26162,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait mountainous)
+        '(trait steppe)
+        '(trait island)
         '(property iso3166 UA-43)
         (division-list
           #:kind 'municipality
@@ -25263,6 +26247,9 @@
         '(culture ukrainian)
         '(religion secular)
         '(inhabitants 550000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait island)
         '(property iso3166 UA-40)
         (division-list
           #:kind 'municipality
@@ -25346,6 +26333,9 @@
         '(culture moldovan)
         '(religion secular)
         '(inhabitants 961000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait valley)
         '(property development-region MD-NORD)
         (division-list
           #:kind 'municipality
@@ -25506,6 +26496,10 @@
         '(culture moldovan)
         '(religion secular)
         '(inhabitants 1337000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait forest)
+        '(trait valley)
         '(property development-region MD-CENTRU)
         (division-list
           #:kind 'municipality
@@ -25658,6 +26652,9 @@
         '(culture moldovan)
         '(religion secular)
         '(inhabitants 1140000)
+        '(trait plain)
+        '(trait steppe)
+        '(trait valley)
         '(property development-region MD-SUD)
         (division-list
           #:kind 'municipality
@@ -25835,6 +26832,10 @@
         '(culture irish)
         '(religion secular)
         '(inhabitants 900000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait marsh)
+        '(trait island)
         '(property nuts2021 IE04)
         (division-list
           #:kind 'municipality
@@ -25954,6 +26955,10 @@
         '(culture irish)
         '(religion secular)
         '(inhabitants 1700000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait plain)
         '(property nuts2021 IE05)
         (division-list
           #:kind 'municipality
@@ -26060,6 +27065,8 @@
         '(culture irish)
         '(religion secular)
         '(inhabitants 2600000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 IE06)
         (division-list
           #:kind 'municipality
@@ -26145,6 +27152,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKC1)
         (division-list
           #:kind 'municipality
@@ -26227,6 +27237,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1450000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait plain)
         '(property nuts2021 UKC2)
         (division-list
           #:kind 'municipality
@@ -26311,6 +27324,10 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 500000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
         '(property nuts2021 UKD1)
         (division-list
           #:kind 'municipality
@@ -26395,6 +27412,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2870000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 UKD3)
         (division-list
           #:kind 'municipality
@@ -26477,6 +27496,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1520000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 UKD4)
         (division-list
           #:kind 'municipality
@@ -26559,6 +27580,7 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1060000)
+        '(trait plain)
         '(property nuts2021 UKD6)
         (division-list
           #:kind 'municipality
@@ -26641,6 +27663,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1420000)
+        '(trait plain)
+        '(trait island)
         '(property nuts2021 UKD7)
         (division-list
           #:kind 'municipality
@@ -26724,6 +27748,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 920000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 UKE1)
         (division-list
           #:kind 'municipality
@@ -26806,6 +27832,10 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 830000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
+        '(trait plain)
         '(property nuts2021 UKE2)
         (division-list
           #:kind 'municipality
@@ -26888,6 +27918,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1400000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 UKE3)
         (division-list
           #:kind 'municipality
@@ -26970,6 +28002,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2350000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 UKE4)
         (division-list
           #:kind 'municipality
@@ -27052,6 +28086,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2200000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKF1)
         (division-list
           #:kind 'municipality
@@ -27134,6 +28171,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2000000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 UKF2)
         (division-list
           #:kind 'municipality
@@ -27216,6 +28255,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 760000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 UKF3)
         (division-list
           #:kind 'municipality
@@ -27298,6 +28339,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1770000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 UKG1)
         (division-list
           #:kind 'municipality
@@ -27380,6 +28424,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1580000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 UKG2)
         (division-list
           #:kind 'municipality
@@ -27462,6 +28508,7 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2930000)
+        '(trait plain)
         '(property nuts2021 UKG3)
         (division-list
           #:kind 'municipality
@@ -27544,6 +28591,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2530000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 UKH1)
         (division-list
           #:kind 'municipality
@@ -27626,6 +28675,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 UKH2)
         (division-list
           #:kind 'municipality
@@ -27708,6 +28759,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 UKH3)
         (division-list
           #:kind 'municipality
@@ -27791,6 +28844,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 950000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKI3)
         (division-list
           #:kind 'municipality
@@ -27874,6 +28929,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1000000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKI4)
         (division-list
           #:kind 'municipality
@@ -27957,6 +29014,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1050000)
+        '(trait plain)
+        '(trait hilly)
         '(property nuts2021 UKI5)
         (division-list
           #:kind 'municipality
@@ -28040,6 +29099,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 970000)
+        '(trait hilly)
+        '(trait plain)
         '(property nuts2021 UKI6)
         (division-list
           #:kind 'municipality
@@ -28122,6 +29183,8 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2600000)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKI7)
         (division-list
           #:kind 'municipality
@@ -28204,6 +29267,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2200000)
+        '(trait plain)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 UKJ1)
         (division-list
           #:kind 'municipality
@@ -28286,6 +29352,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2900000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 UKJ2)
         (division-list
           #:kind 'municipality
@@ -28368,6 +29437,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2000000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait island)
         '(property nuts2021 UKJ3)
         (division-list
           #:kind 'municipality
@@ -28452,6 +29524,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1870000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 UKJ4)
         (division-list
           #:kind 'municipality
@@ -28535,6 +29610,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 2700000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKK1)
         (division-list
           #:kind 'municipality
@@ -28617,6 +29695,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1600000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait marsh)
         '(property nuts2021 UKK2)
         (division-list
           #:kind 'municipality
@@ -28701,6 +29782,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 570000)
+        '(trait hilly)
+        '(trait island)
+        '(trait forest)
         '(property nuts2021 UKK3)
         (division-list
           #:kind 'municipality
@@ -28787,6 +29871,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1200000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait forest)
         '(property nuts2021 UKK4)
         (division-list
           #:kind 'municipality
@@ -28871,6 +29958,11 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
+        '(trait forest)
+        '(trait island)
         '(property nuts2021 UKL1)
         (division-list
           #:kind 'municipality
@@ -28959,6 +30051,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1250000)
+        '(trait hilly)
+        '(trait mountainous)
+        '(trait valley)
         '(property nuts2021 UKL2)
         (division-list
           #:kind 'municipality
@@ -29041,6 +30136,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1000000)
+        '(trait mountainous)
+        '(trait hilly)
+        '(trait valley)
         '(property nuts2021 UKM5)
         (division-list
           #:kind 'municipality
@@ -29123,6 +30221,10 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 470000)
+        '(trait mountainous)
+        '(trait island)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 UKM6)
         (division-list
           #:kind 'municipality
@@ -29369,6 +30471,10 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1350000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait plain)
+        '(trait forest)
         '(property nuts2021 UKM7)
         (division-list
           #:kind 'municipality
@@ -29451,6 +30557,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait hilly)
+        '(trait valley)
+        '(trait plain)
         '(property nuts2021 UKM8)
         (division-list
           #:kind 'municipality
@@ -29533,6 +30642,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1150000)
+        '(trait hilly)
+        '(trait forest)
+        '(trait valley)
         '(property nuts2021 UKM9)
         (division-list
           #:kind 'municipality
@@ -29616,6 +30728,9 @@
         '(culture british)
         '(religion secular)
         '(inhabitants 1900000)
+        '(trait hilly)
+        '(trait plain)
+        '(trait valley)
         '(property nuts2021 UKN0)
         (division-list
           #:kind 'municipality
@@ -29704,6 +30819,9 @@
         '(culture andorran)
         '(religion secular)
         '(inhabitants 80000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property iso3166 AD)
         (division-list
           #:kind 'municipality
@@ -29786,6 +30904,9 @@
         '(culture bosnian)
         '(religion secular)
         '(inhabitants 3200000)
+        '(trait mountainous)
+        '(trait valley)
+        '(trait forest)
         '(property iso3166 BA)
         (division-list
           #:kind 'municipality
@@ -29868,6 +30989,8 @@
         '(culture kosovar)
         '(religion secular)
         '(inhabitants 1800000)
+        '(trait mountainous)
+        '(trait valley)
         '(property iso3166 XK)
         (division-list
           #:kind 'municipality
@@ -29950,6 +31073,7 @@
         '(culture monegasque)
         '(religion secular)
         '(inhabitants 39000)
+        '(trait hilly)
         '(property iso3166 MC)
         (division-list
           #:kind 'municipality
@@ -30032,6 +31156,8 @@
         '(culture sammarinese)
         '(religion secular)
         '(inhabitants 34000)
+        '(trait hilly)
+        '(trait mountainous)
         '(property iso3166 SM)
         (division-list
           #:kind 'municipality
@@ -30114,6 +31240,7 @@
         '(culture italian)
         '(religion secular)
         '(inhabitants 800)
+        '(trait plain)
         '(property iso3166 VA)
         (division-list
           #:kind 'municipality
@@ -30187,6 +31314,27 @@
     (link-form #:left 'wadden_sea #:right 'kiel_canal)
     (link-form #:left 'kiel_canal #:right 'baltic_sea)
     (link-form #:left 'skagerrak #:right 'baltic_sea)
+    (link-form #:left 'atlantic_sea #:right 'north_channel)
+    (link-form #:left 'atlantic_sea #:right 'st_georges_channel)
+    (link-form #:left 'north_channel #:right 'irish_sea)
+    (link-form #:left 'st_georges_channel #:right 'irish_sea)
+    (link-form #:left 'st_georges_channel #:right 'celtic_sea)
+    (link-form #:left 'skagerrak #:right 'kattegat)
+    (link-form #:left 'kattegat #:right 'baltic_sea)
+    (link-form #:left 'gulf_of_bothnia #:right 'baltic_sea)
+    (link-form #:left 'gulf_of_finland #:right 'baltic_sea)
+    (link-form #:left 'gulf_of_riga #:right 'baltic_sea)
+    (link-form #:left 'barents_sea #:right 'white_sea)
+    (link-form #:left 'ligurian_sea #:right 'tyrrhenian_sea)
+    (link-form #:left 'ligurian_sea #:right 'mediterranean_sea)
+    (link-form #:left 'tyrrhenian_sea #:right 'mediterranean_sea)
+    (link-form #:left 'tyrrhenian_sea #:right 'ionian_sea)
+    (link-form #:left 'adriatic_sea #:right 'mediterranean_sea)
+    (link-form #:left 'adriatic_sea #:right 'ionian_sea)
+    (link-form #:left 'ionian_sea #:right 'mediterranean_sea)
+    (link-form #:left 'alboran_sea #:right 'atlantic_sea)
+    (link-form #:left 'alboran_sea #:right 'mediterranean_sea)
+    (link-form #:left 'sea_of_azov #:right 'black_sea)
     (link-form #:left 'atlantic_sea #:right 'norte)
     (link-form #:left 'atlantic_sea #:right 'centro)
     (link-form #:left 'atlantic_sea #:right 'lisboa)
@@ -30213,6 +31361,10 @@
     (link-form #:left 'celtic_sea #:right 'southern)
     (link-form #:left 'irish_sea #:right 'southern)
     (link-form #:left 'irish_sea #:right 'eastern_and_midland)
+    (link-form #:left 'st_georges_channel #:right 'southern)
+    (link-form #:left 'st_georges_channel #:right 'west_wales_and_the_valleys)
+    (link-form #:left 'north_channel #:right 'northern_ireland)
+    (link-form #:left 'north_channel #:right 'southern_scotland)
     (link-form #:left 'north_sea #:right 'groningen)
     (link-form #:left 'wadden_sea #:right 'groningen)
     (link-form #:left 'north_sea #:right 'friesland)
@@ -30237,6 +31389,13 @@
     (link-form #:left 'baltic_sea #:right 'syddanmark)
     (link-form #:left 'baltic_sea #:right 'sjaelland)
     (link-form #:left 'baltic_sea #:right 'hovedstaden)
+    (link-form #:left 'kattegat #:right 'nordjylland)
+    (link-form #:left 'kattegat #:right 'midtjylland)
+    (link-form #:left 'kattegat #:right 'syddanmark)
+    (link-form #:left 'kattegat #:right 'sjaelland)
+    (link-form #:left 'kattegat #:right 'hovedstaden)
+    (link-form #:left 'kattegat #:right 'vastsverige)
+    (link-form #:left 'kattegat #:right 'smaland_med_oarna)
     (link-form #:left 'north_sea #:right 'agder)
     (link-form #:left 'skagerrak #:right 'agder)
     (link-form #:left 'north_sea #:right 'oslo_og_viken)
@@ -30291,6 +31450,14 @@
     (link-form #:left 'baltic_sea #:right 'lansi_suomi)
     (link-form #:left 'baltic_sea #:right 'etela_suomi)
     (link-form #:left 'baltic_sea #:right 'pohjois_ja_ita_suomi)
+    (link-form #:left 'gulf_of_bothnia #:right 'ovre_norrland)
+    (link-form #:left 'gulf_of_bothnia #:right 'mellersta_norrland)
+    (link-form #:left 'gulf_of_bothnia #:right 'norra_mellansverige)
+    (link-form #:left 'gulf_of_bothnia #:right 'lansi_suomi)
+    (link-form #:left 'gulf_of_bothnia #:right 'pohjois_ja_ita_suomi)
+    (link-form #:left 'gulf_of_finland #:right 'helsinki_uusimaa)
+    (link-form #:left 'gulf_of_finland #:right 'etela_suomi)
+    (link-form #:left 'gulf_of_finland #:right 'lansi_suomi)
     (link-form #:left 'mediterranean_sea #:right 'cataluna)
     (link-form #:left 'mediterranean_sea #:right 'comunitat_valenciana)
     (link-form #:left 'mediterranean_sea #:right 'illes_balears)
@@ -30299,23 +31466,38 @@
     (link-form #:left 'mediterranean_sea #:right 'languedoc_roussillon)
     (link-form #:left 'mediterranean_sea #:right 'provence_alpes_cote_d_azur)
     (link-form #:left 'mediterranean_sea #:right 'corse)
-    (link-form #:left 'mediterranean_sea #:right 'liguria)
-    (link-form #:left 'mediterranean_sea #:right 'toscana)
-    (link-form #:left 'mediterranean_sea #:right 'lazio)
-    (link-form #:left 'mediterranean_sea #:right 'campania)
-    (link-form #:left 'mediterranean_sea #:right 'basilicata)
-    (link-form #:left 'mediterranean_sea #:right 'calabria)
-    (link-form #:left 'mediterranean_sea #:right 'sicilia)
     (link-form #:left 'mediterranean_sea #:right 'sardegna)
-    (link-form #:left 'mediterranean_sea #:right 'puglia)
-    (link-form #:left 'mediterranean_sea #:right 'molise)
-    (link-form #:left 'mediterranean_sea #:right 'abruzzo)
-    (link-form #:left 'mediterranean_sea #:right 'marche)
-    (link-form #:left 'mediterranean_sea #:right 'emilia_romagna)
-    (link-form #:left 'mediterranean_sea #:right 'veneto)
-    (link-form #:left 'mediterranean_sea #:right 'friuli_venezia_giulia)
-    (link-form #:left 'mediterranean_sea #:right 'zahodna_slovenija)
-    (link-form #:left 'mediterranean_sea #:right 'jadranska_hrvatska)
+    (link-form #:left 'mediterranean_sea #:right 'sicilia)
+    (link-form #:left 'alboran_sea #:right 'andalucia)
+    (link-form #:left 'ligurian_sea #:right 'provence_alpes_cote_d_azur)
+    (link-form #:left 'ligurian_sea #:right 'monaco)
+    (link-form #:left 'ligurian_sea #:right 'liguria)
+    (link-form #:left 'ligurian_sea #:right 'toscana)
+    (link-form #:left 'tyrrhenian_sea #:right 'toscana)
+    (link-form #:left 'tyrrhenian_sea #:right 'lazio)
+    (link-form #:left 'tyrrhenian_sea #:right 'campania)
+    (link-form #:left 'tyrrhenian_sea #:right 'calabria)
+    (link-form #:left 'tyrrhenian_sea #:right 'sicilia)
+    (link-form #:left 'tyrrhenian_sea #:right 'sardegna)
+    (link-form #:left 'tyrrhenian_sea #:right 'corse)
+    (link-form #:left 'adriatic_sea #:right 'veneto)
+    (link-form #:left 'adriatic_sea #:right 'friuli_venezia_giulia)
+    (link-form #:left 'adriatic_sea #:right 'emilia_romagna)
+    (link-form #:left 'adriatic_sea #:right 'marche)
+    (link-form #:left 'adriatic_sea #:right 'abruzzo)
+    (link-form #:left 'adriatic_sea #:right 'molise)
+    (link-form #:left 'adriatic_sea #:right 'puglia)
+    (link-form #:left 'adriatic_sea #:right 'zahodna_slovenija)
+    (link-form #:left 'adriatic_sea #:right 'jadranska_hrvatska)
+    (link-form #:left 'ionian_sea #:right 'puglia)
+    (link-form #:left 'ionian_sea #:right 'basilicata)
+    (link-form #:left 'ionian_sea #:right 'calabria)
+    (link-form #:left 'ionian_sea #:right 'sicilia)
+    (link-form #:left 'ionian_sea #:right 'peloponnese)
+    (link-form #:left 'ionian_sea #:right 'western_greece)
+    (link-form #:left 'ionian_sea #:right 'ionian_islands)
+    (link-form #:left 'ionian_sea #:right 'epirus)
+    (link-form #:left 'ionian_sea #:right 'southern_albania)
     (link-form #:left 'sjaelland #:right 'syddanmark)
     (link-form #:left 'hovedstaden #:right 'sjaelland)
     (link-form #:left 'hovedstaden #:right 'sydsverige)
@@ -30323,19 +31505,9 @@
     (link-form #:left 'corse #:right 'provence_alpes_cote_d_azur)
     (link-form #:left 'sicilia #:right 'calabria)
     (link-form #:left 'illes_balears #:right 'comunitat_valenciana)
-    (link-form #:left 'mediterranean_sea #:right 'northern_albania)
-    (link-form #:left 'mediterranean_sea #:right 'central_albania)
-    (link-form #:left 'mediterranean_sea #:right 'southern_albania)
-    (link-form #:left 'mediterranean_sea #:right 'bosnia_and_herzegovina)
-    (link-form #:left 'mediterranean_sea #:right 'epirus)
-    (link-form #:left 'mediterranean_sea #:right 'ionian_islands)
-    (link-form #:left 'mediterranean_sea #:right 'western_greece)
+    (link-form #:left 'adriatic_sea #:right 'bosnia_and_herzegovina)
     (link-form #:left 'mediterranean_sea #:right 'central_greece)
-    (link-form #:left 'mediterranean_sea #:right 'peloponnese)
     (link-form #:left 'mediterranean_sea #:right 'crete)
-    (link-form #:left 'mediterranean_sea #:right 'malta)
-    (link-form #:left 'mediterranean_sea #:right 'monaco)
-    (link-form #:left 'mediterranean_sea #:right 'montenegro)
     (link-form #:left 'aegean_sea #:right 'attica)
     (link-form #:left 'aegean_sea #:right 'north_aegean)
     (link-form #:left 'aegean_sea #:right 'south_aegean)
@@ -30354,6 +31526,12 @@
     (link-form #:left 'black_sea #:right 'donetsk)
     (link-form #:left 'black_sea #:right 'crimea)
     (link-form #:left 'black_sea #:right 'sevastopol)
+    (link-form #:left 'adriatic_sea #:right 'montenegro)
+    (link-form #:left 'adriatic_sea #:right 'northern_albania)
+    (link-form #:left 'adriatic_sea #:right 'central_albania)
+    (link-form #:left 'sea_of_azov #:right 'crimea)
+    (link-form #:left 'sea_of_azov #:right 'zaporizhzhia)
+    (link-form #:left 'sea_of_azov #:right 'donetsk)
     (link-form #:left 'north_aegean #:right 'attica)
     (link-form #:left 'north_aegean #:right 'south_aegean)
     (link-form #:left 'south_aegean #:right 'attica)

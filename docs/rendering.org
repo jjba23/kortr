@@ -13,7 +13,7 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.16.0
+* Status in 0.17.0
 
 - The *software* tier is implemented and registered, and it backs both image
   export and the interactive =--window=.  The window adds a public =Camera=

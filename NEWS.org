@@ -10,6 +10,99 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.17.0 — 2027-01-01
+
+The demo map's seas get finer and its provinces gain terrain: thirteen more sea
+zones around the British Isles, the Danish straits, the Baltic, the White Sea
+and the Mediterranean, and one or more terrain traits on every province —
+mountainous, marsh, valley, rough sea, calm sea and the rest — which the
+terrain map mode now colours and groups by.
+
+** Added
+
+- *Thirteen more sea zones*: the North Channel and St George's Channel around
+  Ireland, the Kattegat, the Gulf of Bothnia, the Gulf of Finland and the Gulf
+  of Riga, the Ligurian, Tyrrhenian, Adriatic and Ionian Seas, the Alboran Sea,
+  the Sea of Azov and the White Sea join the fifteen zones of 0.16.0.  The demo
+  now has 28 sea zones and 354 provinces (326 land and 28 sea); the generator
+  still refuses a partition that overlaps or leaves the canvas uncovered, and
+  the links connect every new zone to its neighbours and to the coasts it
+  washes (Bothnia's Swedish and Finnish shores, the Kattegat's Danish and
+  Swedish coasts, the Adriatic and Ionian Balkans, the Azov coast of Crimea,
+  Zaporizhzhia and Donetsk, and the Tyrrhenian and Ligurian Italian coasts).
+- *Terrain traits*: province data gains a repeatable =(trait NAME)= form.  Land
+  provinces take =mountainous=, =hilly=, =plateau=, =valley=, =plain=,
+  =forest=, =marsh=, =swamp=, =steppe=, =tundra=, =desert=, =volcanic= and
+  =island=; sea provinces take =rough=, =calm=, =shallow=, =deep=, =tidal=,
+  =icy= and =reefs=.  A province carries as many as it needs, dominant first
+  (Veneto is plain, valley, marsh and mountainous; the North Sea is rough,
+  shallow and tidal), and the first trait is the one terrain mode uses.  In
+  Rust they are =map::Trait= values on =ProvinceData::traits=, with
+  =primary_trait()= and =has_trait()=; aliases such as =mountains=, =bog= and
+  =rough-sea= are accepted.  A land province cannot carry a sea trait or the
+  other way round, duplicates and unknown names are errors that name the
+  province, and eras do not take traits.
+- *Scheme access*: a new =(province-traits key)= callback returns the traits as
+  symbols, dominant first, and =province-data= lists them under =traits=.
+
+** Changed
+
+- *Terrain mode*: =--map-mode terrain= colours each province by its dominant
+  trait instead of one flat land colour: mountains grey, hills and plateaus
+  buff, plains ochre, valleys pale green, forest green, marsh and swamp teal,
+  steppe straw, tundra and ice pale, volcanic ground dark, islands sea-green,
+  and the sea from deep slate through tidal and shallow to calm blue and ice.
+  Provinces of the same trait share a border group, so a mountain range reads
+  as one mass and neighbouring terrain stands out.  A province with no trait
+  keeps the old fallback land colour or sea-zone colour, so older maps render
+  as before.
+- *Demo map*: =tools/build_demo_map.scm= carries a =demo-traits= table with a
+  row for every province and fails if one is missing.  The map is now
+  2,136,204 bytes.  The demo GIF and still were regenerated (39 frames,
+  808×994; 2020×2375).
+- *Tests*: =map::tests= covers reading traits, their order and every bad-trait
+  error; =render::mode::tests= covers the trait palette and border groups; the
+  integration test checks that every one of the 354 demo provinces has a trait
+  of the right kind, the traits of ten named provinces and the
+  =province-traits= callback.  Total unit tests: 106 library plus 7 CLI.
+- *Documentation*: the README, user guide and contributing guide describe the
+  trait vocabulary, the =(trait NAME)= form, the =province-traits= callback, the
+  terrain-mode colours and the 28 sea zones.
+- The crate version is 0.17.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged, but the map
+  has new provinces, so saves and logs written for the 0.16.0 map do not load
+  on the 0.17.0 map.
+
+** Limits
+
+- Terrain traits are hand-assigned per province at NUTS level-2 or ADM1
+  granularity, so a large province gets one dominant description: the Alps are
+  mountainous, and the valley inside them is a secondary trait.  There is no
+  elevation, climate or land-use data behind them.
+- The sea zones are still rectangles on the map grid, so their borders are
+  straight lines and several small seas (the Ligurian, the Sea of Azov) are a
+  single patch; the Baltic and the Mediterranean are several patches each.
+- Greece's and Ukraine's names in their own scripts still cannot be drawn by
+  the window label font, which falls back as documented in 0.16.0.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 113 unit
+  tests (106 library plus 7 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (354 provinces, 326 land and 28 sea zones, 2,136,204
+  bytes), and its own sea-partition check passes.
+- =kortr examples/demo --check= reports 354 provinces and =check: ok=.
+- =kortr examples/demo --map-mode terrain --out ...= draws the trait palette;
+  the tick-2 run reports 75 owned provinces and state =4887b20229b5bf17=, and
+  tick 38 owns 326 land provinces with state =a5f298c91f608df0=.
+- =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (39 frames,
+  808×994) and =docs/demo.png= (2020×2375).
+
 * 0.16.0 — 2027-01-01
 
 The interactive window becomes configurable and themeable, and the province you

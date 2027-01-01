@@ -38,7 +38,7 @@ const SCHEDULE_EVENT_WRAPPER: &str = r#"
           #f)))
 "#;
 
-pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 22] = [
+pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 23] = [
     c"province-count",
     c"province-keys",
     c"province-name",
@@ -47,6 +47,7 @@ pub(super) const ENGINE_EXPORTS: [&std::ffi::CStr; 22] = [
     c"province-exonym",
     c"province-languages",
     c"province-kind",
+    c"province-traits",
     c"province-owner",
     c"province-neighbors",
     c"map-language",
@@ -401,6 +402,14 @@ fn province_data_scm(data: &ProvinceData) -> sys::Scm {
         let divisions = data.divisions.iter().map(division_scm).collect();
         entries.push(("divisions", list_scm(divisions)));
     }
+    if !data.traits.is_empty() {
+        let traits = data
+            .traits
+            .iter()
+            .map(|trait_| sys::from_symbol(trait_.name()))
+            .collect();
+        entries.push(("traits", list_scm(traits)));
+    }
     if !data.properties.is_empty() {
         let properties = data
             .properties
@@ -451,6 +460,28 @@ unsafe extern "C" fn callback_province_kind(key: sys::Scm) -> sys::Scm {
                 .map()
                 .province(id)
                 .map(|province| sys::from_utf8(province.kind.as_str()))
+        })
+        .flatten()
+    })
+}
+
+/// The terrain traits of a province, in dominant-first order.  Land provinces
+/// answer land traits (mountainous, marsh, valley) and sea provinces sea traits
+/// (rough, calm, tidal); a province without traits answers the empty list.
+unsafe extern "C" fn callback_province_traits(key: sys::Scm) -> sys::Scm {
+    callback(|| {
+        let key = sys::text(key)?;
+        with_campaign(|campaign| {
+            let id = province_for_callback("province-traits", campaign, &key)?;
+            campaign.map().province(id).map(|province| {
+                let traits_ = province
+                    .data
+                    .traits
+                    .iter()
+                    .map(|trait_| sys::from_symbol(trait_.name()))
+                    .collect();
+                list_scm(traits_)
+            })
         })
         .flatten()
     })
@@ -677,6 +708,11 @@ pub(super) unsafe extern "C" fn init_engine_module(_data: *mut c_void) {
         c"province-kind",
         1,
         callback_province_kind as *const () as *mut Raw,
+    );
+    sys::define_subr(
+        c"province-traits",
+        1,
+        callback_province_traits as *const () as *mut Raw,
     );
     sys::define_subr(
         c"province-owner",

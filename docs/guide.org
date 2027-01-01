@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.16.0 release provides.
+documents every file, callback and option the 0.17.0 release provides.
 
 * 1. Install and build
 
@@ -56,7 +56,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.16.0
+kortr --version                         # kortr 0.17.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -64,8 +64,8 @@ so other Unix-like systems with Guile 3.0 are expected to work.
 
 * 2. Your first run
 
-The repository ships with the *Europe* demo: an 8080×9500 map with 341
-provinces (326 land, 15 sea): the NUTS 2021 level-2 regions of 30 countries —
+The repository ships with the *Europe* demo: an 8080×9500 map with 354
+provinces (326 land, 28 sea): the NUTS 2021 level-2 regions of 30 countries —
 the Netherlands, Belgium, Luxembourg, Denmark, Germany, Poland, France,
 Switzerland, Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy,
 Spain, Portugal, Sweden, Norway, Finland, Albania, Bulgaria, Greece,
@@ -84,11 +84,13 @@ Antwerp exclave ring (a hole in Noord-Brabant filled by a later ring of
 Antwerpen), Berlin (a hole in Brandenburg), Bremen's small exclave ring (a hole
 in Lüneburg), Budapest (a hole in Pest), Kyiv (a hole in Kyiv Oblast), San
 Marino and the Vatican (holes in Italy), and the Warsaw Capital Region (cut
-out of Mazovia, with small NUTS exclave rings), fifteen sea zones — the
-Atlantic, Norwegian, Barents, North, Baltic, Mediterranean and Aegean Seas plus
-the Bay of Biscay, the Celtic Sea, the English Channel, the Irish Sea, the
-Wadden Sea, the Skagerrak and the Kiel Canal — eighteen realms and 38 ticks
-that claim every land province.  Island regions — Corsica, Sardinia, Sicily,
+out of Mazovia, with small NUTS exclave rings), twenty-eight sea zones — the
+Atlantic, Norwegian, Barents, White, North, Baltic, Mediterranean, Ionian,
+Adriatic, Tyrrhenian, Ligurian, Aegean, Alboran and Black Seas plus the Bay of
+Biscay, the Celtic Sea, the English Channel, the Irish Sea, the North Channel,
+St George's Channel, the Wadden Sea, the Skagerrak, the Kattegat, the Kiel
+Canal, the Gulf of Bothnia, the Gulf of Finland, the Gulf of Riga and the Sea
+of Azov — eighteen realms and 38 ticks that claim every land province.  Island regions — Corsica, Sardinia, Sicily,
 the Balearic Islands, Malta, Crete and the Aegean and Ionian Islands — are
 joined to the mainland by strait links, and Zealand is joined to Scania across
 the Øresund.  Inland water that the NUTS regions hand to a province is cut out
@@ -115,7 +117,7 @@ cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
 
 #+begin_example
 scenario: Europe
-provinces: 341
+provinces: 354
 realms: 18 (75 owned provinces)
 ticks: 2
 state: e983f0c9e19dc871
@@ -137,7 +139,7 @@ kortr examples/demo --check
 
 #+begin_example
 scenario: Europe
-provinces: 341
+provinces: 354
 check: ok
 #+end_example
 
@@ -162,7 +164,7 @@ Watch the story tick by tick by changing =--ticks=:
   Castilla-La Mancha), Portugal (Lisboa, Centro), England (Inner London -
   West, Kent, Essex), Scotland (Eastern Scotland, West Central Scotland) and
   Ireland (Eastern and Midland, Southern).  The rest of the map and the
-  fifteen sea zones are neutral.
+  twenty-eight sea zones are neutral.
 - =--ticks 1=: every realm claims its first frontier province.  In the Low
   Countries Frisia takes Overijssel, Holland takes Flevoland and Brabant takes
   Gelderland; further east Prussia takes Lüneburg, Bavaria Swabia, Austria
@@ -179,7 +181,7 @@ Watch the story tick by tick by changing =--ticks=:
 - =--ticks 4=: Holland takes East Flanders, Brabant takes Flemish Brabant and
   Frisia takes Brunswick (107 owned).  The realms then meet in Germany, the
   Alps, Italy, the Balkans, Ukraine and Moldova, and all 326 land provinces
-  are owned on tick 38 while the fifteen sea zones stay neutral.
+  are owned on tick 38 while the twenty-eight sea zones stay neutral.
 
 The demo map also carries dated province data.  Each land province has default
 2024 country, culture, religion, inhabitants and major municipalities/cities
@@ -202,7 +204,17 @@ For example:
 (province-data-at "lombardia" 100)    ; country rome, division Civitas Mediolanensis
 (province-data-at "budapest" 1600)    ; country ottoman_empire, religion muslim, division Budin Eyalet
 (province-data "upper_bavaria")       ; country germany, culture german, 4,720,000 inhabitants
+(province-traits "upper_bavaria")     ; (mountainous valley)
+(province-traits "veneto")            ; (plain valley marsh mountainous)
+(province-traits "north_sea")         ; (rough shallow tidal)
 #+end_src
+
+Every demo province also carries terrain traits, so =--map-mode terrain= draws
+real terrain: the Alps, Carpathians, Pyrenees and Scandinavian range grey, the
+Finnish and Swedish forests green, the Hungarian and Ukrainian steppe straw,
+the Wadden Sea calm and shallow where the Atlantic is rough and deep, and the
+Gulf of Bothnia icy.  A province's first trait is its dominant one and the one
+terrain mode colours it by.
 
 The demo map also carries localised names.  Default names are English
 (=language en=); the six core countries have Dutch, French, German, Frisian,
@@ -234,9 +246,12 @@ Irish.  Czech has no map translation, so Bohemia falls back to the default
 English name.
 
 The same map can be coloured in five modes.  =--map-mode political= (the
-default) shows realm colours; =terrain= shows land and sea; =culture=,
-=religion= and =country= derive stable colours from each province's default
-map data.  Every mode keeps the same province ID buffer and picking:
+default) shows realm colours; =terrain= colours each province by its dominant
+terrain trait — mountains grey, forest green, marsh teal, plain ochre, and the
+sea by rough, calm, shallow, deep, tidal or icy water — and groups provinces of
+the same terrain for borders; =culture=, =religion= and =country= derive stable
+colours from each province's default map data.  Every mode keeps the same
+province ID buffer and picking:
 
 #+begin_src sh
 kortr examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
@@ -455,6 +470,7 @@ in any order:
 | =(religion KEY)= | Default religion tag, e.g. =secular=, =catholic=, =roman-pagan=.  Optional, at most once. |
 | =(inhabitants N)= | Default total inhabitants, a whole number ≥ 0.  Optional, at most once. |
 | =(division PROPERTY ...)= | Adds a city, municipality, county, duchy, civitas or other unit.  May repeat. |
+| =(trait NAME)= | Adds a terrain trait: =mountainous=, =hilly=, =plateau=, =valley=, =plain=, =forest=, =marsh=, =swamp=, =steppe=, =tundra=, =desert=, =volcanic= or =island= on land; =rough=, =calm=, =shallow=, =deep=, =tidal=, =icy= or =reefs= on sea.  May repeat; the first is the dominant one. |
 | =(property KEY VALUE)= | Adds a free-form scalar property for future attributes.  Keys must be unique per scope. |
 | =(history (era ...) ...)= | Adds historical eras overriding the default data for inclusive year ranges.  Optional, at most once. |
 
@@ -516,14 +532,24 @@ non-overlapping =era= periods:
   =county=, …), =inhabitants=, =role= (=national-capital=,
   =provincial-capital=, =seat-of-government=, =city=, …) and =names= for
   localised division names.
+- =trait NAME= describes how the province's land lies or what its sea is like.
+  Repeat it to give a province several characteristics, dominant first: the
+  first is the one terrain mode colours it by.  Land traits are =mountainous=,
+  =hilly=, =plateau=, =valley=, =plain=, =forest=, =marsh=, =swamp=, =steppe=,
+  =tundra=, =desert=, =volcanic= and =island=; sea traits are =rough=, =calm=,
+  =shallow=, =deep=, =tidal=, =icy= and =reefs=.  A land province cannot carry
+  a sea trait (or the reverse), a trait may appear only once per province, and
+  eras do not take traits: terrain describes the province, not a period.  In
+  Rust =ProvinceData::traits= holds them as =map::Trait= values, with
+  =primary_trait()= and =has_trait()=; Scheme reads them with
+  =province-traits= and under the =traits= key of =province-data=.
 - =property KEY VALUE= stores a free-form scalar pair (for example
   =nuts2021 NL42=); =ProvinceData::property= reads it and the Scheme alist
-  exposes it under =properties=.  This leaves room for terrain, development
-  and other future attributes without changing the schema.
+  exposes it under =properties=.
 - Rust resolves data with =Map::province_data(key)= (default) and
   =Map::province_data_at(key, year)=; =Province::data_at(year)= does the same
-  on a province.  Scheme uses =map-year=, =province-data= and
-  =province-data-at=.  No per-pixel work depends on province data yet.
+  on a province.  Scheme uses =map-year=, =province-data=,
+  =province-data-at= and =province-traits=.
 
 ** Localised names, endonyms and exonyms
 
@@ -581,7 +607,7 @@ on them, and the renderer has no label pass yet.
 - *Separate islands, sea zones and straits need a link.*  A sea zone under the
   land, a separate island province or a strait shares no complete edge with its
   neighbour, so edge topology alone gives it no neighbours.  Add =(link A B)=
-  for coastal provinces and crossings.  The demo links the fifteen sea zones to
+  for coastal provinces and crossings.  The demo links the twenty-eight sea zones to
   each other and to the coast, and links the island regions to the mainland
   across their straits: Corsica to Provence, Sardinia to Corsica, Sicily to
   Calabria, the Balearic Islands to Valencia and Zealand to Scania across the
@@ -754,6 +780,7 @@ after a file with =tick= or =event= really removes the old hooks.
 | =(province-exonym key language)= | key string, language tag | An exonym for a foreign viewer language, or =#f= when none exists or the language is the province's own. |
 | =(province-languages key)= | key string | List of language tags the province has names for (own language first), or =#f= for an unknown key. |
 | =(province-kind key)= | key string | ="land"=, ="sea"=, or =#f= for an unknown key or non-string. |
+| =(province-traits key)= | key string | The province's terrain traits as symbols, dominant first (=(mountainous valley)=, =(rough shallow tidal)=); the empty list when it declares none, =#f= for an unknown key or non-string. |
 | =(province-owner key)= | key string | Owning realm key, or =#f= when unowned or unknown. |
 | =(province-neighbors key)= | key string | List of neighbour keys (including explicit =link= neighbours), or =#f= for an unknown key. |
 | =(map-language)= | none | The map's primary language tag, or =#f=. |
@@ -789,7 +816,7 @@ Rules for callbacks:
   =religion=, division =kind=, =local-kind=, =role=), strings for names and
   property values, and exact integers for inhabitants and years.  Present fields
   appear in this order: =country=, =culture=, =religion=, =inhabitants=,
-  =divisions=, =properties=.  Each division is itself an association list with
+  =divisions=, =traits=, =properties=.  Each division is itself an association list with
   =kind=, =local-kind=, =name=, =inhabitants=, =role= and =names= (a list of
   =(LANG . "Name")= pairs) when present.  Missing fields are absent; use
   =(assq 'country data)= and friends:
@@ -1021,11 +1048,11 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--window-config FILE= | A =kortr-window 1= file with the window's key bindings, camera steps, mouse gestures, control layout, province label and theme.  Without it a =window.conf= in the scenario directory is used when present, and otherwise the built-in defaults.  Needs =--window=; a broken file stops the window with its name and line number. |
 | =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels.  With =--window= it sets the initial window size. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
-| =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; Terrain shows land and sea; the data modes derive stable colours and border groups from each province's default map data. |
+| =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; Terrain colours land and sea by the province's dominant terrain trait; the data modes derive stable colours and border groups from each province's default map data. |
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.16.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.17.0= and exits with status 0. |
 
 Exit status is 0 on success (or a clean =--check=), 1 when =--check= finds
 issues, and 2 for errors.  Errors are printed to standard error as
@@ -1094,13 +1121,15 @@ kortr examples/demo --renderer native
   keys.  The same commands
   therefore produce the same hash on every machine.
 - Map modes: =--map-mode= picks how the renderer colours the same province ID
-  buffer.  =political= uses owner realm colours; =terrain= uses one land colour
-  and stable sea-zone colours; =culture=, =religion= and =country= derive a
-  stable colour from each province's default data, with lands that have no
-  value in that field keeping their unclaimed-land colour.  Borders follow the
-  mode's group: realm borders are strong in political mode, and borders
-  between different cultures, religions or countries are strong in the data
-  modes.  The summary prints =map-mode: NAME=; picking is unchanged.
+  buffer.  =political= uses owner realm colours; =terrain= colours land and
+  sea by each province's dominant terrain trait (=map::Trait=), falling back to
+  the one land colour and the stable sea-zone colours when a province has no
+  trait; =culture=, =religion= and =country= derive a stable colour from each
+  province's default data, with lands that have no value in that field keeping
+  their unclaimed-land colour.  Borders follow the mode's group: realm borders
+  are strong in political mode, terrain traits group in terrain mode, and
+  borders between different cultures, religions or countries are strong in the
+  data modes.  The summary prints =map-mode: NAME=; picking is unchanged.
 - A run with =--log= prints =logged: FILE= after =saved:=; a replay run prints
   =ticks: 0=, =replayed: FILE= and the event count read from the log.
 
@@ -1112,7 +1141,7 @@ A save is a readable UTF-8 text file in the =kortr-save 2= format:
 kortr-save 2
 map "Europe"
 size 8080 9500
-provinces 341
+provinces 354
 tick 2
 event 3 harvest "north field"
 realm frisia "#3f7fd1"
@@ -1152,7 +1181,7 @@ A command log is a readable UTF-8 text file in the =kortr-log 1= format:
 kortr-log 1
 map "Europe"
 size 8080 9500
-provinces 341
+provinces 354
 realm-color frisia "#3f7fd1"
 event 2 harvest "north field"
 tick 1
@@ -1314,7 +1343,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.16.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.17.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
 | =--check cannot be used with run options= | Check mode only checks; it does not run, save, log or render | Remove =--ticks=, =--load=, =--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=, =--map-mode=, =--language= and =--as-realm= |
 | =check: N issue(s)= and exit status 1 | The checker found geometry or rule-key problems | Read the issue lines above; run =kortr DIR --check= again after the fix |

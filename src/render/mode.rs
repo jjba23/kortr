@@ -14,7 +14,7 @@
 //! | Mode | Fill | Border group |
 //! |------|------|--------------|
 //! | [`MapMode::Political`] | owner realm colour, or unclaimed land and sea | owner realm |
-//! | [`MapMode::Terrain`] | one land colour and stable sea-zone colours | land or sea |
+//! | [`MapMode::Terrain`] | the province's dominant terrain trait, or the fallback land and sea colours | terrain trait |
 //! | [`MapMode::Culture`] | stable colour per default culture | culture |
 //! | [`MapMode::Religion`] | stable colour per default religion | religion |
 //! | [`MapMode::Country`] | stable colour per default country | country |
@@ -34,8 +34,37 @@ use crate::map::{Province, ProvinceKind};
 /// The frame background colour outside the fitted map.
 pub const BACKGROUND: Rgb = Rgb::new(14, 20, 28);
 
-/// The fill colour of land in [`MapMode::Terrain`].
+/// The fill colour of land in [`MapMode::Terrain`] when the province declares
+/// no terrain trait.
 pub const TERRAIN_LAND: Rgb = Rgb::new(121, 154, 110);
+
+/// The stable colour of each terrain trait in [`MapMode::Terrain`].  Land
+/// traits run green and grey-blue, sea traits run from slate to pale blue.
+pub fn trait_color(trait_: crate::map::Trait) -> Rgb {
+    use crate::map::Trait;
+    match trait_ {
+        Trait::Mountainous => Rgb::new(150, 146, 140),
+        Trait::Hilly => Rgb::new(163, 156, 122),
+        Trait::Plateau => Rgb::new(178, 158, 116),
+        Trait::Valley => Rgb::new(158, 178, 128),
+        Trait::Plain => Rgb::new(186, 191, 138),
+        Trait::Forest => Rgb::new(96, 138, 96),
+        Trait::Marsh => Rgb::new(122, 158, 148),
+        Trait::Swamp => Rgb::new(102, 132, 118),
+        Trait::Steppe => Rgb::new(201, 186, 126),
+        Trait::Tundra => Rgb::new(178, 186, 180),
+        Trait::Desert => Rgb::new(210, 190, 132),
+        Trait::Volcanic => Rgb::new(126, 110, 108),
+        Trait::Island => Rgb::new(140, 178, 150),
+        Trait::Rough => Rgb::new(52, 82, 112),
+        Trait::Calm => Rgb::new(76, 116, 140),
+        Trait::Shallow => Rgb::new(104, 146, 166),
+        Trait::Deep => Rgb::new(36, 62, 92),
+        Trait::Tidal => Rgb::new(72, 108, 128),
+        Trait::Icy => Rgb::new(150, 176, 190),
+        Trait::Reefs => Rgb::new(96, 148, 152),
+    }
+}
 
 /// How the renderer colours provinces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -130,9 +159,14 @@ pub fn build_palette(campaign: &Campaign, mode: MapMode) -> Vec<Rgb> {
                 (None, ProvinceKind::Sea) => sea_color(&province.key),
                 (None, ProvinceKind::Land) => unclaimed_land_color(&province.key),
             },
-            MapMode::Terrain => match province.kind {
-                ProvinceKind::Land => TERRAIN_LAND,
-                ProvinceKind::Sea => sea_color(&province.key),
+            // The province's dominant trait colours the land or the sea; a
+            // province without traits keeps the fallback land or sea colour.
+            MapMode::Terrain => match province.data.primary_trait() {
+                Some(trait_) => trait_color(trait_),
+                None => match province.kind {
+                    ProvinceKind::Land => TERRAIN_LAND,
+                    ProvinceKind::Sea => sea_color(&province.key),
+                },
             },
             MapMode::Culture | MapMode::Religion | MapMode::Country => match province.kind {
                 ProvinceKind::Sea => sea_color(&province.key),
@@ -160,12 +194,17 @@ pub fn build_border_groups(campaign: &Campaign, mode: MapMode) -> Vec<u32> {
                 None => 0,
             })
             .collect(),
+        // Terrain groups provinces of the same dominant trait together, so a
+        // mountain range reads as one mass and its neighbours stand out.
         MapMode::Terrain => map
             .provinces()
             .iter()
-            .map(|province| match province.kind {
-                ProvinceKind::Land => 1,
-                ProvinceKind::Sea => 2,
+            .map(|province| match province.data.primary_trait() {
+                Some(trait_) => trait_group(trait_),
+                None => match province.kind {
+                    ProvinceKind::Land => 1,
+                    ProvinceKind::Sea => 2,
+                },
             })
             .collect(),
         MapMode::Culture | MapMode::Religion | MapMode::Country => {
@@ -180,6 +219,19 @@ pub fn build_border_groups(campaign: &Campaign, mode: MapMode) -> Vec<u32> {
                 .map(|id| id.unwrap_or(0))
                 .collect()
         }
+    }
+}
+
+/// The border group of a terrain trait: land traits and sea traits never share
+/// a group.
+fn trait_group(trait_: crate::map::Trait) -> u32 {
+    let index = crate::map::Trait::ALL
+        .iter()
+        .position(|candidate| *candidate == trait_)
+        .unwrap_or(0) as u32;
+    match trait_.kind() {
+        ProvinceKind::Land => 10 + index,
+        ProvinceKind::Sea => 100 + index,
     }
 }
 
@@ -319,7 +371,89 @@ mod tests {
         );
         assert_eq!(
             build_palette(&campaign, MapMode::Terrain),
-            vec![TERRAIN_LAND; 3]
+            vec![TERRAIN_LAND; 3],
+            "provinces without traits keep the fallback land colour"
         );
+    }
+
+    #[test]
+    fn terrain_mode_colours_and_groups_by_the_dominant_trait() {
+        use crate::map::{Map, Point, ProvinceData, ProvinceDraft, Trait};
+
+        let province = |key: &str, x: i32, kind: ProvinceKind, traits: Vec<Trait>| {
+            ProvinceDraft::new(
+                key,
+                key,
+                kind,
+                vec![vec![
+                    Point::new(x, 0),
+                    Point::new(x + 10, 0),
+                    Point::new(x + 10, 10),
+                    Point::new(x, 10),
+                ]],
+            )
+            .with_data(ProvinceData {
+                traits,
+                ..ProvinceData::default()
+            })
+        };
+        let map = Map::from_provinces(
+            "Terrain",
+            50,
+            10,
+            vec![
+                province(
+                    "alps",
+                    0,
+                    ProvinceKind::Land,
+                    vec![Trait::Mountainous, Trait::Valley],
+                ),
+                province(
+                    "dolomites",
+                    10,
+                    ProvinceKind::Land,
+                    vec![Trait::Mountainous],
+                ),
+                province("puszta", 20, ProvinceKind::Land, vec![Trait::Plain]),
+                province("bare", 30, ProvinceKind::Land, vec![]),
+                province(
+                    "sea",
+                    40,
+                    ProvinceKind::Sea,
+                    vec![Trait::Rough, Trait::Shallow],
+                ),
+            ],
+        )
+        .unwrap();
+        let campaign = Campaign::new(map);
+
+        let palette = build_palette(&campaign, MapMode::Terrain);
+        assert_eq!(palette[0], trait_color(Trait::Mountainous));
+        assert_eq!(
+            palette[0], palette[1],
+            "the dominant trait decides the colour, not the secondary one"
+        );
+        assert_eq!(palette[2], trait_color(Trait::Plain));
+        assert_eq!(palette[3], TERRAIN_LAND, "no trait falls back to land");
+        assert_eq!(palette[4], trait_color(Trait::Rough));
+        assert_ne!(palette[0], palette[2]);
+        assert_ne!(palette[2], palette[4]);
+
+        let groups = build_border_groups(&campaign, MapMode::Terrain);
+        assert_eq!(groups[0], groups[1], "two mountain provinces share a group");
+        assert_ne!(groups[0], groups[2], "mountains and plain stand apart");
+        assert_ne!(groups[2], groups[3], "plain and traitless land stand apart");
+        assert_ne!(groups[0], groups[4], "land and sea never share a group");
+        assert_ne!(groups[2], groups[4]);
+
+        // Every trait has its own colour and its own border group.
+        let mut colours: Vec<Rgb> = Trait::ALL.iter().map(|t| trait_color(*t)).collect();
+        colours.sort_by_key(|colour| (colour.r, colour.g, colour.b));
+        colours.dedup();
+        assert_eq!(colours.len(), Trait::ALL.len());
+        let mut groups: Vec<u32> = Trait::ALL.iter().map(|t| trait_group(*t)).collect();
+        groups.sort_unstable();
+        groups.dedup();
+        assert_eq!(groups.len(), Trait::ALL.len());
     }
 }

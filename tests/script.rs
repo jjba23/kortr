@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use kortr::campaign::Campaign;
-use kortr::map::Map;
+use kortr::map::{Map, Trait};
 use kortr::render::RendererHost;
 use kortr::render::plan::{RenderTier, RendererRequest};
 use kortr::render::software::render_software;
@@ -58,7 +58,7 @@ fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
     let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
     check_eq(map.name(), "Europe", "map name")?;
-    check_eq(map.len(), 341, "province count")?;
+    check_eq(map.len(), 354, "province count")?;
     check_eq(map.width(), 8080, "map width")?;
     check_eq(map.height(), 9500, "map height")?;
     check_eq(map.primary_language(), Some("en"), "map primary language")?;
@@ -1291,6 +1291,84 @@ fn run() -> Result<(), String> {
             &format!("{key} {property} property"),
         )?;
     }
+    // Terrain traits: every province has at least one, land provinces carry
+    // land traits and sea zones carry sea traits, in dominant-first order.
+    for province in map.provinces() {
+        let data = &province.data;
+        assert!(
+            !data.traits.is_empty(),
+            "{} has no terrain trait",
+            province.key
+        );
+        for trait_ in &data.traits {
+            assert_eq!(
+                trait_.kind(),
+                province.kind,
+                "{} carries the {} trait",
+                province.key,
+                trait_
+            );
+        }
+    }
+    for (key, expected) in [
+        ("groningen", vec![Trait::Marsh, Trait::Plain]),
+        ("upper_bavaria", vec![Trait::Mountainous, Trait::Valley]),
+        ("friesland", vec![Trait::Marsh, Trait::Plain]),
+        (
+            "veneto",
+            vec![
+                Trait::Plain,
+                Trait::Valley,
+                Trait::Marsh,
+                Trait::Mountainous,
+            ],
+        ),
+        (
+            "auvergne",
+            vec![Trait::Mountainous, Trait::Volcanic, Trait::Valley],
+        ),
+        (
+            "highlands_and_islands",
+            vec![
+                Trait::Mountainous,
+                Trait::Island,
+                Trait::Forest,
+                Trait::Valley,
+            ],
+        ),
+        (
+            "north_sea",
+            vec![Trait::Rough, Trait::Shallow, Trait::Tidal],
+        ),
+        (
+            "wadden_sea",
+            vec![Trait::Calm, Trait::Shallow, Trait::Tidal],
+        ),
+        ("baltic_sea", vec![Trait::Calm, Trait::Shallow, Trait::Icy]),
+        ("aegean_sea", vec![Trait::Calm, Trait::Reefs]),
+    ] {
+        let data = map
+            .province_data(key)
+            .ok_or_else(|| format!("{key} has no province data"))?;
+        check_eq(
+            data.traits.clone(),
+            expected,
+            &format!("{key} terrain traits"),
+        )?;
+        let _ = data.primary_trait();
+    }
+    check_eq(
+        map.province_data("veneto")
+            .and_then(|data| data.primary_trait()),
+        Some(Trait::Plain),
+        "Veneto's dominant trait",
+    )?;
+    check(
+        map.province_data("groningen")
+            .is_some_and(|data| data.has_trait(Trait::Marsh)),
+        "Groningen should be marsh",
+    )?;
+
     let modern_andorra = map
         .province_data("andorra")
         .ok_or_else(|| "andorra has no data".to_owned())?;
@@ -1442,11 +1520,12 @@ fn run() -> Result<(), String> {
     // Malta, Crete and the Aegean and Ionian islands, and Zealand's crossing
     // to Scania), enclave holes (Brussels, Antwerp, Berlin, Bremen, Budapest,
     // San Marino, the Vatican and the Polish NUTS holes), the Irish border
-    // with Northern Ireland and the seams of the fifteen sea zones.
+    // with Northern Ireland and the seams of the twenty-eight sea zones.
     let topology: &[(&str, &[&str])] = &[
         (
             "atlantic_sea",
             &[
+                "alboran_sea",
                 "alentejo",
                 "algarve",
                 "andalucia",
@@ -1459,11 +1538,13 @@ fn run() -> Result<(), String> {
                 "lisboa",
                 "mediterranean_sea",
                 "norte",
+                "north_channel",
                 "north_sea",
                 "northern_and_western",
                 "norwegian_sea",
                 "southern",
                 "southern_scotland",
+                "st_georges_channel",
                 "west_central_scotland",
                 "west_wales_and_the_valleys",
             ],
@@ -1479,6 +1560,7 @@ fn run() -> Result<(), String> {
                 "english_channel",
                 "irish_sea",
                 "southern",
+                "st_georges_channel",
             ],
         ),
         (
@@ -1506,10 +1588,31 @@ fn run() -> Result<(), String> {
                 "eastern_and_midland",
                 "lancashire",
                 "merseyside",
+                "north_channel",
                 "north_sea",
                 "northern_ireland",
                 "southern",
                 "southern_scotland",
+                "st_georges_channel",
+                "west_wales_and_the_valleys",
+            ],
+        ),
+        (
+            "north_channel",
+            &[
+                "atlantic_sea",
+                "irish_sea",
+                "northern_ireland",
+                "southern_scotland",
+            ],
+        ),
+        (
+            "st_georges_channel",
+            &[
+                "atlantic_sea",
+                "celtic_sea",
+                "irish_sea",
+                "southern",
                 "west_wales_and_the_valleys",
             ],
         ),
@@ -1594,7 +1697,27 @@ fn run() -> Result<(), String> {
         ),
         (
             "skagerrak",
-            &["agder", "baltic_sea", "nordjylland", "north_sea"],
+            &[
+                "agder",
+                "baltic_sea",
+                "kattegat",
+                "nordjylland",
+                "north_sea",
+            ],
+        ),
+        (
+            "kattegat",
+            &[
+                "baltic_sea",
+                "hovedstaden",
+                "midtjylland",
+                "nordjylland",
+                "sjaelland",
+                "skagerrak",
+                "smaland_med_oarna",
+                "syddanmark",
+                "vastsverige",
+            ],
         ),
         (
             "kiel_canal",
@@ -1604,8 +1727,12 @@ fn run() -> Result<(), String> {
             "baltic_sea",
             &[
                 "etela_suomi",
+                "gulf_of_bothnia",
+                "gulf_of_finland",
+                "gulf_of_riga",
                 "helsinki_uusimaa",
                 "hovedstaden",
+                "kattegat",
                 "kiel_canal",
                 "lansi_suomi",
                 "mecklenburg_vorpommern",
@@ -1629,75 +1756,127 @@ fn run() -> Result<(), String> {
             ],
         ),
         (
-            "barents_sea",
+            "gulf_of_bothnia",
             &[
-                "black_sea",
-                "nord_norge",
-                "norwegian_sea",
+                "baltic_sea",
+                "lansi_suomi",
+                "mellersta_norrland",
+                "norra_mellansverige",
+                "ovre_norrland",
                 "pohjois_ja_ita_suomi",
             ],
         ),
         (
-            "black_sea",
+            "gulf_of_finland",
             &[
-                "aegean_sea",
-                "barents_sea",
-                "crimea",
-                "donetsk",
-                "kherson",
-                "mykolaiv",
-                "northeast_bulgaria",
-                "odesa",
-                "sevastopol",
-                "southeast_bulgaria",
-                "southeast_romania",
-                "zaporizhzhia",
+                "baltic_sea",
+                "etela_suomi",
+                "gulf_of_riga",
+                "helsinki_uusimaa",
+                "lansi_suomi",
+            ],
+        ),
+        ("gulf_of_riga", &["baltic_sea", "gulf_of_finland"]),
+        (
+            "barents_sea",
+            &[
+                "nord_norge",
+                "norwegian_sea",
+                "pohjois_ja_ita_suomi",
+                "white_sea",
+            ],
+        ),
+        ("white_sea", &["barents_sea"]),
+        (
+            "ligurian_sea",
+            &[
+                "liguria",
+                "mediterranean_sea",
+                "monaco",
+                "provence_alpes_cote_d_azur",
+                "toscana",
+                "tyrrhenian_sea",
+            ],
+        ),
+        (
+            "tyrrhenian_sea",
+            &[
+                "calabria",
+                "campania",
+                "corse",
+                "ionian_sea",
+                "lazio",
+                "ligurian_sea",
+                "mediterranean_sea",
+                "sardegna",
+                "sicilia",
+                "toscana",
+            ],
+        ),
+        (
+            "adriatic_sea",
+            &[
+                "abruzzo",
+                "bosnia_and_herzegovina",
+                "central_albania",
+                "emilia_romagna",
+                "friuli_venezia_giulia",
+                "ionian_sea",
+                "jadranska_hrvatska",
+                "marche",
+                "mediterranean_sea",
+                "molise",
+                "montenegro",
+                "northern_albania",
+                "puglia",
+                "veneto",
+                "zahodna_slovenija",
+            ],
+        ),
+        (
+            "ionian_sea",
+            &[
+                "adriatic_sea",
+                "basilicata",
+                "calabria",
+                "epirus",
+                "ionian_islands",
+                "mediterranean_sea",
+                "peloponnese",
+                "puglia",
+                "sicilia",
+                "southern_albania",
+                "tyrrhenian_sea",
+                "western_greece",
             ],
         ),
         (
             "mediterranean_sea",
             &[
-                "abruzzo",
+                "adriatic_sea",
                 "aegean_sea",
+                "alboran_sea",
                 "andalucia",
                 "atlantic_sea",
-                "basilicata",
-                "bosnia_and_herzegovina",
-                "calabria",
-                "campania",
                 "cataluna",
-                "central_albania",
                 "central_greece",
                 "comunitat_valenciana",
                 "corse",
                 "crete",
-                "emilia_romagna",
-                "epirus",
-                "friuli_venezia_giulia",
                 "illes_balears",
-                "ionian_islands",
-                "jadranska_hrvatska",
+                "ionian_sea",
                 "languedoc_roussillon",
-                "lazio",
-                "liguria",
-                "malta",
-                "marche",
-                "molise",
-                "monaco",
-                "montenegro",
-                "northern_albania",
-                "peloponnese",
+                "ligurian_sea",
                 "provence_alpes_cote_d_azur",
-                "puglia",
                 "region_de_murcia",
                 "sardegna",
                 "sicilia",
-                "southern_albania",
-                "toscana",
-                "veneto",
-                "western_greece",
-                "zahodna_slovenija",
+                "tyrrhenian_sea",
             ],
+        ),
+        (
+            "alboran_sea",
+            &["andalucia", "atlantic_sea", "mediterranean_sea"],
         ),
         (
             "aegean_sea",
@@ -1712,6 +1891,27 @@ fn run() -> Result<(), String> {
                 "north_aegean",
                 "south_aegean",
                 "thessaly",
+            ],
+        ),
+        (
+            "sea_of_azov",
+            &["black_sea", "crimea", "donetsk", "zaporizhzhia"],
+        ),
+        (
+            "black_sea",
+            &[
+                "aegean_sea",
+                "crimea",
+                "donetsk",
+                "kherson",
+                "mykolaiv",
+                "northeast_bulgaria",
+                "odesa",
+                "sea_of_azov",
+                "sevastopol",
+                "southeast_bulgaria",
+                "southeast_romania",
+                "zaporizhzhia",
             ],
         ),
         (
@@ -1941,12 +2141,19 @@ fn run() -> Result<(), String> {
             "luxembourg",
             &["liege", "lorraine", "luxembourg_be", "saarland", "trier"],
         ),
-        ("hovedstaden", &["baltic_sea", "sjaelland", "sydsverige"]),
-        ("sjaelland", &["baltic_sea", "hovedstaden", "syddanmark"]),
+        (
+            "hovedstaden",
+            &["baltic_sea", "kattegat", "sjaelland", "sydsverige"],
+        ),
+        (
+            "sjaelland",
+            &["baltic_sea", "hovedstaden", "kattegat", "syddanmark"],
+        ),
         (
             "syddanmark",
             &[
                 "baltic_sea",
+                "kattegat",
                 "midtjylland",
                 "north_sea",
                 "schleswig_holstein",
@@ -1954,8 +2161,14 @@ fn run() -> Result<(), String> {
                 "wadden_sea",
             ],
         ),
-        ("midtjylland", &["nordjylland", "north_sea", "syddanmark"]),
-        ("nordjylland", &["midtjylland", "north_sea", "skagerrak"]),
+        (
+            "midtjylland",
+            &["kattegat", "nordjylland", "north_sea", "syddanmark"],
+        ),
+        (
+            "nordjylland",
+            &["kattegat", "midtjylland", "north_sea", "skagerrak"],
+        ),
         (
             "weser_ems",
             &[
@@ -2706,6 +2919,7 @@ fn run() -> Result<(), String> {
                 "corse",
                 "languedoc_roussillon",
                 "liguria",
+                "ligurian_sea",
                 "mediterranean_sea",
                 "monaco",
                 "piemonte",
@@ -2718,6 +2932,7 @@ fn run() -> Result<(), String> {
                 "mediterranean_sea",
                 "provence_alpes_cote_d_azur",
                 "sardegna",
+                "tyrrhenian_sea",
             ],
         ),
         (
@@ -3096,10 +3311,10 @@ fn run() -> Result<(), String> {
         (
             "zahodna_slovenija",
             &[
+                "adriatic_sea",
                 "friuli_venezia_giulia",
                 "jadranska_hrvatska",
                 "karnten",
-                "mediterranean_sea",
                 "vzhodna_slovenija",
             ],
         ),
@@ -3129,8 +3344,8 @@ fn run() -> Result<(), String> {
         (
             "jadranska_hrvatska",
             &[
+                "adriatic_sea",
                 "bosnia_and_herzegovina",
-                "mediterranean_sea",
                 "montenegro",
                 "panonska_hrvatska",
                 "vzhodna_slovenija",
@@ -3158,7 +3373,7 @@ fn run() -> Result<(), String> {
             "liguria",
             &[
                 "emilia_romagna",
-                "mediterranean_sea",
+                "ligurian_sea",
                 "piemonte",
                 "provence_alpes_cote_d_azur",
                 "toscana",
@@ -3191,32 +3406,27 @@ fn run() -> Result<(), String> {
         (
             "veneto",
             &[
+                "adriatic_sea",
                 "bolzano",
                 "emilia_romagna",
                 "friuli_venezia_giulia",
                 "karnten",
                 "lombardia",
-                "mediterranean_sea",
                 "tirol",
                 "trento",
             ],
         ),
         (
             "friuli_venezia_giulia",
-            &[
-                "karnten",
-                "mediterranean_sea",
-                "veneto",
-                "zahodna_slovenija",
-            ],
+            &["adriatic_sea", "karnten", "veneto", "zahodna_slovenija"],
         ),
         (
             "emilia_romagna",
             &[
+                "adriatic_sea",
                 "liguria",
                 "lombardia",
                 "marche",
-                "mediterranean_sea",
                 "piemonte",
                 "san_marino",
                 "toscana",
@@ -3229,8 +3439,9 @@ fn run() -> Result<(), String> {
                 "emilia_romagna",
                 "lazio",
                 "liguria",
+                "ligurian_sea",
                 "marche",
-                "mediterranean_sea",
+                "tyrrhenian_sea",
                 "umbria",
             ],
         ),
@@ -3239,9 +3450,9 @@ fn run() -> Result<(), String> {
             "marche",
             &[
                 "abruzzo",
+                "adriatic_sea",
                 "emilia_romagna",
                 "lazio",
-                "mediterranean_sea",
                 "san_marino",
                 "toscana",
                 "umbria",
@@ -3253,48 +3464,54 @@ fn run() -> Result<(), String> {
                 "abruzzo",
                 "campania",
                 "marche",
-                "mediterranean_sea",
                 "molise",
                 "toscana",
+                "tyrrhenian_sea",
                 "umbria",
                 "vatican_city",
             ],
         ),
-        (
-            "abruzzo",
-            &["lazio", "marche", "mediterranean_sea", "molise"],
-        ),
+        ("abruzzo", &["adriatic_sea", "lazio", "marche", "molise"]),
         (
             "molise",
-            &[
-                "abruzzo",
-                "campania",
-                "lazio",
-                "mediterranean_sea",
-                "puglia",
-            ],
+            &["abruzzo", "adriatic_sea", "campania", "lazio", "puglia"],
         ),
         (
             "campania",
-            &[
-                "basilicata",
-                "lazio",
-                "mediterranean_sea",
-                "molise",
-                "puglia",
-            ],
+            &["basilicata", "lazio", "molise", "puglia", "tyrrhenian_sea"],
         ),
         (
             "puglia",
-            &["basilicata", "campania", "mediterranean_sea", "molise"],
+            &[
+                "adriatic_sea",
+                "basilicata",
+                "campania",
+                "ionian_sea",
+                "molise",
+            ],
         ),
         (
             "basilicata",
-            &["calabria", "campania", "mediterranean_sea", "puglia"],
+            &["calabria", "campania", "ionian_sea", "puglia"],
         ),
-        ("calabria", &["basilicata", "mediterranean_sea", "sicilia"]),
-        ("sicilia", &["calabria", "malta", "mediterranean_sea"]),
-        ("sardegna", &["corse", "mediterranean_sea"]),
+        (
+            "calabria",
+            &["basilicata", "ionian_sea", "sicilia", "tyrrhenian_sea"],
+        ),
+        (
+            "sicilia",
+            &[
+                "calabria",
+                "ionian_sea",
+                "malta",
+                "mediterranean_sea",
+                "tyrrhenian_sea",
+            ],
+        ),
+        (
+            "sardegna",
+            &["corse", "mediterranean_sea", "tyrrhenian_sea"],
+        ),
         (
             "galicia",
             &[
@@ -3413,6 +3630,7 @@ fn run() -> Result<(), String> {
         (
             "andalucia",
             &[
+                "alboran_sea",
                 "alentejo",
                 "algarve",
                 "atlantic_sea",
@@ -3474,6 +3692,7 @@ fn run() -> Result<(), String> {
             "smaland_med_oarna",
             &[
                 "baltic_sea",
+                "kattegat",
                 "ostra_mellansverige",
                 "sydsverige",
                 "vastsverige",
@@ -3492,6 +3711,7 @@ fn run() -> Result<(), String> {
             "vastsverige",
             &[
                 "baltic_sea",
+                "kattegat",
                 "norra_mellansverige",
                 "oslo_og_viken",
                 "ostra_mellansverige",
@@ -3503,6 +3723,7 @@ fn run() -> Result<(), String> {
             "norra_mellansverige",
             &[
                 "baltic_sea",
+                "gulf_of_bothnia",
                 "innlandet",
                 "mellersta_norrland",
                 "oslo_og_viken",
@@ -3514,6 +3735,7 @@ fn run() -> Result<(), String> {
             "mellersta_norrland",
             &[
                 "baltic_sea",
+                "gulf_of_bothnia",
                 "innlandet",
                 "norra_mellansverige",
                 "ovre_norrland",
@@ -3524,6 +3746,7 @@ fn run() -> Result<(), String> {
             "ovre_norrland",
             &[
                 "baltic_sea",
+                "gulf_of_bothnia",
                 "mellersta_norrland",
                 "nord_norge",
                 "pohjois_ja_ita_suomi",
@@ -3584,15 +3807,25 @@ fn run() -> Result<(), String> {
                 "trondelag",
             ],
         ),
-        ("helsinki_uusimaa", &["baltic_sea", "etela_suomi"]),
+        (
+            "helsinki_uusimaa",
+            &["baltic_sea", "etela_suomi", "gulf_of_finland"],
+        ),
         (
             "lansi_suomi",
-            &["baltic_sea", "etela_suomi", "pohjois_ja_ita_suomi"],
+            &[
+                "baltic_sea",
+                "etela_suomi",
+                "gulf_of_bothnia",
+                "gulf_of_finland",
+                "pohjois_ja_ita_suomi",
+            ],
         ),
         (
             "etela_suomi",
             &[
                 "baltic_sea",
+                "gulf_of_finland",
                 "helsinki_uusimaa",
                 "lansi_suomi",
                 "pohjois_ja_ita_suomi",
@@ -3604,6 +3837,7 @@ fn run() -> Result<(), String> {
                 "baltic_sea",
                 "barents_sea",
                 "etela_suomi",
+                "gulf_of_bothnia",
                 "lansi_suomi",
                 "nord_norge",
                 "ovre_norrland",
@@ -3612,9 +3846,9 @@ fn run() -> Result<(), String> {
         (
             "northern_albania",
             &[
+                "adriatic_sea",
                 "central_albania",
                 "kosovo",
-                "mediterranean_sea",
                 "montenegro",
                 "north_macedonia",
             ],
@@ -3622,7 +3856,7 @@ fn run() -> Result<(), String> {
         (
             "central_albania",
             &[
-                "mediterranean_sea",
+                "adriatic_sea",
                 "north_macedonia",
                 "northern_albania",
                 "southern_albania",
@@ -3633,7 +3867,7 @@ fn run() -> Result<(), String> {
             &[
                 "central_albania",
                 "epirus",
-                "mediterranean_sea",
+                "ionian_sea",
                 "north_macedonia",
                 "western_macedonia",
             ],
@@ -3753,7 +3987,7 @@ fn run() -> Result<(), String> {
             "epirus",
             &[
                 "ionian_islands",
-                "mediterranean_sea",
+                "ionian_sea",
                 "southern_albania",
                 "thessaly",
                 "western_greece",
@@ -3773,7 +4007,7 @@ fn run() -> Result<(), String> {
         ),
         (
             "ionian_islands",
-            &["epirus", "mediterranean_sea", "western_greece"],
+            &["epirus", "ionian_sea", "western_greece"],
         ),
         (
             "western_greece",
@@ -3781,7 +4015,7 @@ fn run() -> Result<(), String> {
                 "central_greece",
                 "epirus",
                 "ionian_islands",
-                "mediterranean_sea",
+                "ionian_sea",
                 "peloponnese",
                 "thessaly",
             ],
@@ -3796,19 +4030,16 @@ fn run() -> Result<(), String> {
                 "western_greece",
             ],
         ),
-        (
-            "peloponnese",
-            &["attica", "mediterranean_sea", "western_greece"],
-        ),
+        ("peloponnese", &["attica", "ionian_sea", "western_greece"]),
         ("liechtenstein", &["ostschweiz", "vorarlberg"]),
-        ("malta", &["mediterranean_sea", "sicilia"]),
+        ("malta", &["sicilia"]),
         (
             "montenegro",
             &[
+                "adriatic_sea",
                 "bosnia_and_herzegovina",
                 "jadranska_hrvatska",
                 "kosovo",
-                "mediterranean_sea",
                 "northern_albania",
                 "sumadija_and_western_serbia",
             ],
@@ -4098,6 +4329,7 @@ fn run() -> Result<(), String> {
                 "dnipropetrovsk",
                 "kharkiv",
                 "luhansk",
+                "sea_of_azov",
                 "zaporizhzhia",
             ],
         ),
@@ -4135,9 +4367,18 @@ fn run() -> Result<(), String> {
         ),
         (
             "zaporizhzhia",
-            &["black_sea", "dnipropetrovsk", "donetsk", "kherson"],
+            &[
+                "black_sea",
+                "dnipropetrovsk",
+                "donetsk",
+                "kherson",
+                "sea_of_azov",
+            ],
         ),
-        ("crimea", &["black_sea", "kherson", "sevastopol"]),
+        (
+            "crimea",
+            &["black_sea", "kherson", "sea_of_azov", "sevastopol"],
+        ),
         ("sevastopol", &["black_sea", "crimea"]),
         (
             "north_moldova",
@@ -4186,6 +4427,7 @@ fn run() -> Result<(), String> {
                 "eastern_and_midland",
                 "irish_sea",
                 "northern_and_western",
+                "st_georges_channel",
             ],
         ),
         (
@@ -4521,7 +4763,12 @@ fn run() -> Result<(), String> {
         ),
         (
             "west_wales_and_the_valleys",
-            &["atlantic_sea", "east_wales", "irish_sea"],
+            &[
+                "atlantic_sea",
+                "east_wales",
+                "irish_sea",
+                "st_georges_channel",
+            ],
         ),
         (
             "east_wales",
@@ -4575,13 +4822,19 @@ fn run() -> Result<(), String> {
                 "cumbria",
                 "eastern_scotland",
                 "irish_sea",
+                "north_channel",
                 "northumberland_and_tyne_and_wear",
                 "west_central_scotland",
             ],
         ),
         (
             "northern_ireland",
-            &["eastern_and_midland", "irish_sea", "northern_and_western"],
+            &[
+                "eastern_and_midland",
+                "irish_sea",
+                "north_channel",
+                "northern_and_western",
+            ],
         ),
         (
             "andorra",
@@ -4590,8 +4843,8 @@ fn run() -> Result<(), String> {
         (
             "bosnia_and_herzegovina",
             &[
+                "adriatic_sea",
                 "jadranska_hrvatska",
-                "mediterranean_sea",
                 "montenegro",
                 "panonska_hrvatska",
                 "sumadija_and_western_serbia",
@@ -4608,10 +4861,7 @@ fn run() -> Result<(), String> {
                 "sumadija_and_western_serbia",
             ],
         ),
-        (
-            "monaco",
-            &["mediterranean_sea", "provence_alpes_cote_d_azur"],
-        ),
+        ("monaco", &["ligurian_sea", "provence_alpes_cote_d_azur"]),
         ("san_marino", &["emilia_romagna", "marche"]),
         ("vatican_city", &["lazio"]),
     ];
@@ -4632,21 +4882,34 @@ fn run() -> Result<(), String> {
     // cut out of the Alpine, Central European and Nordic regions.
     let ring_count = |key: &str| map.province_by_key(key).map(|p| p.polygons.len());
     for (key, expected) in [
-        ("atlantic_sea", 3),
+        ("atlantic_sea", 4),
         ("celtic_sea", 1),
         ("bay_of_biscay", 1),
-        ("irish_sea", 1),
+        ("irish_sea", 2),
+        ("north_channel", 1),
+        ("st_georges_channel", 1),
         ("english_channel", 1),
         ("norwegian_sea", 1),
         ("north_sea", 5),
         ("wadden_sea", 1),
         ("skagerrak", 1),
+        ("kattegat", 1),
         ("kiel_canal", 1),
-        ("baltic_sea", 5),
+        ("baltic_sea", 9),
+        ("gulf_of_bothnia", 1),
+        ("gulf_of_finland", 1),
+        ("gulf_of_riga", 1),
         ("barents_sea", 1),
-        ("black_sea", 1),
-        ("mediterranean_sea", 1),
+        ("white_sea", 1),
+        ("ligurian_sea", 1),
+        ("tyrrhenian_sea", 1),
+        ("adriatic_sea", 1),
+        ("ionian_sea", 1),
+        ("mediterranean_sea", 6),
+        ("alboran_sea", 1),
         ("aegean_sea", 1),
+        ("sea_of_azov", 1),
+        ("black_sea", 4),
         ("groningen", 3),
         ("friesland", 7),
         ("drenthe", 1),
@@ -5246,7 +5509,7 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 341 (province-count))
+  (unless (= 354 (province-count))
     (error "wrong province count"))
   (unless (string=? "en" (map-language))
     (error "wrong map language"))
@@ -5334,6 +5597,27 @@ fn run() -> Result<(), String> {
   (unless (string=? "Hauptstadtregion Warschau"
                     (province-exonym "warsaw_capital" "de"))
     (error "wrong German exonym for the Warsaw Capital Region"))
+  ;; Terrain traits, both from the dedicated callback and in province-data.
+  (unless (equal? '(mountainous valley) (province-traits "upper_bavaria"))
+    (error "wrong traits for upper_bavaria"))
+  (unless (equal? '(marsh plain) (province-traits "groningen"))
+    (error "wrong traits for groningen"))
+  (unless (equal? '(rough shallow tidal) (province-traits "north_sea"))
+    (error "wrong traits for the North Sea"))
+  (unless (equal? '(calm reefs) (province-traits "aegean_sea"))
+    (error "wrong traits for the Aegean Sea"))
+  (unless (equal? '(trait mountainous) (assq 'trait '((trait mountainous))))
+    (error "trait forms are not read"))
+  (unless (equal? '(mountainous valley)
+                  (cdr (assq 'traits (province-data "upper_bavaria"))))
+    (error "province-data lost the traits of upper_bavaria"))
+  (unless (equal? '(plain valley marsh mountainous)
+                  (cdr (assq 'traits (province-data "veneto"))))
+    (error "province-data should list traits dominant first"))
+  (unless (eq? #f (province-traits "missing"))
+    (error "missing province traits should be #f"))
+  (unless (eq? #f (province-traits 42))
+    (error "non-string province traits should be #f"))
   (unless (= 2024 (map-year))
     (error "wrong map year"))
   (let ((data (province-data "limburg")))
@@ -5792,7 +6076,7 @@ fn run() -> Result<(), String> {
 
     let save = save_text(&campaign);
     check(
-        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8080 9500\nprovinces 341\ntick 2\n"),
+        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8080 9500\nprovinces 354\ntick 2\n"),
         "unexpected save header",
     )?;
     check(
@@ -6146,7 +6430,7 @@ fn run() -> Result<(), String> {
     let save_text = std::fs::read_to_string(&session_save)
         .map_err(|error| format!("could not read the session save: {error}"))?;
     check(
-        save_text.contains("provinces 341\ntick 1\n"),
+        save_text.contains("provinces 354\ntick 1\n"),
         format!("session save did not include the stepped tick: {save_text}"),
     )?;
     let log_text = std::fs::read_to_string(&session_log)

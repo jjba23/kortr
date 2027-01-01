@@ -196,6 +196,10 @@ pub struct ProvinceData {
     pub inhabitants: Option<u64>,
     /// Cities, municipalities, counties and other divisions.
     pub divisions: Vec<Division>,
+    /// Terrain traits in declaration order: the land lies mountainous, hilly,
+    /// marshy and so on, or the sea is rough, calm, tidal.  The first trait is
+    /// the dominant one and the one terrain mode colours the province by.
+    pub traits: Vec<Trait>,
     /// Free-form scalar properties `(key, value)` for future attributes, in
     /// declaration order.
     pub properties: Vec<(String, String)>,
@@ -208,6 +212,179 @@ impl ProvinceData {
             .iter()
             .find(|(name, _)| name == key)
             .map(|(_, value)| value.as_str())
+    }
+
+    /// Whether the province carries `trait`.
+    pub fn has_trait(&self, trait_: Trait) -> bool {
+        self.traits.contains(&trait_)
+    }
+
+    /// The dominant trait: the first one the province declares.
+    pub fn primary_trait(&self) -> Option<Trait> {
+        self.traits.first().copied()
+    }
+}
+
+/// A terrain characteristic of a province: how the land lies, or what the sea
+/// is like.
+///
+/// Land provinces carry land traits and sea provinces sea traits; a map may
+/// give a province several, in dominant-first order (a mountainous valley with
+/// forest, a rough shallow tidal sea).  Terrain mode colours a province by its
+/// first trait, so the order matters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Trait {
+    /// High mountains.
+    Mountainous,
+    /// Hills and uplands.
+    Hilly,
+    /// Tableland and high plains.
+    Plateau,
+    /// A river valley or lowland corridor.
+    Valley,
+    /// Open lowland plain.
+    Plain,
+    /// Woodland.
+    Forest,
+    /// Freshwater marsh.
+    Marsh,
+    /// Wooded swamp or bog.
+    Swamp,
+    /// Dry grassland.
+    Steppe,
+    /// Treeless arctic ground.
+    Tundra,
+    /// Arid ground.
+    Desert,
+    /// Volcanic ground.
+    Volcanic,
+    /// An island or archipelago province.
+    Island,
+    /// Rough sea.
+    Rough,
+    /// Calm sea.
+    Calm,
+    /// Shallow shelf water.
+    Shallow,
+    /// Deep water.
+    Deep,
+    /// Strong tides.
+    Tidal,
+    /// Ice-bound in winter.
+    Icy,
+    /// Reefs and skerries.
+    Reefs,
+}
+
+impl Trait {
+    /// Every trait, land first, then sea.
+    pub const ALL: [Self; 20] = [
+        Self::Mountainous,
+        Self::Hilly,
+        Self::Plateau,
+        Self::Valley,
+        Self::Plain,
+        Self::Forest,
+        Self::Marsh,
+        Self::Swamp,
+        Self::Steppe,
+        Self::Tundra,
+        Self::Desert,
+        Self::Volcanic,
+        Self::Island,
+        Self::Rough,
+        Self::Calm,
+        Self::Shallow,
+        Self::Deep,
+        Self::Tidal,
+        Self::Icy,
+        Self::Reefs,
+    ];
+
+    /// The trait's name in maps, rules and documentation.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Mountainous => "mountainous",
+            Self::Hilly => "hilly",
+            Self::Plateau => "plateau",
+            Self::Valley => "valley",
+            Self::Plain => "plain",
+            Self::Forest => "forest",
+            Self::Marsh => "marsh",
+            Self::Swamp => "swamp",
+            Self::Steppe => "steppe",
+            Self::Tundra => "tundra",
+            Self::Desert => "desert",
+            Self::Volcanic => "volcanic",
+            Self::Island => "island",
+            Self::Rough => "rough",
+            Self::Calm => "calm",
+            Self::Shallow => "shallow",
+            Self::Deep => "deep",
+            Self::Tidal => "tidal",
+            Self::Icy => "icy",
+            Self::Reefs => "reefs",
+        }
+    }
+
+    /// Whether the trait describes land or sea.
+    pub const fn kind(self) -> ProvinceKind {
+        match self {
+            Self::Mountainous
+            | Self::Hilly
+            | Self::Plateau
+            | Self::Valley
+            | Self::Plain
+            | Self::Forest
+            | Self::Marsh
+            | Self::Swamp
+            | Self::Steppe
+            | Self::Tundra
+            | Self::Desert
+            | Self::Volcanic
+            | Self::Island => ProvinceKind::Land,
+            Self::Rough
+            | Self::Calm
+            | Self::Shallow
+            | Self::Deep
+            | Self::Tidal
+            | Self::Icy
+            | Self::Reefs => ProvinceKind::Sea,
+        }
+    }
+
+    /// Read a trait name, accepting the obvious aliases.
+    pub fn parse(text: &str) -> Option<Self> {
+        let trait_ = match text.to_ascii_lowercase().as_str() {
+            "mountainous" | "mountain" | "mountains" => Self::Mountainous,
+            "hilly" | "hills" => Self::Hilly,
+            "plateau" | "tableland" => Self::Plateau,
+            "valley" | "vale" => Self::Valley,
+            "plain" | "plains" | "lowland" => Self::Plain,
+            "forest" | "woodland" | "woods" => Self::Forest,
+            "marsh" | "marshland" | "fen" => Self::Marsh,
+            "swamp" | "bog" | "morass" => Self::Swamp,
+            "steppe" | "grassland" => Self::Steppe,
+            "tundra" | "arctic" => Self::Tundra,
+            "desert" | "arid" => Self::Desert,
+            "volcanic" | "volcano" => Self::Volcanic,
+            "island" | "islands" | "archipelago" => Self::Island,
+            "rough" | "rough-sea" | "stormy" => Self::Rough,
+            "calm" | "calm-sea" | "sheltered" => Self::Calm,
+            "shallow" | "shelf" => Self::Shallow,
+            "deep" => Self::Deep,
+            "tidal" => Self::Tidal,
+            "icy" | "frozen" => Self::Icy,
+            "reefs" | "reef" | "skerries" => Self::Reefs,
+            _ => return None,
+        };
+        Some(trait_)
+    }
+}
+
+impl fmt::Display for Trait {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name())
     }
 }
 
@@ -1850,6 +2027,36 @@ fn apply_data_form(
                 .push(parse_division(prop, property.line, scope)?);
             Ok(true)
         }
+        "trait" => {
+            if prop.len() != 2 {
+                return Err(MapError::at(property.line, "trait needs one name"));
+            }
+            let Some(text) = prop[1].text() else {
+                return Err(MapError::at(
+                    prop[1].line,
+                    format!(
+                        "trait name must be a symbol or string, found {}",
+                        prop[1].describe()
+                    ),
+                ));
+            };
+            let parsed = Trait::parse(text).ok_or_else(|| {
+                MapError::at(
+                    prop[1].line,
+                    format!(
+                        "unknown terrain trait `{text}` (use mountainous, hilly, plateau, valley, plain, forest, marsh, swamp, steppe, tundra, desert, volcanic or island for land, and rough, calm, shallow, deep, tidal, icy or reefs for sea)"
+                    ),
+                )
+            })?;
+            if data.traits.contains(&parsed) {
+                return Err(MapError::at(
+                    property.line,
+                    format!("{scope} already has the trait `{parsed}`"),
+                ));
+            }
+            data.traits.push(parsed);
+            Ok(true)
+        }
         "property" => {
             parse_property(prop, property.line, data, scope)?;
             Ok(true)
@@ -1917,6 +2124,12 @@ fn parse_history(entries: &[Sexp], scope: &str) -> Result<Vec<HistoricalEra>, Ma
                 )
             })?;
             let kw = form_keyword(prop, child.line, "era data form")?;
+            if kw == "trait" {
+                return Err(MapError::at(
+                    child.line,
+                    "terrain traits describe the province, not an era: declare them in the province's own data",
+                ));
+            }
             if !apply_data_form(&mut data, child, prop, kw, &era_scope)? {
                 return Err(MapError::at(
                     child.line,
@@ -1956,6 +2169,15 @@ fn normalize_province_data(data: &mut ProvinceData, label: &str) -> Result<(), M
         {
             return Err(MapError::general(format!(
                 "{label} has invalid {field} key `{value}`"
+            )));
+        }
+    }
+
+    let mut seen_traits = HashSet::new();
+    for trait_ in &data.traits {
+        if !seen_traits.insert(*trait_) {
+            return Err(MapError::general(format!(
+                "{label} has more than one `{trait_}` trait"
             )));
         }
     }
@@ -2054,6 +2276,7 @@ fn parse_province(
     let mut holes: Vec<Vec<Point>> = Vec::new();
     let mut hole_lines: Vec<usize> = Vec::new();
     let mut data = ProvinceData::default();
+    let mut trait_lines: Vec<usize> = Vec::new();
     let mut history: Vec<HistoricalEra> = Vec::new();
     let mut seen_history = false;
     let province_scope = format!("province `{key}`");
@@ -2070,7 +2293,11 @@ fn parse_province(
         })?;
         let keyword = form_keyword(prop, property.line, "province property")?;
 
+        let traits_before = data.traits.len();
         if apply_data_form(&mut data, property, prop, keyword, &province_scope)? {
+            if data.traits.len() > traits_before {
+                trait_lines.push(property.line);
+            }
             continue;
         }
 
@@ -2151,7 +2378,7 @@ fn parse_province(
                 return Err(MapError::at(
                     property.line,
                     format!(
-                        "unknown province property `{other}` (expected name, kind, own-language, names, polygon, hole, country, culture, religion, inhabitants, division, property or history)"
+                        "unknown province property `{other}` (expected name, kind, own-language, names, polygon, hole, country, culture, religion, inhabitants, division, trait, property or history)"
                     ),
                 ));
             }
@@ -2175,6 +2402,19 @@ fn parse_province(
             line,
             format!("province `{key}` has no polygon"),
         ));
+    }
+    for (index, trait_) in data.traits.iter().enumerate() {
+        if trait_.kind() != kind {
+            let at_line = trait_lines.get(index).copied().unwrap_or(line);
+            return Err(MapError::at(
+                at_line,
+                format!(
+                    "province `{key}` is a {} province but trait `{trait_}` describes {}",
+                    kind.as_str(),
+                    trait_.kind().as_str()
+                ),
+            ));
+        }
     }
     if !holes.is_empty() {
         assign_holes(&polygons, &holes).map_err(|(index, message)| {
@@ -2424,6 +2664,129 @@ mod tests {
                 Point::new(min_x, max_y),
             ]],
         )
+    }
+
+    #[test]
+    fn parses_terrain_traits_in_dominant_first_order() {
+        let source = r#"
+            '(map
+               (name "Traits")
+               (size 300 100)
+               (province mountains (name "Alps") (kind land)
+                 (trait mountainous) (trait valley) (trait forest)
+                 (polygon 0 0 100 0 100 100 0 100))
+               (province plain (name "Puszta") (kind land)
+                 (trait plain)
+                 (polygon 100 0 200 0 200 100 100 100))
+               (province sea (name "North Sea") (kind sea)
+                 (trait rough) (trait shallow) (trait tidal)
+                 (polygon 200 0 300 0 300 100 200 100)))
+        "#;
+        let map = Map::parse(source).unwrap();
+        let alps = map.province_data("mountains").unwrap();
+        assert_eq!(
+            alps.traits,
+            vec![Trait::Mountainous, Trait::Valley, Trait::Forest]
+        );
+        assert_eq!(alps.primary_trait(), Some(Trait::Mountainous));
+        assert!(alps.has_trait(Trait::Valley));
+        assert!(!alps.has_trait(Trait::Marsh));
+        assert_eq!(
+            map.province_data("plain").unwrap().traits,
+            vec![Trait::Plain]
+        );
+        let sea = map.province_data("sea").unwrap();
+        assert_eq!(sea.traits, vec![Trait::Rough, Trait::Shallow, Trait::Tidal]);
+        // A province with no traits of its own answers none.
+        assert_eq!(Trait::parse("Mountainous"), Some(Trait::Mountainous));
+        assert_eq!(Trait::parse("rough-sea"), Some(Trait::Rough));
+        assert_eq!(Trait::parse("marshland"), Some(Trait::Marsh));
+        assert_eq!(Trait::parse("glacier"), None);
+        assert_eq!(Trait::Rough.kind(), ProvinceKind::Sea);
+        assert_eq!(Trait::Marsh.kind(), ProvinceKind::Land);
+        assert_eq!(Trait::ALL.len(), 20);
+        for trait_ in Trait::ALL {
+            assert_eq!(Trait::parse(trait_.name()), Some(trait_));
+            assert_eq!(trait_.to_string(), trait_.name());
+        }
+    }
+
+    #[test]
+    fn rejects_bad_traits_with_the_reason() {
+        let land_with_sea_trait = r#"
+            '(map
+               (name "Bad")
+               (size 100 100)
+               (province a (name "A") (kind land)
+                 (trait mountainous) (trait rough)
+                 (polygon 0 0 100 0 100 100 0 100)))
+        "#;
+        let error = Map::parse(land_with_sea_trait).unwrap_err().to_string();
+        assert!(
+            error.contains("province `a` is a land province but trait `rough` describes sea"),
+            "{error}"
+        );
+
+        let sea_with_land_trait = r#"
+            '(map
+               (name "Bad")
+               (size 100 100)
+               (province a (name "A") (kind sea)
+                 (trait marsh)
+                 (polygon 0 0 100 0 100 100 0 100)))
+        "#;
+        let error = Map::parse(sea_with_land_trait).unwrap_err().to_string();
+        assert!(
+            error.contains("province `a` is a sea province but trait `marsh` describes land"),
+            "{error}"
+        );
+
+        let unknown = r#"
+            '(map
+               (name "Bad")
+               (size 100 100)
+               (province a (name "A") (kind land)
+                 (trait glacier)
+                 (polygon 0 0 100 0 100 100 0 100)))
+        "#;
+        let error = Map::parse(unknown).unwrap_err().to_string();
+        assert!(error.contains("unknown terrain trait `glacier`"), "{error}");
+
+        let duplicate = r#"
+            '(map
+               (name "Bad")
+               (size 100 100)
+               (province a (name "A") (kind land)
+                 (trait hilly) (trait hilly)
+                 (polygon 0 0 100 0 100 100 0 100)))
+        "#;
+        let error = Map::parse(duplicate).unwrap_err().to_string();
+        assert!(error.contains("already has the trait `hilly`"), "{error}");
+
+        let in_era = r#"
+            '(map
+               (name "Bad")
+               (size 100 100)
+               (province a (name "A") (kind land)
+                 (history (era (years 500 900) (trait marsh)))
+                 (polygon 0 0 100 0 100 100 0 100)))
+        "#;
+        let error = Map::parse(in_era).unwrap_err().to_string();
+        assert!(
+            error.contains("terrain traits describe the province, not an era"),
+            "{error}"
+        );
+
+        let no_name = r#"
+            '(map
+               (name "Bad")
+               (size 100 100)
+               (province a (name "A") (kind land)
+                 (trait)
+                 (polygon 0 0 100 0 100 100 0 100)))
+        "#;
+        let error = Map::parse(no_name).unwrap_err().to_string();
+        assert!(error.contains("trait needs one name"), "{error}");
     }
 
     #[test]

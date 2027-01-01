@@ -75,9 +75,9 @@ instead.
 
 `cargo test` builds and runs:
 
-- *103 library unit tests and 7 binary unit tests* in =src/= covering the
+- *106 library unit tests and 7 binary unit tests* in =src/= covering the
   Scheme/Lisp S-expression reader, map schema, polygons and holes, topology, links, language forms,
-  province data and historical eras, map checker geometry (gaps, all pairs in
+  province data, terrain traits and historical eras, map checker geometry (gaps, all pairs in
   three-way overlaps, sea-sea and sea-over-land overlaps, allowed
   sea-under-land, unreachable provinces, missing neighbours and scaled
   sampling), line errors, the campaign clock, event
@@ -86,7 +86,8 @@ instead.
   command recording, log text with optional event payloads, map-name quoting,
   replay, every bad-log error with line numbers, atomic replay failure, the
   not-recording refusal and log file I/O errors naming the path, map mode
-  names and shared palette and border-group builders, renderer policy, the
+  names, shared palette and border-group builders and the terrain-trait
+  palette, renderer policy, the
   host seam, the software renderer (including holes and enclaves), the
   5,000-province case, BMP encoding, CLI parsing (including =--check=,
   =--window= and its conflicts), static map loading without starting Guile,
@@ -106,13 +107,13 @@ instead.
   San Marino and Vatican holes plus the Polish and Romanian NUTS exclave holes,
   the Lough Neagh hole in Northern Ireland and hole counts, shared-edge and
   linked neighbours (including the island straits, the Irish border and the
-  seams of the fifteen sea zones), localized names (Frisian, Luxembourg,
+  seams of the twenty-eight sea zones), localized names (Frisian, Luxembourg,
   Breton, Catalan, Basque, Swedish-Finnish, Polish, Albanian, Bulgarian,
   Greek, Serbian, Macedonian, Romanian, Ukrainian, Moldovan, Welsh, Gaelic and
   Irish endonyms, bilingual Brussels and South Tyrol,
   Dutch/French/German/Danish/Polish exonyms), dated
-  province data and divisions in all 39 countries, Scheme data
-  callbacks, module reset with a full-then-setup-only reload, a missing =tick=,
+  province data, divisions and terrain traits in all 39 countries, Scheme data
+  callbacks (including =province-traits=), module reset with a full-then-setup-only reload, a missing =tick=,
   a missing scenario module, a captured Scheme exception, picking (including
   Texel and Brussels), colours, data-mode map rendering (culture, religion,
   country, terrain), renderer-host selection, and sandboxed map programs:
@@ -184,7 +185,7 @@ green run.
 | =src/save.rs= | =kortr-save 2= text saves with optional event payloads (version 1 and old payload-less saves still load), validation, atomic load, shared save/log tokenizer |
 | =src/log.rs= | =kortr-log 1= command logs with optional event payloads: =Command=, =CommandLog=, text writer, parser with line-numbered errors, atomic replay (=apply_log=/=apply_log_file=, =ReplaySummary=) |
 | =src/script/sys.rs= | Small reviewed set of libguile C declarations and safe wrappers |
-| =src/script/callbacks.rs= | The twenty-two =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow, rejected-key capture for the map checker through an RAII guard |
+| =src/script/callbacks.rs= | The twenty-three =(kortr engine)= callbacks, argument validation (including out-of-range integers), panic boundary, campaign borrow, rejected-key capture for the map checker through an RAII guard |
 | =src/script/mod.rs= | =ScriptEngine=, one-time Guile init, sandboxed =map.scm= loader, module reset, =setup=/=tick= lookup, =dispatch_events= for the =event= hook, rules-only load for resume, exception catching, checker key-capture hooks |
 | =src/render/frame.rs= | =Frame= (colours + 16-bit province IDs), =FrameError=, BMP encoder/writer, frame limits |
 | =src/render/mode.rs= | =MapMode=: political, terrain, culture, religion and country modes, shared palette and border-group builders |
@@ -199,7 +200,7 @@ green run.
 | =src/window/text.rs= | Built-in 5x7 pixel font for the label: ASCII glyphs, composed accents for Latin-1 and Latin Extended-A, ligature expansions and =drawable= checks |
 | =src/window/paint.rs= | Overlay pixel primitives: blended pixels, rectangles, lines and triangles |
 | =src/main.rs= | Command line parsing (including =--window=, =--log=, =--replay=, =--check= and their conflicts), summary printing, exit codes |
-| =examples/demo/= | The Europe =map.scm= (39 countries, Ireland and Portugal to Ukraine and Moldova: 326 land provinces and 15 sea zones), rules and walkthrough |
+| =examples/demo/= | The Europe =map.scm= (39 countries, Ireland and Portugal to Ukraine and Moldova: 326 land provinces and 28 sea zones), rules and walkthrough |
 | =tools/= | Demo map generator =build_demo_map.scm= and demo GIF builder =build_demo_gif.scm= (both Guile 3, bundled modules only), the bundled 30-country NUTS 2021 level-2 GeoJSON subset, the 41 NUTS 2016 level-2 regions of the United Kingdom, the GISCO Countries 2020 outlines for the non-NUTS countries and microstates, the GeoBoundaries ADM1 province outlines of Ukraine and Moldova partitioned on the map grid, and the Natural Earth lake outlines the map generator cuts inland water out with |
 | =docs/= | This guide, rendering/performance, architecture, FAQ and documentation index |
 | =tests/= | The six integration tests (=script=, =scenario=, =resume=, =events=, =replay=, =check=) |
@@ -266,7 +267,10 @@ municipalities and Gagauzia and Transnistria remain on the map as the
 provinces' cities.  The script holds the province metadata
 (including the Dutch and Belgian data carried over from the 0.7.0 map), the
 projection (equirectangular at standard parallel 52.15 degrees, 255 units per
-degree of latitude), the fifteen sea zones and the links.
+degree of latitude), the twenty-eight sea zones, the terrain traits and the
+links.  =demo-traits= gives every province its terrain traits, dominant first;
+the generator refuses a province that has none, so a new province needs a row
+there too.
 
 The NUTS regions include inland water in the provinces around it: the
 IJsselmeer and the Markermeer belong to Flevoland, Friesland and
@@ -371,9 +375,11 @@ above; =examples/demo/map.scm= is generated.  For your own scenario:
    with another hole.
 4. Add date-aware province data with =(year N)= at map level, and on each
    province =country=, =culture=, =religion=, =inhabitants=, =division= forms
-   (kind, local-kind, name, inhabitants, role, names) and free-form
-   =property= pairs.  Add a =(history (era (years FROM TO) DATA ...) ...)=
-   form for earlier periods.  Eras must be ordered and non-overlapping.
+   (kind, local-kind, name, inhabitants, role, names), =(trait NAME)= forms
+   for terrain (dominant first; land traits on land, sea traits on sea) and
+   free-form =property= pairs.  Add a =(history (era (years FROM TO) DATA ...) ...)=
+   form for earlier periods.  Eras must be ordered and non-overlapping, and
+   they do not take traits.
 5. For neighbours, share complete polygon edges.  For an enclave, cut a
    =hole= in the surrounding province and declare the enclave after it with the
    same ring as its =polygon=; the shared hole edges make them neighbours with
@@ -471,7 +477,7 @@ Releases follow [[https://semver.org/][Semantic Versioning]].  For version
    scanning on, squash/rebase merges, delete branch on merge).
 
 The 0.1.0 release was the first release cut with this ritual; 0.2.0, 0.3.0,
-0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0 and 0.16.0
+0.4.0, 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.11.0, 0.12.0, 0.13.0, 0.14.0, 0.15.0, 0.16.0 and 0.17.0
 follow the same steps.
 
 * Commit messages and style

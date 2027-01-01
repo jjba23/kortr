@@ -23,7 +23,7 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 800 :alt Animated demo of Kortr rendering a map of Europe — 39 countries from Ireland and Portugal to Ukraine and Moldova, 326 land provinces and fifteen sea zones — while Guile Scheme rules play eighteen realms, from Frisia and Castile to Sweden and Venice, for 38 ticks until every province is claimed
+#+attr_html: :width 800 :alt Animated demo of Kortr rendering a map of Europe — 39 countries from Ireland and Portugal to Ukraine and Moldova, 326 land provinces and twenty-eight sea zones — while Guile Scheme rules play eighteen realms, from Frisia and Castile to Sweden and Venice, for 38 ticks until every province is claimed
 [[file:docs/demo.gif]]
 
 *The Europe demo.*  Setup and ticks 1–38, drawn by the software renderer with no
@@ -40,7 +40,14 @@ it), the 27 Ukrainian ADM1 units (24 oblasts plus Kyiv, Crimea and
 Sevastopol), Moldova's three development regions (Nord, Centru and Sud, with
 its 37 ADM1 districts kept as the province cities), plus single provinces for
 Bosnia and Herzegovina, Kosovo, Andorra, Monaco, San Marino and Vatican City —
-islands, lakes and enclave holes, and fifteen sea zones around the coast.  The
+islands, lakes and enclave holes, and twenty-eight sea zones around the coast:
+the Atlantic, the Norwegian, Barents and White Seas, the North Sea with the
+Wadden Sea, the Skagerrak, the Kattegat and the Kiel Canal, the Baltic Sea with
+the Gulf of Bothnia, the Gulf of Finland and the Gulf of Riga, the Bay of
+Biscay, the Celtic Sea, the English Channel, the Irish Sea, the North Channel
+and St George's Channel, the Mediterranean with the Alboran, Ligurian,
+Tyrrhenian, Adriatic, Ionian and Aegean Seas, and the Black Sea with the Sea of
+Azov.  The
 rules play *eighteen realms*: Frisia, Holland and Brabant in the Low
 Countries; Denmark and Sweden in the north; Prussia, Bavaria, Austria,
 Bohemia, Poland and Hungary in the centre; Venice in Italy; France in the
@@ -99,7 +106,7 @@ buttons: click a button, drag or use the keyboard to pan, scroll to zoom
 around the cursor, click a province to pick it, switch the five map modes and
 step ticks while the rules engine stays alive; =Tab= and =Shift+Tab= move
 focus between the buttons and =Enter= or =Space= activates them.  The Europe
-demo now covers 39 countries and 341 provinces (326 land and fifteen sea
+demo now covers 39 countries and 354 provinces (326 land and twenty-eight sea
 zones): the whole Balkans, the 27 Ukrainian ADM1 units, Moldova's three
 development regions, the British Isles (the 41 NUTS 2016 regions of the United
 Kingdom and the three regions of Ireland) and the European microstates, with
@@ -154,12 +161,23 @@ changes.  It is still a vertical slice, not a finished engine.
   reference year — =country=, =culture=, =religion=, =inhabitants=, repeatable
   =division= forms (cities, =gemeente=, =commune=, counties, duchies, civitas,
   each with a canonical kind, country-specific =local-kind=, optional
-  inhabitants, role and localized names) and free-form =property= pairs.
+  inhabitants, role and localized names), repeatable =trait= forms for terrain
+  and free-form =property= pairs.
   A =history= form adds non-overlapping inclusive =era= ranges so the same
   province can be Roman and Latin around year 100, Frisian in the medieval
   period and Dutch or Belgian today.  Rust resolves =data_at(year)= and Scheme
-  reads the data as association lists via =map-year=, =province-data= and
-  =province-data-at=.
+  reads the data as association lists via =map-year=, =province-data=,
+  =province-data-at= and =province-traits=.
+- *Terrain traits*: a province describes how its ground lies, or what its sea
+  is like, with one or more =(trait NAME)= forms in dominant-first order.  Land
+  traits are =mountainous=, =hilly=, =plateau=, =valley=, =plain=, =forest=,
+  =marsh=, =swamp=, =steppe=, =tundra=, =desert=, =volcanic= and =island=; sea
+  traits are =rough=, =calm=, =shallow=, =deep=, =tidal=, =icy= and =reefs=.
+  Traits are typed in Rust (=map::Trait=): a land province cannot carry a sea
+  trait or the other way round, duplicates are errors, and Eras do not take
+  them.  The demo's 354 provinces each declare at least one — mountains before
+  valleys, plains before marshes, the open sea before its tide — and rules read
+  them with =(province-traits key)=.
 - *Localized names*: a map declares a primary =language= for its default
   names, =(names ...)= adds map translations, and provinces declare one or
   more =own-language= forms (a bilingual province is supported) and their
@@ -173,11 +191,14 @@ changes.  It is still a vertical slice, not a finished engine.
   colours and languages, lookup by stable keys, and a tick counter that setup
   leaves at 0 and each tick advances.
 - *Map modes*: five ways to colour the same geography: =political= (owner
-  realm colours, the default), =terrain= (land and sea), and =culture=,
-  =religion= and =country= (stable colours derived from each province's
-  default map data).  Border strength follows the mode: owner realm, land/sea,
-  or the selected data value.  Pick one with =--map-mode NAME= in the command
-  line or =RunOptions::map_mode= in Rust; the summary prints =map-mode: ...=.
+  realm colours, the default), =terrain= (each province's dominant terrain
+  trait, with provinces of the same terrain grouped for borders, so mountain
+  ranges read as one mass and rough, calm, shallow, deep, tidal and icy seas
+  stand apart), and =culture=, =religion= and =country= (stable colours derived
+  from each province's default map data).  Border strength follows the mode:
+  owner realm, terrain trait, or the selected data value.  Pick one with
+  =--map-mode NAME= in the command line or =RunOptions::map_mode= in Rust; the
+  summary prints =map-mode: ...=.
 - *Scheduled events*: the campaign holds a deterministic queue of named events
   for future ticks, each with an optional payload string.  Scheme calls
   =(schedule-event! tick name [payload])=, =(cancel-event! name)= and
@@ -336,7 +357,7 @@ with =cargo run --release -- ...=.
 * Quick start: your first map in under a minute
 
 The worked example is [[file:examples/demo/map.scm][Europe]], a
-341-province map (326 land, fifteen sea): the twelve Dutch provinces, the eleven
+354-province map (326 land, twenty-eight sea): the twelve Dutch provinces, the eleven
 Belgian NUTS 2021 regions, Luxembourg, the five Danish regions, the 38 German
 NUTS 2021 regions, the 17 Polish NUTS 2021 regions, the 22 French, seven Swiss,
 nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian, four
@@ -359,7 +380,7 @@ Ryzen 5 7640U):
 
 #+begin_example
 scenario: Europe
-provinces: 341
+provinces: 354
 realms: 18 (75 owned provinces)
 ticks: 2
 state: e983f0c9e19dc871
@@ -528,7 +549,7 @@ claimed while the sea stays unowned.  Tick 3 adds Antwerp, Belgian Limburg and
 Hanover (91 owned), tick 4 adds East Flanders, Flemish Brabant and Brunswick
 (107 owned), and the eighteen realms then meet in Germany, the Alps, Italy,
 the Balkans, Ukraine and Moldova until all 326 land provinces are owned on
-tick 38 while the fifteen sea zones stay unowned.
+tick 38 while the twenty-eight sea zones stay unowned.
 
 The demo provinces also carry dated data.  Each has default 2024 country,
 culture, religion, inhabitants and major municipalities/cities (=gemeente= in
@@ -556,6 +577,9 @@ Mediolanum in year 100, and Budapest is the Ottoman Budin Eyalet in 1600:
 (province-data-at "lombardia" 100)    ; country rome, division Civitas Mediolanensis
 (province-data-at "budapest" 1600)    ; country ottoman_empire, religion muslim, division Budin Eyalet
 (province-data "upper_bavaria")       ; country germany, culture german, 4,720,000 inhabitants
+(province-traits "upper_bavaria")     ; (mountainous valley)
+(province-traits "veneto")            ; (plain valley marsh mountainous)
+(province-traits "north_sea")         ; (rough shallow tidal)
 #+end_src
 
 The demo map is localised: default names are English (=language en=), with
@@ -714,7 +738,7 @@ path that keeps 1-based line numbers.
 ** Map format at a glance
 
 A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
-341 provinces: 39 countries' regions from Ireland and Portugal to Ukraine and
+354 provinces: 39 countries' regions from Ireland and Portugal to Ukraine and
 Moldova and 15 sea zones, with detailed outlines):
 
 #+begin_src scheme
@@ -853,6 +877,7 @@ The =(kortr engine)= module exports:
 | =(province-exonym key language)= | Exonym for a foreign language, or =#f= |
 | =(province-languages key)= | Language tags with a name, or =#f= |
 | =(province-kind key)= | ="land"=, ="sea"=, or =#f= |
+| =(province-traits key)= | Terrain traits as symbols, dominant first; the empty list for a province with none, or =#f= for an unknown key |
 | =(province-owner key)= | Realm key, or =#f= when unowned or unknown |
 | =(province-neighbors key)= | List of neighbour keys, or =#f= for an unknown key |
 | =(map-language)= | Primary map language tag, or =#f= |
