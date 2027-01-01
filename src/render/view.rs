@@ -104,14 +104,25 @@ impl Camera {
     /// point under that cursor fixed.  The scale is clamped between the fit
     /// scale and [`MAX_ZOOM`] times the fit scale.
     pub fn zoom_at(self, x: f64, y: f64, factor: f64) -> Self {
+        self.zoom_at_limited(x, y, factor, MAX_ZOOM)
+    }
+
+    /// [`Camera::zoom_at`] with an explicit deepest zoom: `max_zoom` is the
+    /// most the scale may multiply the fit scale, never less than 1.
+    pub fn zoom_at_limited(self, x: f64, y: f64, factor: f64, max_zoom: f64) -> Self {
         let fit = Self::fit(
             self.map_width,
             self.map_height,
             self.frame_width,
             self.frame_height,
         );
+        let max_zoom = if max_zoom.is_finite() {
+            max_zoom.max(1.0)
+        } else {
+            MAX_ZOOM
+        };
         let (map_x, map_y) = self.frame_to_map(x, y);
-        let scale = (self.scale * factor).clamp(fit.scale, fit.scale * MAX_ZOOM);
+        let scale = (self.scale * factor).clamp(fit.scale, fit.scale * max_zoom);
         let next = Self {
             scale,
             offset_x: x - map_x * scale,
@@ -221,6 +232,17 @@ mod tests {
 
         let tiny = camera.zoom_at(50.0, 50.0, 0.01);
         assert!(tiny.is_fit());
+    }
+
+    #[test]
+    fn an_explicit_zoom_limit_caps_the_scale() {
+        let camera = Camera::fit(200, 100, 100, 100);
+        let capped = camera.zoom_at_limited(50.0, 50.0, 100.0, 4.0);
+        let fit = Camera::fit(200, 100, 100, 100);
+        assert!((capped.scale() / fit.scale() - 4.0).abs() < 1e-9);
+        // A limit below the fit scale still lets the map fit, never less.
+        let flat = camera.zoom_at_limited(50.0, 50.0, 100.0, 0.1);
+        assert!((flat.scale() / fit.scale() - 1.0).abs() < 1e-9);
     }
 
     #[test]

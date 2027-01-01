@@ -8,6 +8,7 @@ use std::process::ExitCode;
 
 use kortr::render::RendererRequest;
 use kortr::render::{MAX_FRAME_PIXELS, MAX_FRAME_SIDE};
+use kortr::window::config::{CONFIG_FILE_NAME, WindowConfig};
 use kortr::{
     MapMode, OutputOptions, RunOptions, Scenario, ScenarioSession, WindowOptions, is_valid_key,
     is_valid_language_tag, run_window,
@@ -31,6 +32,8 @@ OPTIONS:
     --check              Check the map and rules script, then exit
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --window             Open the interactive window instead of writing a BMP
+    --window-config <F>  Window controls and theme file for --window
+                         (default: window.conf in the scenario directory)
     --size <WxH>         Image or window size (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
     --map-mode <NAME>    political, terrain, culture, religion or country
@@ -60,10 +63,17 @@ users; Tab and Shift+Tab move keyboard focus between them, Enter or Space
 activates the focused button, and Escape clears focus or closes the window.
 Drag or use the arrow keys or WASD to pan, scroll or use +/- to zoom around
 the cursor, F fits, 1-5 or M switch map modes, Space advances a tick when no
-button is focused, and Q closes the window.  A click selects a province; the
-title shows the selected and hovered names, the focused or hovered control and
-the replay state.  It cannot be combined with --out; --save and --log are
-written when the window closes, so they include ticks stepped interactively.
+button is focused, and Q closes the window.  A click selects a province, land
+or sea, and its name is shown in the lower-right corner; the title shows the
+selected and hovered names, the focused or hovered control and the replay
+state.  It cannot be combined with --out; --save and --log are written when
+the window closes, so they include ticks stepped interactively.
+
+--window-config reads a `kortr-window 1` file that sets every key binding, the
+pan and zoom steps, which mouse buttons drag and select, the zoom limit, where
+and how big the control cluster and the province label are, and the colours
+they use; without it a `window.conf` in the scenario directory is used when
+present.  --window-config needs --window and may appear only once.
 
 Localized names are resolved for the viewer: --as-realm puts that realm's
 language (set by rules.scm) first, then --language tags in order, then the
@@ -107,6 +117,7 @@ struct Cli {
     options: RunOptions,
     size: (u32, u32),
     window: bool,
+    window_config: Option<PathBuf>,
 }
 
 fn main() -> ExitCode {
@@ -196,15 +207,21 @@ fn execute_window(cli: Cli) -> Result<(), String> {
         .open_session(&cli.options)
         .map_err(|error| error.to_string())?;
     print_session_summary(&session);
+    let (config, config_path) = load_window_config(&cli)?;
     println!(
         "window: {}x{} (drag or arrows/WASD pan, wheel or +/- zoom, F fit, 1-5/M map mode, Space tick, Q quit)",
         cli.size.0, cli.size.1
     );
+    match config_path {
+        Some(path) => println!("window config: {}", path.display()),
+        None => println!("window config: built-in defaults"),
+    }
     run_window(
         &mut session,
         WindowOptions {
             width: cli.size.0,
             height: cli.size.1,
+            config,
         },
     )
     .map_err(|error| error.to_string())?;
@@ -221,6 +238,26 @@ fn execute_window(cli: Cli) -> Result<(), String> {
         session.campaign().state_hash()
     );
     Ok(())
+}
+
+/// Read the window controls and theme: the file named by `--window-config`,
+/// or `window.conf` beside the scenario's map when there is one, or the
+/// built-in defaults.
+fn load_window_config(cli: &Cli) -> Result<(WindowConfig, Option<PathBuf>), String> {
+    let path = match &cli.window_config {
+        Some(path) => Some(path.clone()),
+        None => {
+            let candidate = cli.scenario.join(CONFIG_FILE_NAME);
+            candidate.is_file().then_some(candidate)
+        }
+    };
+    match path {
+        Some(path) => {
+            let config = WindowConfig::from_file(&path).map_err(|error| error.to_string())?;
+            Ok((config, Some(path)))
+        }
+        None => Ok((WindowConfig::default(), None)),
+    }
 }
 
 fn print_session_summary(session: &ScenarioSession) {
@@ -274,6 +311,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     let mut size = (1280u32, 720u32);
     let mut check = false;
     let mut window = false;
+    let mut window_config: Option<PathBuf> = None;
     let mut run_option = false;
     let mut args = args.peekable();
 
@@ -300,6 +338,16 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
                     return Err("--window may appear only once".to_owned());
                 }
                 window = true;
+            }
+            "--window-config" => {
+                let value = next_value(&mut args, "--window-config")?;
+                if value.is_empty() {
+                    return Err("--window-config needs a file path".to_owned());
+                }
+                if window_config.is_some() {
+                    return Err("--window-config may appear only once".to_owned());
+                }
+                window_config = Some(PathBuf::from(value));
             }
             "--ticks" => {
                 let value = next_value(&mut args, "--ticks")?;
@@ -408,6 +456,9 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
     if window && output_path.is_some() {
         return Err("--window cannot be used with --out".to_owned());
     }
+    if window_config.is_some() && !window {
+        return Err("--window-config needs --window".to_owned());
+    }
 
     let scenario = scenario.ok_or_else(|| "missing scenario directory".to_owned())?;
     let output = output_path.map(|path| OutputOptions {
@@ -432,6 +483,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Action, String> {
         },
         size,
         window,
+        window_config,
     })))
 }
 
@@ -647,6 +699,50 @@ mod tests {
         let error = parse_args(args(&["demo", "--window", "--check"])).unwrap_err();
         assert!(
             error.contains("--check cannot be used with run options"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn parses_the_window_config_option_and_its_conflicts() {
+        let Action::Run(cli) = parse_args(args(&[
+            "demo",
+            "--window",
+            "--window-config",
+            "/tmp/theme.conf",
+        ]))
+        .unwrap() else {
+            panic!("expected a run action");
+        };
+        assert_eq!(
+            cli.window_config,
+            Some(PathBuf::from("/tmp/theme.conf")),
+            "--window-config path"
+        );
+
+        let error = parse_args(args(&["demo", "--window-config", "/tmp/theme.conf"])).unwrap_err();
+        assert!(error.contains("--window-config needs --window"), "{error}");
+
+        let error = parse_args(args(&[
+            "demo",
+            "--window",
+            "--window-config",
+            "/tmp/a.conf",
+            "--window-config",
+            "/tmp/b.conf",
+        ]))
+        .unwrap_err();
+        assert!(
+            error.contains("--window-config may appear only once"),
+            "{error}"
+        );
+
+        let error = parse_args(args(&["demo", "--window", "--window-config"])).unwrap_err();
+        assert!(error.contains("--window-config needs a value"), "{error}");
+
+        let error = parse_args(args(&["demo", "--window", "--window-config", ""])).unwrap_err();
+        assert!(
+            error.contains("--window-config needs a file path"),
             "{error}"
         );
     }

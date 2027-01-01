@@ -8,7 +8,7 @@
 [[file:../README.org][README]] · [[file:index.org][Documentation]] · [[file:rendering.org][Rendering & performance]] · [[file:architecture.org][Architecture]] · [[file:contributing.org][Contributing]] · [[file:faq.org][FAQ]]
 
 This guide walks a new user from a fresh checkout to a rendered map, then
-documents every file, callback and option the 0.15.0 release provides.
+documents every file, callback and option the 0.16.0 release provides.
 
 * 1. Install and build
 
@@ -56,7 +56,7 @@ git clone https://github.com/jjba23/kortr.git
 cd kortr
 cargo build --release
 export PATH="$PWD/target/release:$PATH"   # lets you type `kortr` in this shell
-kortr --version                         # kortr 0.15.0
+kortr --version                         # kortr 0.16.0
 #+end_src
 
 Kortr is developed and tested on Linux.  It uses portable Rust and libguile,
@@ -864,7 +864,7 @@ keyboard, or both:
 | Mouse wheel, =+= or =-= | Zoom around the cursor or the window centre |
 | =F= or Home | Fit the whole map again |
 | =1=..=5=, =M= | Political, terrain, culture, religion or country mode |
-| Left click on the map | Select the province under the cursor (highlighted) |
+| Left click on the map | Select the province under the cursor (highlighted); its name appears in a quiet label in the lower-right corner |
 | Hover | Show the province name, or the hovered control, in the window title |
 | =Tab= / =Shift+Tab= | Move keyboard focus through the on-screen buttons |
 | =Enter= or Space (button focused) | Activate the focused button |
@@ -874,7 +874,7 @@ keyboard, or both:
 
 The buttons use geometric icons (arrows, corners, plus, minus, a play
 triangle and three dots) rather than text, so they need no font.  The focused
-button gets a strong yellow ring and its label appears in the window title
+button gets a strong ring and its label appears in the window title
 (=focus: ...=), the hovered button gets a lighter face, a light border and a
 pointer cursor (=control: ...= in the title), and button targets scale with
 the window height so they remain comfortable on small windows.  Clicking the
@@ -882,12 +882,105 @@ map clears focus; clicking a button focuses and activates it.  The title also
 shows the tick, map mode, selected and hovered localized province names and
 the replay state.
 
+** The selected province label
+
+Selecting a province — land or sea — draws its name in a corner of the frame,
+quietly: a muted colour on a soft translucent backdrop, small enough to stay
+out of the way.  The name is the viewer's localized name, so =--as-realm
+ireland= and =--language fy= change what the label says just as they change
+the title.
+
+The window keeps no font dependency.  Labels come from a built-in 5x7 pixel
+font: printable ASCII, plus accented Latin letters composed from a base letter
+and a small mark (so Chișinău, Lüneburg, Fryslân and Střední Čechy read as
+written), with Æ, Œ, ß and Ĳ spelled out as two letters.  A name the font
+cannot draw — Greek or Cyrillic, for example — falls back to the map's primary
+language, and then to the province key, so the label never shows missing
+letters.  Whether the label is drawn, where it sits, its size and whether it
+shows the name, the key or both are settings (`label ...`) in the window
+configuration below.
+
+** Configuring and theming the window
+
+Every key binding, camera step, mouse gesture, the placement and size of the
+control cluster and label, and every colour they use is read from a
+=kortr-window 1= text file.  Without any file the window uses the built-in
+defaults; when the scenario directory has a =window.conf= it is read
+automatically, and =--window-config FILE= reads another one instead:
+
+#+begin_src sh
+./target/release/kortr examples/demo --window --window-config /tmp/compact.conf
+#+end_src
+
+#+begin_example
+kortr-window 1
+bind pan-up W                # replace the action's default keys
+bind fit F Home              # one action, two keys
+bind focus-previous Shift+Tab
+camera pan-step 120          # frame pixels per pan step
+camera zoom-in 1.5
+camera zoom-out 0.7
+camera wheel-step 1.2
+camera zoom-limit 8          # deepest zoom, relative to the fit scale
+camera drag-pan on
+camera drag-button middle    # left, middle, right or none
+camera select-button left
+camera select-threshold 4
+layout corner top-right      # bottom-left, bottom-right, top-left or top-right
+layout scale 1.2
+layout visible on
+label show on
+label corner bottom-left
+label scale 2                # 1 to 4 pixels per font dot
+label detail name            # name, key or both
+theme face "#102028"         # colours are quoted: # starts a comment
+theme focus "#00ff88"
+theme opacity 0.65
+theme label-ink "#e6edf5"
+theme label-opacity 0.4
+#+end_example
+
+The forms are:
+
+- =bind ACTION KEY...= — key bindings.  The first =bind= for an action
+  replaces that action's default keys and later ones add to them.  =Shift+KEY=
+  only answers with Shift held; a plain key also answers Shift unless a
+  =Shift+= binding exists for it.  Actions: =pan-up=, =pan-left=, =pan-down=,
+  =pan-right=, =zoom-in=, =zoom-out=, =fit=, =next-mode=, =mode-political=,
+  =mode-terrain=, =mode-culture=, =mode-religion=, =mode-country=, =tick=,
+  =clear-focus=, =focus-next=, =focus-previous=, =activate=, =quit=.  Keys
+  are single letters and digits or names such as =ArrowUp=, =Space=, =Enter=,
+  =Tab=, =Escape=, =Home=, =PageUp=, =Equal=, =Minus=, =NumpadAdd=, =F1=–=F12=.
+- =camera ...= — =pan-step=, =zoom-in=, =zoom-out=, =wheel-step=,
+  =zoom-limit=, =drag-pan=, =wheel-zoom=, =drag-button=, =select-button= and
+  =select-threshold=.  These drive the keyboard pan and zoom steps, the
+  on-screen buttons, the wheel, and which mouse buttons drag the map and pick
+  a province.
+- =layout ...= — =visible=, =corner=, =scale=, =margin= and =gap= for the
+  control cluster.  Leaving =margin= or =gap= out keeps the automatic spacing
+  that scales with the window height.
+- =label ...= — =show=, =corner=, =scale=, =margin= and =detail= for the
+  selected-province label.
+- =theme ...= — =face=, =face-hover=, =face-focus=, =face-disabled=, =border=,
+  =border-hover=, =focus=, =ink=, =ink-disabled=, =label-ink=,
+  =label-backdrop=, =opacity= and =label-opacity=.
+
+A setting that is not written keeps its default, any line may be commented
+out with =#,= and a config that does not parse stops the window with the file
+name and line number, for example:
+
+#+begin_example
+kortr: window config: /tmp/compact.conf: window config line 4: unknown action `pan-upp`
+#+end_example
+
 The camera transform lives in =src/render/view.rs= and =render_software_view=
 draws the visible sub-view into the same =Frame= with its province ID buffer,
 so picking is one lookup; =src/window/hud.rs= lays out, draws and hit-tests
-the control buttons.  =--save= and =--log= are written when the window closes,
-so they include interactive ticks.  An explicit =--renderer native= still
-fails before Guile starts because the GPU tiers are the next milestone.
+the control buttons and draws the label, =src/window/text.rs= is the pixel
+font, =src/window/paint.rs= the pixel primitives and =src/window/config.rs=
+reads the configuration.  =--save= and =--log= are written when the window
+closes, so they include interactive ticks.  An explicit =--renderer native=
+still fails before Guile starts because the GPU tiers are the next milestone.
 Without a display, use =--out= or =--check= as before; the window is optional.
 
 * 6. Command line reference
@@ -903,6 +996,8 @@ kortr <SCENARIO_DIR> [OPTIONS]
   --check              Check the map and rules script, then exit
   --out <FILE.bmp>     Render the map after the ticks and write a BMP
   --window             Open the interactive window instead of writing a BMP
+  --window-config <F>  Window controls and theme file for --window
+                       (default: window.conf in the scenario directory)
   --size <WxH>         Image or window size (default: 1280x720)
   --renderer <NAME>    auto, software, compatibility or native (default: auto)
   --map-mode <NAME>    political, terrain, culture, religion or country
@@ -923,13 +1018,14 @@ kortr <SCENARIO_DIR> [OPTIONS]
 | =--check= | Checks the scenario instead of a normal run: geometry gaps, overlaps, unreachable provinces, missing neighbours and keys rejected by the rules.  Prints =check: ok= or one line per issue plus =check: N issue(s)=.  Cannot be combined with run options. |
 | =--out FILE= | Writes an uncompressed 24-bit BMP after the last tick.  Without =--out=, no frame is rendered and the summary omits the =wrote:= line. |
 | =--window= | Opens a resizable native Wayland or X11 window with the software renderer instead of writing a BMP.  On-screen buttons in the lower-left corner pan, zoom, fit, advance a tick when rules are loaded and switch map modes; Tab and Shift+Tab move focus, Enter or Space activates the focused button, and Escape clears focus then closes.  Drag or arrows/WASD pan, wheel or +/- zoom around the cursor, F fits, 1-5 or M switch map modes, a click selects, Space advances a tick when no button is focused, Q closes.  The title shows the tick, map mode, selected and hovered localized names and the focused or hovered control.  Cannot be combined with =--out=; =--save= and =--log= are written when the window closes, including ticks stepped interactively. |
+| =--window-config FILE= | A =kortr-window 1= file with the window's key bindings, camera steps, mouse gestures, control layout, province label and theme.  Without it a =window.conf= in the scenario directory is used when present, and otherwise the built-in defaults.  Needs =--window=; a broken file stops the window with its name and line number. |
 | =--size WxH= | =WIDTHxHEIGHT=, with =x= or =X=.  Width and height must be greater than zero; each side at most 8,192 pixels; total at most 16,777,216 pixels.  With =--window= it sets the initial window size. |
 | =--renderer= | =auto= or =software=.  =compatibility= falls back to =software= on the built-in host; =native= fails with exit status 2 because no native backend is built yet. |
 | =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; Terrain shows land and sea; the data modes derive stable colours and border groups from each province's default map data. |
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are 1–64 ASCII letters, digits, =-= or =_=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Prints usage and exits with status 0. |
-| =-V=, =--version= | Prints =kortr 0.15.0= and exits with status 0. |
+| =-V=, =--version= | Prints =kortr 0.16.0= and exits with status 0. |
 
 Exit status is 0 on success (or a clean =--check=), 1 when =--check= finds
 issues, and 2 for errors.  Errors are printed to standard error as
@@ -1218,7 +1314,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | Build stops with "kortr needs GNU Guile 3.0 development files" | Guile 3 headers or =.pc= files are missing, or only Guile 2 is installed | Install the Guile 3 development package; or set =GUILE_CONFIG= to a Guile 3 =guile-config= |
 | =guile-config reports Guile 2.x= | The =guile-config= on =PATH= belongs to Guile 2 | Put Guile 3 first on =PATH= or point =GUILE_CONFIG= at its config script |
 | Guile prints "failed to install locale" on standard error | Guile's locale setup in a minimal environment | Harmless; Kortr still runs.  The message comes from Guile, not from the map or rules |
-| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.15.0 | Use =--renderer auto=, =software= or =compatibility= |
+| =native renderer was requested, but no native backend is available in this build= | No GPU backend is implemented in 0.16.0 | Use =--renderer auto=, =software= or =compatibility= |
 | =--ticks cannot be used with --replay= (or =--load= / =--log=) | A replay run does not tick, load a save or write a log | Remove the conflicting option; use =--save=, =--out=, =--language=, =--as-realm= or =--map-mode= with =--replay= |
 | =--check cannot be used with run options= | Check mode only checks; it does not run, save, log or render | Remove =--ticks=, =--load=, =--save=, =--log=, =--replay=, =--out=, =--size=, =--renderer=, =--map-mode=, =--language= and =--as-realm= |
 | =check: N issue(s)= and exit status 1 | The checker found geometry or rule-key problems | Read the issue lines above; run =kortr DIR --check= again after the fix |

@@ -11,12 +11,20 @@
 //! The campaign and its rules engine stay alive in a [`ScenarioSession`], so
 //! the window can step ticks as well as pan, zoom, pick provinces and switch
 //! map modes.  A future GPU backend replaces only the presentation step.
+//!
+//! Everything the user can tune — key bindings, pan and zoom steps, mouse
+//! gestures, where the controls and the label sit, and the colours they use —
+//! comes from a [`config::WindowConfig`], so the controls are configurable and
+//! themeable without rebuilding.
 
 use std::fmt;
 use std::num::NonZeroU32;
 use std::rc::Rc;
 
-mod hud;
+pub mod config;
+pub mod hud;
+pub mod paint;
+pub mod text;
 
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -30,13 +38,16 @@ use crate::render::software::{Highlights, render_software_view};
 use crate::render::{Camera, Frame, MapMode};
 use crate::scenario::ScenarioSession;
 
+use config::{Action, LabelDetail, MouseButtonSetting, WindowConfig};
 use hud::{CONTROLS, Control, ControlLayout};
 
-/// Size of a new interactive window before the user resizes it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Size of a new interactive window before the user resizes it, and the
+/// controls and theme it uses.
+#[derive(Debug, Clone, PartialEq)]
 pub struct WindowOptions {
     pub width: u32,
     pub height: u32,
+    pub config: WindowConfig,
 }
 
 impl Default for WindowOptions {
@@ -44,6 +55,7 @@ impl Default for WindowOptions {
         Self {
             width: 1280,
             height: 720,
+            config: WindowConfig::default(),
         }
     }
 }
@@ -81,10 +93,13 @@ impl std::error::Error for WindowError {}
 
 /// Open the interactive window for `session` and return when it closes.
 ///
-/// Keyboard controls: arrows or WASD pan, `+`/`-` or the wheel zoom around
-/// the cursor, `F` fits the map, `1`-`5` or `M` switch map modes, `Space`
-/// advances one tick when rules are loaded, and `Q` or Escape closes the
-/// window.  Left-drag pans; a click selects the province under the cursor.
+/// With the default configuration arrows or WASD pan, `+`/`-` or the wheel
+/// zoom around the cursor, `F` fits the map, `1`-`5` or `M` switch map modes,
+/// `Space` advances one tick when rules are loaded, and `Q` or Escape closes
+/// the window; left-drag pans and a click selects the province under the
+/// cursor.  [`WindowOptions::config`] changes all of it: key bindings, pan and
+/// zoom steps, mouse gestures, the control layout, the selected-province label
+/// and the theme.
 pub fn run_window(
     session: &mut ScenarioSession,
     options: WindowOptions,
@@ -105,6 +120,7 @@ pub fn run_window(
         hovered: None,
         selected: None,
         pressed_control: None,
+        select_pressed: false,
         hovered_control: None,
         focused_control: None,
         modifiers: ModifiersState::empty(),
@@ -148,7 +164,8 @@ struct WindowApp<'a> {
     drag_distance: f64,
     hovered: Option<ProvinceId>,
     selected: Option<ProvinceId>,
-    pressed_control: Option<Control>,
+    pressed_control: Option<(Control, MouseButton)>,
+    select_pressed: bool,
     hovered_control: Option<Control>,
     focused_control: Option<Control>,
     modifiers: ModifiersState,
@@ -190,7 +207,7 @@ impl WindowApp<'_> {
 
     fn control_layout(&self) -> ControlLayout {
         let (width, height) = self.frame_size();
-        ControlLayout::new(width, height)
+        ControlLayout::new(width, height, &self.options.config.layout)
     }
 
     fn update_cursor(&self) {
@@ -219,16 +236,48 @@ impl WindowApp<'_> {
     }
 
     fn activate(&mut self, control: Control) {
+        let step = self.options.config.camera.pan_step;
         match control {
-            Control::PanUp => self.pan_by(0.0, 48.0),
-            Control::PanLeft => self.pan_by(48.0, 0.0),
+            Control::PanUp => self.pan_by(0.0, step),
+            Control::PanLeft => self.pan_by(step, 0.0),
             Control::Fit => self.fit(),
-            Control::PanRight => self.pan_by(-48.0, 0.0),
-            Control::PanDown => self.pan_by(0.0, -48.0),
-            Control::ZoomIn => self.zoom_center(1.25),
-            Control::ZoomOut => self.zoom_center(0.8),
+            Control::PanRight => self.pan_by(-step, 0.0),
+            Control::PanDown => self.pan_by(0.0, -step),
+            Control::ZoomIn => self.zoom_center(self.options.config.camera.zoom_in),
+            Control::ZoomOut => self.zoom_center(self.options.config.camera.zoom_out),
             Control::Tick => self.advance_tick(),
             Control::Mode => self.cycle_map_mode(),
+        }
+    }
+
+    /// Perform a configured action on a key press.  The focused control takes
+    /// `activate`; nothing focused leaves it alone.
+    fn perform(&mut self, event_loop: &ActiveEventLoop, action: Action) {
+        let step = self.options.config.camera.pan_step;
+        match action {
+            Action::PanUp => self.pan_by(0.0, step),
+            Action::PanLeft => self.pan_by(step, 0.0),
+            Action::PanRight => self.pan_by(-step, 0.0),
+            Action::PanDown => self.pan_by(0.0, -step),
+            Action::ZoomIn => self.zoom_center(self.options.config.camera.zoom_in),
+            Action::ZoomOut => self.zoom_center(self.options.config.camera.zoom_out),
+            Action::Fit => self.fit(),
+            Action::NextMode => self.cycle_map_mode(),
+            Action::Mode(mode) => self.set_map_mode(mode),
+            Action::Tick => self.advance_tick(),
+            Action::ClearFocus => {
+                self.focused_control = None;
+                self.update_title();
+                self.request_redraw();
+            }
+            Action::FocusNext => self.focus_control(true),
+            Action::FocusPrevious => self.focus_control(false),
+            Action::Activate => {
+                if let Some(control) = self.focused_control {
+                    self.activate(control);
+                }
+            }
+            Action::Quit => event_loop.exit(),
         }
     }
 
@@ -277,12 +326,52 @@ impl WindowApp<'_> {
         ))
     }
 
+    /// The text the on-screen label shows for the selected province, land or
+    /// sea.  Names the built-in font cannot draw fall back to the map's
+    /// primary language and then to the stable key, so the label never comes
+    /// up empty.
+    fn selection_label(&self) -> Option<String> {
+        let map = self.session.campaign().map();
+        let province = map.province(self.selected?)?;
+        label_text(
+            province,
+            self.session.viewer(),
+            map.primary_language(),
+            self.options.config.label.detail,
+        )
+    }
+
+    /// Whether a mouse button is the one the settings give `setting` to.
+    fn button_matches(&self, button: MouseButton, setting: MouseButtonSetting) -> bool {
+        matches!(
+            (button, setting),
+            (MouseButton::Left, MouseButtonSetting::Left)
+                | (MouseButton::Middle, MouseButtonSetting::Middle)
+                | (MouseButton::Right, MouseButtonSetting::Right)
+        )
+    }
+
     fn pick(&self, x: f64, y: f64) -> Option<ProvinceId> {
         let frame = self.frame.as_ref()?;
         if x < 0.0 || y < 0.0 || x >= f64::from(frame.width) || y >= f64::from(frame.height) {
             return None;
         }
         frame.province_at(x as u32, y as u32)
+    }
+
+    /// Select the province under the cursor (land or sea), unless the cursor
+    /// is over an on-screen control.
+    fn select_at_cursor(&mut self) {
+        if self
+            .control_layout()
+            .hit(self.cursor.0 as f32, self.cursor.1 as f32)
+            .is_some()
+        {
+            return;
+        }
+        self.selected = self.pick(self.cursor.0, self.cursor.1);
+        self.update_title();
+        self.request_redraw();
     }
 
     fn pan_by(&mut self, dx: f64, dy: f64) {
@@ -293,7 +382,8 @@ impl WindowApp<'_> {
 
     fn zoom_at(&mut self, x: f64, y: f64, factor: f64) {
         let camera = self.ensure_camera();
-        self.camera = Some(camera.zoom_at(x, y, factor));
+        let limit = self.options.config.camera.zoom_limit;
+        self.camera = Some(camera.zoom_at_limited(x, y, factor, limit));
         self.request_redraw();
     }
 
@@ -361,14 +451,19 @@ impl WindowApp<'_> {
             highlights,
         )
         .map_err(|error| WindowError::Frame(error.to_string()))?;
-        let layout = ControlLayout::new(width, height);
+        let config = &self.options.config;
+        let layout = ControlLayout::new(width, height, &config.layout);
         hud::draw(
             &mut frame,
             &layout,
             self.hovered_control,
             self.focused_control,
             self.session.can_advance(),
+            &config.theme,
         );
+        if let Some(text) = self.selection_label() {
+            hud::draw_label(&mut frame, &text, &config.label, &config.theme);
+        }
 
         let Some(state) = &mut self.state else {
             return Ok(());
@@ -392,49 +487,21 @@ impl WindowApp<'_> {
 
     fn handle_key(&mut self, event_loop: &ActiveEventLoop, code: KeyCode, repeat: bool) {
         let shift = self.modifiers.shift_key();
-        match code {
-            KeyCode::Escape => {
-                if self.focused_control.is_some() {
-                    self.focused_control = None;
-                    self.update_title();
-                    self.request_redraw();
-                } else {
-                    event_loop.exit();
-                }
-            }
-            KeyCode::KeyQ => event_loop.exit(),
-            KeyCode::Tab => {
-                if !repeat {
-                    self.focus_control(!shift);
-                }
-            }
-            KeyCode::Enter | KeyCode::NumpadEnter => {
-                if let Some(control) = self.focused_control {
-                    self.activate(control);
-                }
-            }
-            KeyCode::ArrowLeft | KeyCode::KeyA => self.pan_by(48.0, 0.0),
-            KeyCode::ArrowRight | KeyCode::KeyD => self.pan_by(-48.0, 0.0),
-            KeyCode::ArrowUp | KeyCode::KeyW => self.pan_by(0.0, 48.0),
-            KeyCode::ArrowDown | KeyCode::KeyS => self.pan_by(0.0, -48.0),
-            KeyCode::Equal | KeyCode::NumpadAdd => self.zoom_center(1.25),
-            KeyCode::Minus | KeyCode::NumpadSubtract => self.zoom_center(0.8),
-            KeyCode::KeyF | KeyCode::Home => self.fit(),
-            KeyCode::KeyM => self.cycle_map_mode(),
-            KeyCode::Digit1 => self.set_map_mode(MapMode::Political),
-            KeyCode::Digit2 => self.set_map_mode(MapMode::Terrain),
-            KeyCode::Digit3 => self.set_map_mode(MapMode::Culture),
-            KeyCode::Digit4 => self.set_map_mode(MapMode::Religion),
-            KeyCode::Digit5 => self.set_map_mode(MapMode::Country),
-            KeyCode::Space if !repeat => {
-                if let Some(control) = self.focused_control {
-                    self.activate(control);
-                } else {
-                    self.advance_tick();
-                }
-            }
-            _ => {}
+        let has_focus = self.focused_control.is_some();
+        let Some(action) = self.options.config.resolve(code, shift, has_focus) else {
+            return;
+        };
+        // Focus moves, activation and ticks happen once per press; pan and
+        // zoom keep their key repeat so holding a key keeps the map moving.
+        if repeat
+            && matches!(
+                action,
+                Action::FocusNext | Action::FocusPrevious | Action::Activate | Action::Tick
+            )
+        {
+            return;
         }
+        self.perform(event_loop, action);
     }
 
     fn handle_window_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) {
@@ -484,34 +551,42 @@ impl WindowApp<'_> {
             WindowEvent::ModifiersChanged(modifiers) => {
                 self.modifiers = modifiers.state();
             }
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Left,
-                ..
-            } => match state {
+            WindowEvent::MouseInput { state, button, .. } => match state {
                 ElementState::Pressed => {
                     let control = self
                         .control_layout()
                         .hit(self.cursor.0 as f32, self.cursor.1 as f32);
                     if let Some(control) = control {
-                        self.pressed_control = Some(control);
+                        self.pressed_control = Some((control, button));
                         self.focused_control = Some(control);
                         self.dragging = false;
+                        self.select_pressed = false;
                         self.update_title();
                         self.request_redraw();
                     } else {
                         self.pressed_control = None;
                         self.focused_control = None;
                         self.hovered_control = None;
-                        self.dragging = true;
-                        self.drag_last = self.cursor;
-                        self.drag_distance = 0.0;
+                        let camera = self.options.config.camera;
+                        if camera.drag_pan && self.button_matches(button, camera.drag_button) {
+                            self.dragging = true;
+                            self.drag_last = self.cursor;
+                            self.drag_distance = 0.0;
+                        } else {
+                            self.dragging = false;
+                            self.select_pressed = self.button_matches(button, camera.select_button);
+                        }
                         self.update_title();
                         self.request_redraw();
                     }
                 }
                 ElementState::Released => {
-                    if let Some(control) = self.pressed_control.take() {
+                    let camera = self.options.config.camera;
+                    if let Some((control, pressed_with)) = self.pressed_control {
+                        if pressed_with != button {
+                            return;
+                        }
+                        self.pressed_control = None;
                         let layout = self.control_layout();
                         if layout.hit(self.cursor.0 as f32, self.cursor.1 as f32) == Some(control) {
                             self.activate(control);
@@ -521,28 +596,33 @@ impl WindowApp<'_> {
                         self.update_cursor();
                         self.update_title();
                         self.request_redraw();
-                    } else {
+                    } else if self.dragging && self.button_matches(button, camera.drag_button) {
                         self.dragging = false;
-                        if self.drag_distance < 4.0 {
-                            let control = self
-                                .control_layout()
-                                .hit(self.cursor.0 as f32, self.cursor.1 as f32);
-                            if control.is_none() {
-                                self.selected = self.pick(self.cursor.0, self.cursor.1);
-                                self.update_title();
-                                self.request_redraw();
-                            }
+                        // A press that barely moved is a pick, not a pan.
+                        if self.button_matches(button, camera.select_button)
+                            && self.drag_distance < camera.select_threshold
+                        {
+                            self.select_at_cursor();
                         }
+                    } else if self.select_pressed
+                        && self.button_matches(button, camera.select_button)
+                    {
+                        self.select_pressed = false;
+                        self.select_at_cursor();
                     }
                 }
             },
             WindowEvent::MouseWheel { delta, .. } => {
+                if !self.options.config.camera.wheel_zoom {
+                    return;
+                }
                 let lines = match delta {
                     MouseScrollDelta::LineDelta(_, y) => f64::from(y),
                     MouseScrollDelta::PixelDelta(position) => position.y / 120.0,
                 };
                 if lines != 0.0 {
-                    self.zoom_at(self.cursor.0, self.cursor.1, 1.15f64.powf(lines));
+                    let step = self.options.config.camera.wheel_step;
+                    self.zoom_at(self.cursor.0, self.cursor.1, step.powf(lines));
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -555,6 +635,37 @@ impl WindowApp<'_> {
             _ => {}
         }
     }
+}
+
+/// The text the on-screen label shows for a selected province, land or sea.
+///
+/// The name is the viewer's localized name.  Names the built-in font cannot
+/// draw (Greek, Cyrillic) fall back to the map's primary language and then to
+/// the stable key, so the label never comes up blank or with missing letters.
+fn label_text(
+    province: &crate::map::Province,
+    viewer: &crate::Viewer,
+    primary: Option<&str>,
+    detail: LabelDetail,
+) -> Option<String> {
+    let viewer_name = province.name_for(viewer, primary).to_owned();
+    let default_name = province
+        .name_for(&crate::Viewer::default(), primary)
+        .to_owned();
+    let name = if text::drawable(&viewer_name) {
+        viewer_name
+    } else if text::drawable(&default_name) {
+        default_name
+    } else {
+        province.key.clone()
+    };
+    let text = match detail {
+        LabelDetail::Name => name,
+        LabelDetail::Key => province.key.clone(),
+        LabelDetail::Both if name == province.key => province.key.clone(),
+        LabelDetail::Both => format!("{name} ({})", province.key),
+    };
+    Some(text).filter(|text| text::drawable(text))
 }
 
 impl ApplicationHandler for WindowApp<'_> {
@@ -628,5 +739,102 @@ impl ApplicationHandler for WindowApp<'_> {
             return;
         }
         self.handle_window_event(event_loop, event);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::map::{Map, Point, ProvinceDraft, ProvinceKind};
+
+    fn square(key: &str, name: &str, min_x: i32) -> ProvinceDraft {
+        ProvinceDraft::new(
+            key,
+            name,
+            ProvinceKind::Land,
+            vec![vec![
+                Point::new(min_x, 0),
+                Point::new(min_x + 100, 0),
+                Point::new(min_x + 100, 100),
+                Point::new(min_x, 100),
+            ]],
+        )
+    }
+
+    fn three_provinces() -> Map {
+        let drafts = vec![
+            square("friesland", "Friesland", 0)
+                .with_own_language("fy")
+                .with_name("fy", "Fryslân")
+                .with_name("nl", "Friesland"),
+            square("north_sea", "The North Sea", 100),
+            square("kyiv", "Kyiv", 200).with_name("uk", "Київ"),
+        ];
+        Map::from_provinces_with_names("Labels", 300, 100, Some("en"), Vec::new(), drafts).unwrap()
+    }
+
+    #[test]
+    fn the_label_shows_the_viewers_name_and_falls_back_when_it_cannot_be_drawn() {
+        let map = three_provinces();
+        let province = |key: &str| map.province_by_key(key).unwrap().clone();
+        let primary = map.primary_language();
+        let frisian = crate::Viewer::new(["fy"]);
+        let primary_viewer = crate::Viewer::new(["en"]);
+
+        // The viewer's own language is drawn when the font has it.
+        assert_eq!(
+            label_text(&province("friesland"), &frisian, primary, LabelDetail::Name),
+            Some("Fryslân".to_owned())
+        );
+        assert_eq!(
+            label_text(&province("friesland"), &frisian, primary, LabelDetail::Key),
+            Some("friesland".to_owned())
+        );
+        assert_eq!(
+            label_text(&province("friesland"), &frisian, primary, LabelDetail::Both),
+            Some("Fryslân (friesland)".to_owned())
+        );
+        assert_eq!(
+            label_text(
+                &province("friesland"),
+                &primary_viewer,
+                primary,
+                LabelDetail::Name
+            ),
+            Some("Friesland".to_owned())
+        );
+        // A sea zone is a province like any other.
+        assert_eq!(
+            label_text(&province("north_sea"), &frisian, primary, LabelDetail::Name),
+            Some("The North Sea".to_owned())
+        );
+        // Cyrillic cannot be drawn, so the primary-language name stands in.
+        let ukrainian = crate::Viewer::new(["uk"]);
+        assert_eq!(
+            province("kyiv").name_for(&ukrainian, primary),
+            "Київ",
+            "the viewer should see the Ukrainian name"
+        );
+        assert_eq!(
+            label_text(&province("kyiv"), &ukrainian, primary, LabelDetail::Name),
+            Some("Kyiv".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_label_never_comes_back_with_letters_the_font_lacks() {
+        let map = three_provinces();
+        for province in map.provinces() {
+            for detail in [LabelDetail::Name, LabelDetail::Key, LabelDetail::Both] {
+                let text = label_text(
+                    province,
+                    &crate::Viewer::new(["uk"]),
+                    map.primary_language(),
+                    detail,
+                )
+                .unwrap();
+                assert!(text::drawable(&text), "{text:?} is not drawable");
+            }
+        }
     }
 }

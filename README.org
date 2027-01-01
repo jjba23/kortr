@@ -228,9 +228,20 @@ changes.  It is still a vertical slice, not a finished engine.
   map-mode keys, map-mode buttons and a tick button that steps ticks through a
   live rules session.  The buttons work with the mouse and with =Tab= /
   =Shift+Tab= focus, =Enter= or =Space=, and =Escape= clears focus; the title
-  names the focused or hovered control.  =--save= and =--log= are written when
-  the window closes.  It stays optional: the command line and BMP export still
-  work headlessly.
+  names the focused or hovered control.  Selecting a province, land or sea,
+  draws its name in a corner of the frame in a quiet built-in pixel font.
+  =--save= and =--log= are written when the window closes.  It stays optional:
+  the command line and BMP export still work headlessly.
+- *Configurable, themeable controls*: every key binding, the pan and zoom
+  steps, the wheel step, the deepest zoom, which mouse buttons drag and select,
+  where and how big the control cluster and the province label sit, and the
+  colours and opacities they use come from a readable =kortr-window 1= file —
+  =window.conf= beside the scenario, or =--window-config FILE=.  Missing
+  lines keep the built-in defaults, and errors name the line.  The window has
+  no font dependency: labels are drawn from a built-in 5x7 pixel font with
+  composed accents (so Chișinău, Lüneburg and Fryslân read as written), and a
+  name the font cannot draw falls back to the map's primary language and then
+  to the province key.
 - *Renderer policy and seam*: chooses a tier with a fallback ladder and a
   quality profile per adapter class.  Backends implement =MapRenderer= and
   register with =RendererHost=, which hands the chosen plan to the backend's
@@ -421,7 +432,7 @@ with the keyboard, or both:
 | Mouse wheel, =+= or =-= | Zoom around the cursor or the window centre |
 | =F= or Home | Fit the whole map again |
 | =1=..=5= or =M= | Political, terrain, culture, religion or country map mode |
-| Left click on the map | Select the province under the cursor (highlighted) |
+| Left click on the map | Select the province under the cursor (highlighted); its name appears in a quiet label in the lower-right corner |
 | Hover | Show the province name (and any hovered control) in the title |
 | =Tab= / =Shift+Tab= | Move keyboard focus between the on-screen buttons |
 | =Enter= or Space (with a button focused) | Activate the focused button |
@@ -434,9 +445,59 @@ the focused button gets a yellow ring and the title names it, the hovered
 button gets a lighter face and a pointer cursor, and the on-screen targets
 scale with the window height so they stay usable on small windows.  The title
 shows the tick, map mode, selected and hovered localized names and the
-focused or hovered control.  =--save= and =--log= are written when the window
-closes, including ticks stepped interactively.  =--window= cannot be combined
-with =--out=.  Without a display, use =--out= or =--check= as before.
+focused or hovered control.  The selected province's name — land or sea — is
+drawn quietly in the lower-right corner over a soft backdrop.  =--save= and
+=--log= are written when the window closes, including ticks stepped
+interactively.  =--window= cannot be combined with =--out=.  Without a display,
+use =--out= or =--check= as before.
+
+*Theme the window.*  Everything the window does with keys, the mouse, the
+camera and its colours is configuration, not code.  The demo ships
+[[file:examples/demo/window.conf][window.conf]], which the window reads
+automatically and which restates the defaults; point =--window-config= at
+another file to try a different set:
+
+#+begin_src sh
+cat > /tmp/compact.conf <<'EOF'
+kortr-window 1
+layout corner top-right
+layout scale 0.8
+label corner top-left
+label scale 2
+camera pan-step 120
+camera zoom-limit 8
+bind pan-up W
+bind pan-down S
+bind pan-left A
+bind pan-right D
+bind fit F
+theme focus "#00ff88"
+theme face "#102028"
+theme opacity 0.65
+EOF
+cargo run --release -- examples/demo --window --window-config /tmp/compact.conf
+#+end_src
+
+Every form is a line of =kortr-window 1=, the first line of the file:
+
+| Form | What it sets |
+|------+--------------|
+| =bind ACTION KEY...= | Key bindings.  The first =bind= for an action replaces its default keys, later ones add to them; =Shift+KEY= needs Shift held, a plain key also answers Shift.  Actions: =pan-up=, =pan-left=, =pan-down=, =pan-right=, =zoom-in=, =zoom-out=, =fit=, =next-mode=, =mode-political= … =mode-country=, =tick=, =clear-focus=, =focus-next=, =focus-previous=, =activate=, =quit= |
+| =camera pan-step N= | Frame pixels moved by one pan key or pan button (default 48) |
+| =camera zoom-in F= / =zoom-out F= | Zoom factors for one step in or out (default 1.25 and 0.8) |
+| =camera wheel-step F= | Zoom factor per wheel line (default 1.15) |
+| =camera zoom-limit F= | Deepest zoom relative to the fit scale (default 32) |
+| =camera drag-pan on\|off=, =wheel-zoom on\|off= | Whether dragging pans and the wheel zooms |
+| =camera drag-button=, =select-button= | =left=, =middle=, =right= or =none= |
+| =camera select-threshold N= | Drag pixels below which a press selects instead of panning (default 4) |
+| =layout visible=, =corner=, =scale=, =margin=, =gap= | The control cluster: hidden or shown, which corner, size multiplier, and the spacing in pixels (automatic when omitted) |
+| =label show=, =corner=, =scale=, =margin=, =detail= | The selected-province label: on or off, corner, 1-4 pixels per font dot, margin, and whether it shows the =name=, the =key= or =both= |
+| =theme NAME "#rrggbb"= | =face=, =face-hover=, =face-focus=, =face-disabled=, =border=, =border-hover=, =focus=, =ink=, =ink-disabled=, =label-ink= and =label-backdrop= |
+| =theme opacity F=, =label-opacity F= | Button and label-backdrop opacity, 0 to 1 |
+
+Colours are quoted because =#= starts a comment, and any line may be commented
+out or left out: a setting that is not written keeps its default.  A broken
+file stops the window with the file name and line number.
 
 Try the story one tick at a time:
 
@@ -586,6 +647,8 @@ OPTIONS:
     --check              Check map geometry and rule keys, then exit
     --out <FILE.bmp>     Render the map after the ticks and write a BMP
     --window             Open the interactive window instead of writing a BMP
+    --window-config <F>  Window controls and theme file for --window
+                         (default: window.conf in the scenario directory)
     --size <WxH>         Image or window size (default: 1280x720)
     --renderer <NAME>    auto, software, compatibility or native (default: auto)
     --map-mode <NAME>    political, terrain, culture, religion or country
@@ -606,6 +669,7 @@ OPTIONS:
 | =--check= | Checks the scenario and exits without running the full scenario or writing a save, log or image.  Reports gaps, overlaps, unreachable provinces, missing neighbours and province or realm keys that =rules.scm= rejects in =setup= or the first tick.  Cannot be used with run options.  The summary prints =check: ok= or an issue list; exit status is 0 when clean and 1 when issues are found. |
 | =--out FILE= | Renders after the last tick and writes a 24-bit BMP.  Without it, no image is made. |
 | =--window= | Opens a native Wayland or X11 window instead of writing a BMP.  On-screen buttons in the lower-left corner pan, zoom, fit, advance a tick when rules are loaded and switch map modes; Tab/Shift+Tab move focus, Enter or Space activates the focused button, Escape clears focus then closes.  Drag or arrows/WASD pan, wheel or +/- zoom around the cursor, F fits, 1-5 or M switch map modes, click selects, Space advances a tick when no button is focused, Q closes.  Cannot be combined with =--out=; =--save= and =--log= are written when the window closes. |
+| =--window-config FILE= | A =kortr-window 1= file with the window's key bindings, camera steps, mouse gestures, control layout, province label and theme; =window.conf= in the scenario directory is read automatically when present.  Needs =--window=. |
 | =--size WxH= | Output or initial window size.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
 | =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
 | =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; the other modes colour the same province ID map from map data. |

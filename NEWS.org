@@ -10,6 +10,106 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.16.0 — 2027-01-01
+
+The interactive window becomes configurable and themeable, and the province you
+select — land or sea — shows its name in a quiet label on the map.
+
+** Added
+
+- *Window configuration*: every key binding, camera step and mouse gesture,
+  the control layout and the overlay colours now come from a readable
+  =kortr-window 1= text file instead of being compiled in.  A scenario's
+  =window.conf= is read automatically and =--window-config FILE= reads another
+  one; a setting that is not written keeps its default, and a file that does
+  not parse stops the window with its name and the line number.  New module
+  =src/window/config.rs= with =WindowConfig=, =Action=, =Binding=,
+  =CameraSettings=, =LayoutSettings=, =LabelSettings= and =Theme=.
+- *Configurable controls and camera*: =bind ACTION KEY...= binds any action
+  (=pan-up=, =pan-left=, =pan-down=, =pan-right=, =zoom-in=, =zoom-out=, =fit=,
+  =next-mode=, =mode-political= … =mode-country=, =tick=, =clear-focus=,
+  =focus-next=, =focus-previous=, =activate=, =quit=) to single letters, digits
+  or named keys, with an optional =Shift+= prefix; the first =bind= for an
+  action replaces its default keys and later ones add to them.  =camera ...=
+  sets =pan-step=, =zoom-in=, =zoom-out=, =wheel-step=, =zoom-limit= (a new
+  =Camera::zoom_at_limited= seam), =drag-pan=, =wheel-zoom=, =drag-button=,
+  =select-button= and =select-threshold=, so the map can be driven with any
+  mouse button or with the keyboard alone.
+- *Themeable overlay*: =layout ...= moves the control cluster to any corner
+  and sets its =scale=, =margin= and =gap= (or hides it with =visible off=);
+  =theme ...= sets =face=, =face-hover=, =face-focus=, =face-disabled=,
+  =border=, =border-hover=, =focus=, =ink=, =ink-disabled=, =opacity= and the
+  label's =label-ink=, =label-backdrop= and =label-opacity=.  New module
+  =src/window/paint.rs= holds the overlay's pixel primitives.
+- *Selected-province label*: selecting a province — land or sea — draws its
+  name in a corner of the frame, in the viewer's localized name, as a muted
+  colour on a soft translucent backdrop.  =label ...= turns it off, moves it to
+  another corner, scales it from 1 to 4 pixels per font dot, and picks whether
+  it shows the =name=, the =key= or =both=.
+- *Built-in pixel font*: the window still has no font dependency.  New module
+  =src/window/text.rs= holds a 5x7 pixel font for printable ASCII, composed
+  accents for Latin-1 and Latin Extended-A (so Chișinău, Lüneburg, Fryslân and
+  Střední Čechy read as written) and two-letter expansions for Æ, Œ, ß and Ĳ.
+  A name the font cannot draw falls back to the map's primary language and
+  then to the province key, so the label never shows missing letters.
+- =examples/demo/window.conf=: the demo's window configuration, restating the
+  defaults so it can be copied and edited, with a comment for every setting.
+
+** Changed
+
+- *Window host*: =src/window.rs= resolves key presses through the configured
+  bindings (including the rule that =activate= and =clear-focus= only apply
+  when a control is focused, so one key can both activate and tick), honours
+  the configured pan and zoom steps, mouse buttons and select threshold, draws
+  the control cluster and label with the configured theme, and paints the
+  selected province's label over every frame.
+- *CLI*: =--window-config FILE= sets the window's controls and theme; it needs
+  =--window=, may appear only once, and =kortr --window= prints which
+  configuration it used.
+- *Tests*: =src/window/config.rs= covers the defaults, reading every setting,
+  the demo's =window.conf= matching the defaults, sixteen bad configs with
+  line numbers, and Shift-binding precedence; =src/window/text.rs= covers every
+  ASCII glyph, accent composition, undrawable scripts, widths and painting;
+  =src/window/hud.rs= covers the corner and scale layout, hidden clusters and
+  the themed colours, plus the label drawing; =src/window.rs= covers the label
+  text and its language fallbacks; =src/main.rs= covers =--window-config= and
+  its conflicts.  Total unit tests: 103 library plus 7 CLI.
+- *Documentation*: the README and user guide describe the label, the
+  =kortr-window 1= format, every form and an example theme; the contributing
+  guide lists the new modules and tests.
+- The crate version is 0.16.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1=, state hash tag =kortr-state-3= and the demo map are unchanged,
+  so saves and logs from 0.15.0 keep working.
+
+** Limits
+
+- The built-in font covers Latin text only: Greek, Cyrillic and other scripts
+  fall back to the map's primary-language name, which is the province key when
+  the map has no such name.
+- The window still presents only the software renderer; the Compatibility and
+  Native GPU backends, cached ID tiles and a text interface remain milestones.
+- The overlay has no font antialiasing or kerning: the label is drawn from
+  integer pixel dots so it stays crisp at 1x and reads as a quiet caption.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 110 unit
+  tests (103 library plus 7 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =kortr examples/demo --window --ticks 0= opens the window on the Wayland and
+  the X11 display, prints =window config: examples/demo/window.conf= and draws
+  the control cluster and the map; =--window-config= with a custom theme loads,
+  and a broken config fails with =kortr: window config: FILE: window config
+  line N: ...=.
+- The label font was rendered into a demo frame and inspected for ASCII and
+  accented names (=Fryslân=, =Chișinău=, =Střední Čechy Łódź=) at scales 1 and
+  2; the label falls back to the primary-language name for Cyrillic.
+- The demo map, GIF and still are unchanged from 0.15.0: =kortr examples/demo
+  --check= still reports 341 provinces and =check: ok=.
+
 * 0.15.0 — 2027-01-01
 
 The Europe demo moves west: the British Isles join the map, Moldova shrinks to
