@@ -73,7 +73,8 @@
         (cons 'inhabitants inhabitants)
         (cons 'division division)))
 
-(define* (make-province #:key key (nuts #f) (region #f) (name #f) (kind 'land)
+(define* (make-province #:key key (nuts #f) (region #f) (region-property "iso3166")
+                        (name #f) (kind 'land)
                         (own-languages '()) (names '())
                         (country #f) (culture #f) (religion #f) (inhabitants #f)
                         (divisions '()) (history '())
@@ -81,6 +82,7 @@
   (list (cons 'key key)
         (cons 'nuts nuts)
         (cons 'region region)
+        (cons 'region-property region-property)
         (cons 'name name)
         (cons 'kind kind)
         (cons 'own-languages own-languages)
@@ -96,12 +98,12 @@
 
 ;; The 0.7.0 map used raw projection coordinates with
 ;; x = lon*255*cos(52.15)-107.174, y = 13703.745 - lat*255, rounded.
-;; Shift for the Europe canvas (8000 x 9500), which spans longitude -10.3 to
-;; 40.6 and latitude 34.4 to 71.7 so it reaches Ukraine in the east and
-;; Crete in the south.
-(define dx 1720)
+;; Shift for the Europe canvas (8080 x 9500), which spans longitude -10.8 to
+;; 40.8 and latitude 34.4 to 71.7 so it reaches Ireland in the west, Ukraine
+;; in the east and Crete in the south.
+(define dx 1800)
 (define dy 4570)
-(define map-width 8000)
+(define map-width 8080)
 (define map-height 9500)
 
 ;; --- Dutch and Belgian metadata carried over from the 0.7.0 map ---
@@ -3469,9 +3471,11 @@
 ;; Serbia); each keeps a country-wide antiquity, medieval and early-modern
 ;; tuple with region refinements where the history differs.  Ukraine and
 ;; Moldova use the GeoBoundaries ADM1 provinces partitioned on the countries'
-;; GISCO outlines (24 Ukrainian oblasts plus Kyiv, Crimea and Sevastopol; 37
-;; Moldovan districts, municipalities and autonomous units).  Bosnia and
-;; Herzegovina, Kosovo and the microstates are single provinces.
+;; GISCO outlines: Ukraine keeps its 24 oblasts plus Kyiv, Crimea and
+;; Sevastopol, while Moldova's 37 districts, municipalities and autonomous
+;; units are merged into its three development regions and kept as the
+;; province cities.  Bosnia and Herzegovina, Kosovo and the microstates are
+;; single provinces.
 
 (define (region-history nuts-id pop antiquity medieval early)
   (build-history pop
@@ -4233,347 +4237,78 @@
 
 
 ; --- Moldova ---
+;;
+;; Moldova keeps its three development regions as provinces -- Nord, Centru
+;; and Sud -- so its shape reads like its neighbours'.  The 37 ADM1 units
+;; become the province cities: every district seat, Bălți, Chișinău's sectors,
+;; Gagauzia's towns and Transnistria's cities stay on the map as divisions.
 
 (define md-provinces
   (list
-    (list "MD-AN" 'anenii_noi "Anenii Noi" 78000 '(ro)
-          "Anenii Noi" '((de . "Anenii Noi") (fr . "Anenii Noi")))
-    (list "MD-BA" 'balti "Balti" 100000 '(ro)
-          "Bălți" '((de . "Belz") (fr . "Bălți")))
-    (list "MD-BD" 'bender "Bender" 90000 '(ro)
-          "Bender" '((de . "Bender") (fr . "Bender")))
-    (list "MD-BR" 'briceni "Briceni" 70000 '(ro)
-          "Briceni" '((de . "Briceni") (fr . "Briceni")))
-    (list "MD-BS" 'basarabeasca "Basarabeasca" 23000 '(ro)
-          "Basarabeasca" '((de . "Basarabeasca") (fr . "Basarabeasca")))
-    (list "MD-CA" 'cahul "Cahul" 105000 '(ro)
-          "Cahul" '((de . "Kahul") (fr . "Cahul")))
-    (list "MD-CL" 'calarasi "Calarasi" 64000 '(ro)
-          "Călărași" '((de . "Kalarasch") (fr . "Călărași")))
-    (list "MD-CM" 'cimislia "Cimislia" 56000 '(ro)
-          "Cimișlia" '((de . "Tschimischlija") (fr . "Cimișlia")))
-    (list "MD-CR" 'criuleni "Criuleni" 70000 '(ro)
-          "Criuleni" '((de . "Kriulen") (fr . "Criuleni")))
-    (list "MD-CS" 'causeni "Causeni" 81000 '(ro)
-          "Căușeni" '((de . "Kauschany") (fr . "Căușeni")))
-    (list "MD-CT" 'cantemir "Cantemir" 60000 '(ro)
-          "Cantemir" '((de . "Kantemir") (fr . "Cantemir")))
-    (list "MD-CU" 'chisinau "Chisinau" 550000 '(ro)
-          "Chișinău" '((de . "Kischinau") (fr . "Chișinău")))
-    (list "MD-DO" 'donduseni "Donduseni" 40000 '(ro)
-          "Dondușeni" '((de . "Donduscheni") (fr . "Dondușeni")))
-    (list "MD-DR" 'drochia "Drochia" 75000 '(ro)
-          "Drochia" '((de . "Drochia") (fr . "Drochia")))
-    (list "MD-DU" 'dubasari "Dubasari" 35000 '(ro)
-          "Dubăsari" '((de . "Dubossari") (fr . "Dubăsari")))
-    (list "MD-ED" 'edinet "Edinet" 72000 '(ro)
-          "Edineț" '((de . "Edinzi") (fr . "Edineț")))
-    (list "MD-FA" 'falesti "Falesti" 70000 '(ro)
-          "Fălești" '((de . "Faleschty") (fr . "Fălești")))
-    (list "MD-FL" 'floresti "Floresti" 73000 '(ro)
-          "Florești" '((de . "Floreschty") (fr . "Florești")))
-    (list "MD-GA" 'gagauzia "Gagauzia" 120000 '(ro)
-          "Găgăuzia" '((de . "Gagausien") (fr . "Gagaouzie")))
-    (list "MD-GL" 'glodeni "Glodeni" 55000 '(ro)
-          "Glodeni" '((de . "Glodeni") (fr . "Glodeni")))
-    (list "MD-HI" 'hincesti "Hincesti" 105000 '(ro)
-          "Hîncești" '((de . "Hyntschescht") (fr . "Hîncești")))
-    (list "MD-IA" 'ialoveni "Ialoveni" 90000 '(ro)
-          "Ialoveni" '((de . "Ialoveni") (fr . "Ialoveni")))
-    (list "MD-LE" 'leova "Leova" 42000 '(ro)
-          "Leova" '((de . "Leowa") (fr . "Leova")))
-    (list "MD-NI" 'nisporeni "Nisporeni" 50000 '(ro)
-          "Nisporeni" '((de . "Nisporeni") (fr . "Nisporeni")))
-    (list "MD-OC" 'ocnita "Ocnita" 45000 '(ro)
-          "Ocnița" '((de . "Okniza") (fr . "Ocnița")))
-    (list "MD-OR" 'orhei "Orhei" 105000 '(ro)
-          "Orhei" '((de . "Orhei") (fr . "Orhei")))
-    (list "MD-RE" 'rezina "Rezina" 42000 '(ro)
-          "Rezina" '((de . "Resina") (fr . "Rezina")))
-    (list "MD-RI" 'riscani "Riscani" 60000 '(ro)
-          "Rîșcani" '((de . "Ryschkany") (fr . "Rîșcani")))
-    (list "MD-SD" 'soldanesti "Soldanesti" 36000 '(ro)
-          "Șoldănești" '((de . "Scholdaneschty") (fr . "Șoldănești")))
-    (list "MD-SI" 'singerei "Singerei" 80000 '(ro)
-          "Sîngerei" '((de . "Sengerei") (fr . "Sîngerei")))
-    (list "MD-SN" 'transnistria "Transnistria" 470000 '(ro)
-          "Transnistria" '((de . "Transnistrien") (fr . "Transnistrie")))
-    (list "MD-SO" 'soroca "Soroca" 78000 '(ro)
-          "Soroca" '((de . "Soroka") (fr . "Soroca")))
-    (list "MD-ST" 'straseni "Straseni" 80000 '(ro)
-          "Strășeni" '((de . "Straseni") (fr . "Strășeni")))
-    (list "MD-SV" 'stefan_voda "Stefan Voda" 55000 '(ro)
-          "Ștefan Vodă" '((de . "Stefan Woda") (fr . "Ștefan Vodă")))
-    (list "MD-TA" 'taraclia "Taraclia" 38000 '(ro)
-          "Taraclia" '((de . "Taraclia") (fr . "Taraclia")))
-    (list "MD-TE" 'telenesti "Telenesti" 65000 '(ro)
-          "Telenești" '((de . "Teleneschty") (fr . "Telenești")))
-    (list "MD-UN" 'ungheni "Ungheni" 110000 '(ro)
-          "Ungheni" '((de . "Ungheni") (fr . "Ungheni")))
-  ))
+    (list "MD-NORD" 'north_moldova "North Moldova" 961000 '(ro)
+          "Moldova de Nord" '((de . "Nordmoldau") (fr . "Moldavie du Nord")))
+    (list "MD-CENTRU" 'centre_moldova "Centre Moldova" 1337000 '(ro)
+          "Moldova Centrală" '((de . "Zentralmoldau") (fr . "Moldavie centrale")))
+    (list "MD-SUD" 'south_moldova "South Moldova" 1140000 '(ro)
+          "Moldova de Sud" '((de . "Südmoldau") (fr . "Moldavie du Sud")))))
 
 (define md-cities
   (list
-    (cons "MD-AN"
-      (list
-        (city 'oras "Anenii Noi" 12000 'regional-capital)
-        (city 'oras "Varnița" 5000 'city)
-        (city 'oras "Bulboaca" 5000 'city)
-        (city 'oras "Cobusca Nouă" 3000 'city)
-      ))
-    (cons "MD-BA"
+    (cons "MD-NORD"
       (list
         (city 'municipiu "Bălți" 100000 'regional-capital)
-        (city 'sector "Centru" 20000 'city)
-        (city 'sector "Elizaveta" 10000 'city)
-        (city 'sector "Slobozia-Bălți" 5000 'city)
+        (city 'oras "Briceni" 9000 'city)
+        (city 'oras "Ocnița" 7000 'city)
+        (city 'oras "Edineț" 20000 'city)
+        (city 'oras "Dondușeni" 6000 'city)
+        (city 'oras "Drochia" 16000 'city)
+        (city 'oras "Soroca" 22000 'city)
+        (city 'oras "Rîșcani" 12000 'city)
+        (city 'oras "Glodeni" 8000 'city)
+        (city 'oras "Fălești" 12000 'city)
+        (city 'oras "Sîngerei" 14000 'city)
+        (city 'oras "Florești" 15000 'city)
+        (city 'oras "Șoldănești" 5000 'city)
+        (city 'oras "Rezina" 12000 'city)
+        (city 'oras "Telenești" 9000 'city)
       ))
-    (cons "MD-BD"
-      (list
-        (city 'municipiu "Bender" 90000 'regional-capital)
-        (city 'sector "Gîsca" 7000 'city)
-        (city 'sector "Varnița" 5000 'city)
-        (city 'sector "Proteagailovca" 3000 'city)
-      ))
-    (cons "MD-BR"
-      (list
-        (city 'oras "Briceni" 9000 'regional-capital)
-        (city 'oras "Lipcani" 5000 'city)
-        (city 'oras "Trinca" 3000 'city)
-        (city 'oras "Halahora de Sus" 2000 'city)
-      ))
-    (cons "MD-BS"
-      (list
-        (city 'oras "Basarabeasca" 12000 'regional-capital)
-        (city 'oras "Abaclia" 4000 'city)
-        (city 'oras "Iordanovca" 3000 'city)
-        (city 'oras "Sadaclia" 3000 'city)
-      ))
-    (cons "MD-CA"
-      (list
-        (city 'municipiu "Cahul" 40000 'regional-capital)
-        (city 'oras "Slobozia Mare" 4000 'city)
-        (city 'oras "Vulcănești" 3000 'city)
-        (city 'oras "Giurgiulești" 3000 'city)
-      ))
-    (cons "MD-CL"
-      (list
-        (city 'oras "Călărași" 16000 'regional-capital)
-        (city 'oras "Sipoteni" 4000 'city)
-        (city 'oras "Vărzărești" 4000 'city)
-        (city 'oras "Bravicea" 3000 'city)
-      ))
-    (cons "MD-CM"
-      (list
-        (city 'oras "Cimișlia" 16000 'regional-capital)
-        (city 'oras "Lipoveni" 3000 'city)
-        (city 'oras "Mihailovca" 3000 'city)
-        (city 'oras "Selemet" 3000 'city)
-      ))
-    (cons "MD-CR"
-      (list
-        (city 'oras "Criuleni" 8000 'regional-capital)
-        (city 'oras "Dubăsarii Vechi" 6000 'city)
-        (city 'oras "Bălăbănești" 4000 'city)
-        (city 'oras "Măgdăcești" 4000 'city)
-      ))
-    (cons "MD-CS"
-      (list
-        (city 'oras "Căușeni" 20000 'regional-capital)
-        (city 'oras "Căinari" 4000 'city)
-        (city 'oras "Sălcuța" 3000 'city)
-        (city 'oras "Zaim" 3000 'city)
-      ))
-    (cons "MD-CT"
-      (list
-        (city 'oras "Cantemir" 6000 'regional-capital)
-        (city 'oras "Baimaclia" 4000 'city)
-        (city 'oras "Cania" 3000 'city)
-        (city 'oras "Lărguța" 3000 'city)
-      ))
-    (cons "MD-CU"
+    (cons "MD-CENTRU"
       (list
         (city 'municipiu "Chișinău" 550000 'national-capital)
         (city 'sector "Buiucani" 110000 'city)
         (city 'sector "Botanica" 170000 'city)
         (city 'sector "Rîșcani" 150000 'city)
+        (city 'municipiu "Ungheni" 35000 'city)
+        (city 'oras "Călărași" 16000 'city)
+        (city 'oras "Nisporeni" 10000 'city)
+        (city 'oras "Orhei" 22000 'city)
+        (city 'oras "Criuleni" 8000 'city)
+        (city 'oras "Dubăsari" 25000 'city)
+        (city 'oras "Strășeni" 20000 'city)
+        (city 'oras "Ialoveni" 15000 'city)
+        (city 'oras "Hîncești" 15000 'city)
+        (city 'oras "Anenii Noi" 12000 'city)
       ))
-    (cons "MD-DO"
+    (cons "MD-SUD"
       (list
-        (city 'oras "Dondușeni" 6000 'regional-capital)
-        (city 'oras "Sudarca" 3000 'city)
-        (city 'oras "Tîrnova" 3000 'city)
-        (city 'oras "Boghenii Noi" 2000 'city)
-      ))
-    (cons "MD-DR"
-      (list
-        (city 'oras "Drochia" 16000 'regional-capital)
-        (city 'oras "Peliniia" 3000 'city)
-        (city 'oras "Popeștii de Sus" 3000 'city)
-        (city 'oras "Mîndîc" 3000 'city)
-      ))
-    (cons "MD-DU"
-      (list
-        (city 'oras "Dubăsari" 25000 'regional-capital)
-        (city 'oras "Cocieri" 4000 'city)
-        (city 'oras "Corjova" 3000 'city)
-        (city 'oras "Pîrîta" 3000 'city)
-      ))
-    (cons "MD-ED"
-      (list
-        (city 'oras "Edineț" 20000 'regional-capital)
-        (city 'oras "Cupcini" 7000 'city)
-        (city 'oras "Brătușeni" 4000 'city)
-        (city 'oras "Tîrnova" 3000 'city)
-      ))
-    (cons "MD-FA"
-      (list
-        (city 'oras "Fălești" 12000 'regional-capital)
-        (city 'oras "Călinești" 4000 'city)
-        (city 'oras "Glinjeni" 3000 'city)
-        (city 'oras "Ilenuța" 3000 'city)
-      ))
-    (cons "MD-FL"
-      (list
-        (city 'oras "Florești" 15000 'regional-capital)
-        (city 'oras "Ghindești" 2000 'city)
-        (city 'oras "Mărculești" 2000 'city)
-        (city 'oras "Văscăuți" 3000 'city)
-      ))
-    (cons "MD-GA"
-      (list
-        (city 'municipiu "Comrat" 26000 'regional-capital)
+        (city 'municipiu "Cahul" 40000 'regional-capital)
+        (city 'municipiu "Tiraspol" 135000 'city)
+        (city 'municipiu "Bender" 90000 'city)
+        (city 'municipiu "Comrat" 26000 'city)
+        (city 'oras "Rîbnița" 48000 'city)
+        (city 'oras "Slobozia" 20000 'city)
         (city 'oras "Ceadîr-Lunga" 16000 'city)
         (city 'oras "Vulcănești" 12000 'city)
         (city 'oras "Congaz" 11000 'city)
-      ))
-    (cons "MD-GL"
-      (list
-        (city 'oras "Glodeni" 8000 'regional-capital)
-        (city 'oras "Cobani" 3000 'city)
-        (city 'oras "Hîjdieni" 3000 'city)
-        (city 'oras "Iabloana" 3000 'city)
-      ))
-    (cons "MD-HI"
-      (list
-        (city 'oras "Hîncești" 15000 'regional-capital)
-        (city 'oras "Cărpineni" 6000 'city)
-        (city 'oras "Logănești" 4000 'city)
-        (city 'oras "Bozieni" 3000 'city)
-      ))
-    (cons "MD-IA"
-      (list
-        (city 'oras "Ialoveni" 15000 'regional-capital)
-        (city 'oras "Costești" 11000 'city)
-        (city 'oras "Dănceni" 4000 'city)
-        (city 'oras "Suruceni" 3000 'city)
-      ))
-    (cons "MD-LE"
-      (list
-        (city 'oras "Leova" 9000 'regional-capital)
-        (city 'oras "Iargara" 4000 'city)
-        (city 'oras "Cazangic" 3000 'city)
-        (city 'oras "Sarata-Galbena" 2000 'city)
-      ))
-    (cons "MD-NI"
-      (list
-        (city 'oras "Nisporeni" 10000 'regional-capital)
-        (city 'oras "Vărzărești" 5000 'city)
-        (city 'oras "Bălănești" 3000 'city)
-        (city 'oras "Grozești" 3000 'city)
-      ))
-    (cons "MD-OC"
-      (list
-        (city 'oras "Ocnița" 7000 'regional-capital)
-        (city 'oras "Otaci" 8000 'city)
-        (city 'oras "Frunze" 1000 'city)
-        (city 'oras "Lencăuți" 2000 'city)
-      ))
-    (cons "MD-OR"
-      (list
-        (city 'oras "Orhei" 22000 'regional-capital)
-        (city 'oras "Peresecina" 5000 'city)
-        (city 'oras "Sirota" 3000 'city)
-        (city 'oras "Pelivan" 3000 'city)
-      ))
-    (cons "MD-RE"
-      (list
-        (city 'oras "Rezina" 12000 'regional-capital)
-        (city 'oras "Saharna" 4000 'city)
-        (city 'oras "Stohnaia" 2000 'city)
-        (city 'oras "Mateuți" 3000 'city)
-      ))
-    (cons "MD-RI"
-      (list
-        (city 'oras "Rîșcani" 12000 'regional-capital)
-        (city 'oras "Costești" 10000 'city)
-        (city 'oras "Duruitoarea Nouă" 3000 'city)
-        (city 'oras "Pîrjota" 3000 'city)
-      ))
-    (cons "MD-SD"
-      (list
-        (city 'oras "Șoldănești" 5000 'regional-capital)
-        (city 'oras "Cotiujenii Mari" 4000 'city)
-        (city 'oras "Răspopeni" 3000 'city)
-        (city 'oras "Vadul-Rașcov" 2000 'city)
-      ))
-    (cons "MD-SI"
-      (list
-        (city 'oras "Sîngerei" 14000 'regional-capital)
-        (city 'oras "Biruința" 4000 'city)
-        (city 'oras "Copăceni" 3000 'city)
-        (city 'oras "Bilicenii Vechi" 4000 'city)
-      ))
-    (cons "MD-SN"
-      (list
-        (city 'oras "Tiraspol" 135000 'regional-capital)
-        (city 'oras "Rîbnița" 48000 'city)
-        (city 'oras "Slobozia" 20000 'city)
         (city 'oras "Dnestrovsc" 10000 'city)
-      ))
-    (cons "MD-SO"
-      (list
-        (city 'oras "Soroca" 22000 'regional-capital)
-        (city 'oras "Vădeni" 3000 'city)
-        (city 'oras "Cosăuți" 3000 'city)
-        (city 'oras "Rublenița" 3000 'city)
-      ))
-    (cons "MD-ST"
-      (list
-        (city 'oras "Strășeni" 20000 'regional-capital)
-        (city 'oras "Codreanca" 3000 'city)
-        (city 'oras "Cojușna" 3000 'city)
-        (city 'oras "Căpriana" 2000 'city)
-      ))
-    (cons "MD-SV"
-      (list
-        (city 'oras "Ștefan Vodă" 8000 'regional-capital)
-        (city 'oras "Căplani" 4000 'city)
-        (city 'oras "Purcari" 2000 'city)
-        (city 'oras "Răscăieți" 3000 'city)
-      ))
-    (cons "MD-TA"
-      (list
-        (city 'oras "Taraclia" 13000 'regional-capital)
-        (city 'oras "Ciumai" 2000 'city)
-        (city 'oras "Budăi" 2000 'city)
-        (city 'oras "Valea Perjei" 3000 'city)
-      ))
-    (cons "MD-TE"
-      (list
-        (city 'oras "Telenești" 9000 'regional-capital)
-        (city 'oras "Sărătenii Vechi" 3000 'city)
-        (city 'oras "Mîndrești" 4000 'city)
-        (city 'oras "Chiștelnița" 3000 'city)
-      ))
-    (cons "MD-UN"
-      (list
-        (city 'municipiu "Ungheni" 35000 'regional-capital)
-        (city 'oras "Cornești" 3000 'city)
-        (city 'oras "Pîrlița" 5000 'city)
-        (city 'oras "Sculeni" 4000 'city)
-      ))
-  ))
+        (city 'oras "Căușeni" 20000 'city)
+        (city 'oras "Cimișlia" 16000 'city)
+        (city 'oras "Taraclia" 13000 'city)
+        (city 'oras "Basarabeasca" 12000 'city)
+        (city 'oras "Leova" 9000 'city)
+        (city 'oras "Ștefan Vodă" 8000 'city)
+        (city 'oras "Cantemir" 6000 'city)
+      ))))
 
 (define md-antiquity
   (list (cons 'default (list 'dacia 'dacian 'pagan 'kingdom 'regat "Dacian Kingdom"))))
@@ -4582,11 +4317,599 @@
   ))
 (define md-early
   (list (cons 'default (list 'ottoman_empire 'moldovan 'orthodox 'principality 'principat "Principality of Moldavia"))
-        (cons "MD-SN" (list 'russian_empire 'moldovan 'orthodox 'guberniya 'guberniya "Bessarabia Governorate"))
+        (cons "MD-SUD" (list 'russian_empire 'moldovan 'orthodox 'guberniya 'guberniya "Bessarabia Governorate"))
   ))
 (define (moldovan-history region-id pop)
   (region-history region-id pop md-antiquity md-medieval md-early))
 
+
+;; --- Ireland and the United Kingdom ---
+;;
+;; Ireland's three NUTS 2021 level-2 regions and the 41 level-2 regions of
+;; the United Kingdom, which come from NUTS 2016 because the 2021 release no
+;; longer covers the United Kingdom.  England, Wales, Scotland and Northern
+;; Ireland keep their own endonyms and the co-official Welsh, Gaelic and
+;; Irish names; the history tables follow the same three eras as the rest of
+;; the map.
+
+(define ie-provinces
+  (list
+    (list "IE04" 'northern_and_western "Northern and Western" 900000 '(en ga)
+          "Northern and Western"
+          '(
+            (ga . "An Réigiún Thuaidh agus Thiar") (de . "Norden und Westen")
+            (fr . "Nord et Ouest")
+          ))
+    (list "IE05" 'southern "Southern" 1700000 '(en ga)
+          "Southern"
+          '((ga . "An Réigiún Theas") (de . "Süden") (fr . "Sud")))
+    (list "IE06" 'eastern_and_midland "Eastern and Midland" 2600000 '(en ga)
+          "Eastern and Midland"
+          '(
+            (ga . "An Réigiún Thoir agus Lár-Tíre") (de . "Osten und Midlands")
+            (fr . "Est et Midlands")
+          ))
+  ))
+
+(define ie-cities
+  (list
+    (cons "IE04"
+      (list
+        (city 'county "Galway" 85000 'regional-capital)
+        (city 'county "Sligo" 20000 'city)
+        (city 'county "Letterkenny" 20000 'city)
+        (city 'county "Castlebar" 13000 'city)
+      ))
+    (cons "IE05"
+      (list
+        (city 'county "Cork" 225000 'regional-capital)
+        (city 'county "Limerick" 100000 'city)
+        (city 'county "Waterford" 60000 'city)
+        (city 'county "Tralee" 26000 'city)
+      ))
+    (cons "IE06"
+      (list
+        (city 'county "Dublin" 590000 'national-capital)
+        (city 'county "Drogheda" 44000 'city)
+        (city 'county "Dundalk" 43000 'city)
+        (city 'county "Athlone" 22000 'city)
+      ))
+  ))
+
+(define ie-antiquity
+  (list
+    (cons 'default (list 'hibernia 'celtic 'pagan 'tribe 'tuath "Gaelic túatha"))
+  ))
+(define ie-medieval
+  (list
+    (cons 'default (list 'lordship_of_ireland 'irish 'catholic 'lordship 'lordship "Lordship of Ireland"))
+  ))
+(define ie-early
+  (list
+    (cons 'default (list 'united_kingdom 'irish 'catholic 'kingdom 'kingdom "United Kingdom of Great Britain and Ireland"))
+  ))
+(define (irish-history region-id pop)
+  (region-history region-id pop ie-antiquity ie-medieval ie-early))
+
+(define uk-provinces
+  (list
+    (list "UKC1" 'tees_valley_and_durham "Tees Valley and Durham" 1200000 '(en)
+          "Tees Valley and Durham"
+          '(
+            (de . "Tees Valley und Durham") (fr . "Tees Valley et Durham")
+          ))
+    (list "UKC2" 'northumberland_and_tyne_and_wear "Northumberland and Tyne and Wear" 1450000 '(en)
+          "Northumberland and Tyne and Wear"
+          '(
+            (de . "Northumberland und Tyne and Wear")
+            (fr . "Northumberland et Tyne and Wear")
+          ))
+    (list "UKD1" 'cumbria "Cumbria" 500000 '(en)
+          "Cumbria"
+          '((de . "Cumbria") (fr . "Cumbria")))
+    (list "UKD3" 'greater_manchester "Greater Manchester" 2870000 '(en)
+          "Greater Manchester"
+          '((de . "Greater Manchester") (fr . "Grand Manchester")))
+    (list "UKD4" 'lancashire "Lancashire" 1520000 '(en)
+          "Lancashire"
+          '((de . "Lancashire") (fr . "Lancashire")))
+    (list "UKD6" 'cheshire "Cheshire" 1060000 '(en)
+          "Cheshire"
+          '((de . "Cheshire") (fr . "Cheshire")))
+    (list "UKD7" 'merseyside "Merseyside" 1420000 '(en)
+          "Merseyside"
+          '((de . "Merseyside") (fr . "Merseyside")))
+    (list "UKE1" 'east_yorkshire_and_northern_lincolnshire "East Yorkshire and Northern Lincolnshire" 920000 '(en)
+          "East Yorkshire and Northern Lincolnshire"
+          '(
+            (de . "East Yorkshire und North Lincolnshire")
+            (fr . "Yorkshire de l'Est et Lincolnshire du Nord")
+          ))
+    (list "UKE2" 'north_yorkshire "North Yorkshire" 830000 '(en)
+          "North Yorkshire"
+          '((de . "North Yorkshire") (fr . "Yorkshire du Nord")))
+    (list "UKE3" 'south_yorkshire "South Yorkshire" 1400000 '(en)
+          "South Yorkshire"
+          '((de . "South Yorkshire") (fr . "Yorkshire du Sud")))
+    (list "UKE4" 'west_yorkshire "West Yorkshire" 2350000 '(en)
+          "West Yorkshire"
+          '((de . "West Yorkshire") (fr . "Yorkshire de l'Ouest")))
+    (list "UKF1" 'derbyshire_and_nottinghamshire "Derbyshire and Nottinghamshire" 2200000 '(en)
+          "Derbyshire and Nottinghamshire"
+          '(
+            (de . "Derbyshire und Nottinghamshire")
+            (fr . "Derbyshire et Nottinghamshire")
+          ))
+    (list "UKF2" 'leicestershire_rutland_and_northamptonshire "Leicestershire, Rutland and Northamptonshire" 2000000 '(en)
+          "Leicestershire, Rutland and Northamptonshire"
+          '(
+            (de . "Leicestershire, Rutland und Northamptonshire")
+            (fr . "Leicestershire, Rutland et Northamptonshire")
+          ))
+    (list "UKF3" 'lincolnshire "Lincolnshire" 760000 '(en)
+          "Lincolnshire"
+          '((de . "Lincolnshire") (fr . "Lincolnshire")))
+    (list "UKG1" 'herefordshire_worcestershire_and_warwickshire "Herefordshire, Worcestershire and Warwickshire" 1770000 '(en)
+          "Herefordshire, Worcestershire and Warwickshire"
+          '(
+            (de . "Herefordshire, Worcestershire und Warwickshire")
+            (fr . "Herefordshire, Worcestershire et Warwickshire")
+          ))
+    (list "UKG2" 'shropshire_and_staffordshire "Shropshire and Staffordshire" 1580000 '(en)
+          "Shropshire and Staffordshire"
+          '(
+            (de . "Shropshire und Staffordshire")
+            (fr . "Shropshire et Staffordshire")
+          ))
+    (list "UKG3" 'west_midlands "West Midlands" 2930000 '(en)
+          "West Midlands"
+          '((de . "West Midlands") (fr . "Midlands de l'Ouest")))
+    (list "UKH1" 'east_anglia "East Anglia" 2530000 '(en)
+          "East Anglia"
+          '((de . "East Anglia") (fr . "Est-Anglie")))
+    (list "UKH2" 'bedfordshire_and_hertfordshire "Bedfordshire and Hertfordshire" 1900000 '(en)
+          "Bedfordshire and Hertfordshire"
+          '(
+            (de . "Bedfordshire und Hertfordshire")
+            (fr . "Bedfordshire et Hertfordshire")
+          ))
+    (list "UKH3" 'essex "Essex" 1900000 '(en)
+          "Essex"
+          '((de . "Essex") (fr . "Essex")))
+    (list "UKI3" 'inner_london_west "Inner London - West" 950000 '(en)
+          "Inner London - West"
+          '(
+            (de . "Inner London (West)") (fr . "Londres intérieur (Ouest)")
+          ))
+    (list "UKI4" 'inner_london_east "Inner London - East" 1000000 '(en)
+          "Inner London - East"
+          '(
+            (de . "Inner London (Ost)") (fr . "Londres intérieur (Est)")
+          ))
+    (list "UKI5" 'outer_london_east_and_north_east "Outer London - East and North East" 1050000 '(en)
+          "Outer London - East and North East"
+          '(
+            (de . "Outer London (Ost und Nordost)")
+            (fr . "Londres extérieur (Est et Nord-Est)")
+          ))
+    (list "UKI6" 'outer_london_south "Outer London - South" 970000 '(en)
+          "Outer London - South"
+          '(
+            (de . "Outer London (Süd)") (fr . "Londres extérieur (Sud)")
+          ))
+    (list "UKI7" 'outer_london_west_and_north_west "Outer London - West and North West" 2600000 '(en)
+          "Outer London - West and North West"
+          '(
+            (de . "Outer London (West und Nordwest)")
+            (fr . "Londres extérieur (Ouest et Nord-Ouest)")
+          ))
+    (list "UKJ1" 'berkshire_buckinghamshire_and_oxfordshire "Berkshire, Buckinghamshire and Oxfordshire" 2200000 '(en)
+          "Berkshire, Buckinghamshire and Oxfordshire"
+          '(
+            (de . "Berkshire, Buckinghamshire und Oxfordshire")
+            (fr . "Berkshire, Buckinghamshire et Oxfordshire")
+          ))
+    (list "UKJ2" 'surrey_east_and_west_sussex "Surrey, East and West Sussex" 2900000 '(en)
+          "Surrey, East and West Sussex"
+          '(
+            (de . "Surrey, East Sussex und West Sussex")
+            (fr . "Surrey, Sussex de l'Est et de l'Ouest")
+          ))
+    (list "UKJ3" 'hampshire_and_isle_of_wight "Hampshire and Isle of Wight" 2000000 '(en)
+          "Hampshire and Isle of Wight"
+          '(
+            (de . "Hampshire und Isle of Wight") (fr . "Hampshire et île de Wight")
+          ))
+    (list "UKJ4" 'kent "Kent" 1870000 '(en)
+          "Kent"
+          '((de . "Kent") (fr . "Kent")))
+    (list "UKK1" 'gloucestershire_wiltshire_and_bristol "Gloucestershire, Wiltshire and Bristol/Bath area" 2700000 '(en)
+          "Gloucestershire, Wiltshire and Bristol/Bath area"
+          '(
+            (de . "Gloucestershire, Wiltshire und Bristol/Bath")
+            (fr . "Gloucestershire, Wiltshire et Bristol/Bath")
+          ))
+    (list "UKK2" 'dorset_and_somerset "Dorset and Somerset" 1600000 '(en)
+          "Dorset and Somerset"
+          '((de . "Dorset und Somerset") (fr . "Dorset et Somerset")))
+    (list "UKK3" 'cornwall_and_isles_of_scilly "Cornwall and Isles of Scilly" 570000 '(en)
+          "Cornwall and Isles of Scilly"
+          '(
+            (de . "Cornwall und Isles of Scilly")
+            (fr . "Cornouailles et îles Scilly")
+          ))
+    (list "UKK4" 'devon "Devon" 1200000 '(en)
+          "Devon"
+          '((de . "Devon") (fr . "Devon")))
+    (list "UKL1" 'west_wales_and_the_valleys "West Wales and The Valleys" 1900000 '(en cy)
+          "West Wales and The Valleys"
+          '(
+            (cy . "Gorllewin Cymru a'r Cymoedd") (de . "Westwales und die Täler")
+            (fr . "Pays de Galles occidental et les Vallées")
+          ))
+    (list "UKL2" 'east_wales "East Wales" 1250000 '(en cy)
+          "East Wales"
+          '(
+            (cy . "Dwyrain Cymru") (de . "Ostwales")
+            (fr . "Pays de Galles oriental")
+          ))
+    (list "UKM5" 'north_eastern_scotland "North Eastern Scotland" 1000000 '(en)
+          "North Eastern Scotland"
+          '((de . "Nordostschottland") (fr . "Écosse du Nord-Est")))
+    (list "UKM6" 'highlands_and_islands "Highlands and Islands" 470000 '(en)
+          "Highlands and Islands"
+          '(
+            (gd . "A' Ghàidhealtachd agus na h-Eileanan")
+            (de . "Highlands and Islands") (fr . "Hautes-Terres et Îles")
+          ))
+    (list "UKM7" 'eastern_scotland "Eastern Scotland" 1350000 '(en)
+          "Eastern Scotland"
+          '((de . "Ostschottland") (fr . "Écosse de l'Est")))
+    (list "UKM8" 'west_central_scotland "West Central Scotland" 1900000 '(en)
+          "West Central Scotland"
+          '(
+            (de . "Westmittelschottland") (fr . "Écosse du Centre-Ouest")
+          ))
+    (list "UKM9" 'southern_scotland "Southern Scotland" 1150000 '(en)
+          "Southern Scotland"
+          '((de . "Südschottland") (fr . "Écosse du Sud")))
+    (list "UKN0" 'northern_ireland "Northern Ireland" 1900000 '(en)
+          "Northern Ireland"
+          '(
+            (ga . "Tuaisceart Éireann") (de . "Nordirland")
+            (fr . "Irlande du Nord")
+          ))
+  ))
+
+(define uk-cities
+  (list
+    (cons "UKC1"
+      (list
+        (city 'district "Middlesbrough" 148000 'regional-capital)
+        (city 'district "Stockton-on-Tees" 84000 'city)
+        (city 'district "Darlington" 108000 'city)
+        (city 'district "Durham" 50000 'city)
+      ))
+    (cons "UKC2"
+      (list
+        (city 'district "Newcastle upon Tyne" 300000 'regional-capital)
+        (city 'district "Sunderland" 275000 'city)
+        (city 'district "Gateshead" 120000 'city)
+        (city 'district "Blyth" 37000 'city)
+      ))
+    (cons "UKD1"
+      (list
+        (city 'district "Carlisle" 108000 'regional-capital)
+        (city 'district "Barrow-in-Furness" 56000 'city)
+        (city 'district "Kendal" 30000 'city)
+        (city 'district "Whitehaven" 25000 'city)
+      ))
+    (cons "UKD3"
+      (list
+        (city 'district "Manchester" 552000 'regional-capital)
+        (city 'district "Salford" 260000 'city)
+        (city 'district "Bolton" 195000 'city)
+        (city 'district "Stockport" 136000 'city)
+      ))
+    (cons "UKD4"
+      (list
+        (city 'district "Preston" 145000 'regional-capital)
+        (city 'district "Blackpool" 141000 'city)
+        (city 'district "Blackburn" 120000 'city)
+        (city 'district "Burnley" 87000 'city)
+      ))
+    (cons "UKD6"
+      (list
+        (city 'district "Chester" 92000 'regional-capital)
+        (city 'district "Warrington" 210000 'city)
+        (city 'district "Crewe" 71000 'city)
+        (city 'district "Macclesfield" 51000 'city)
+      ))
+    (cons "UKD7"
+      (list
+        (city 'district "Liverpool" 490000 'regional-capital)
+        (city 'district "Birkenhead" 153000 'city)
+        (city 'district "St Helens" 183000 'city)
+        (city 'district "Bootle" 50000 'city)
+      ))
+    (cons "UKE1"
+      (list
+        (city 'district "Kingston upon Hull" 267000 'regional-capital)
+        (city 'district "Grimsby" 86000 'city)
+        (city 'district "Scunthorpe" 79000 'city)
+        (city 'district "Bridlington" 34000 'city)
+      ))
+    (cons "UKE2"
+      (list
+        (city 'district "Northallerton" 17000 'regional-capital)
+        (city 'district "York" 210000 'city)
+        (city 'district "Harrogate" 75000 'city)
+        (city 'district "Scarborough" 61000 'city)
+      ))
+    (cons "UKE3"
+      (list
+        (city 'district "Sheffield" 580000 'regional-capital)
+        (city 'district "Doncaster" 110000 'city)
+        (city 'district "Rotherham" 110000 'city)
+        (city 'district "Barnsley" 96000 'city)
+      ))
+    (cons "UKE4"
+      (list
+        (city 'district "Leeds" 800000 'regional-capital)
+        (city 'district "Bradford" 546000 'city)
+        (city 'district "Huddersfield" 162000 'city)
+        (city 'district "Wakefield" 96000 'city)
+      ))
+    (cons "UKF1"
+      (list
+        (city 'district "Nottingham" 320000 'regional-capital)
+        (city 'district "Derby" 260000 'city)
+        (city 'district "Chesterfield" 103000 'city)
+        (city 'district "Mansfield" 107000 'city)
+      ))
+    (cons "UKF2"
+      (list
+        (city 'district "Leicester" 360000 'regional-capital)
+        (city 'district "Northampton" 245000 'city)
+        (city 'district "Loughborough" 66000 'city)
+        (city 'district "Oakham" 11000 'city)
+      ))
+    (cons "UKF3"
+      (list
+        (city 'district "Lincoln" 104000 'regional-capital)
+        (city 'district "Boston" 70000 'city)
+        (city 'district "Grantham" 44000 'city)
+        (city 'district "Skegness" 25000 'city)
+      ))
+    (cons "UKG1"
+      (list
+        (city 'district "Worcester" 100000 'regional-capital)
+        (city 'district "Hereford" 61000 'city)
+        (city 'district "Warwick" 32000 'city)
+        (city 'district "Stratford-upon-Avon" 30000 'city)
+      ))
+    (cons "UKG2"
+      (list
+        (city 'district "Stafford" 71000 'regional-capital)
+        (city 'district "Shrewsbury" 76000 'city)
+        (city 'district "Stoke-on-Trent" 258000 'city)
+        (city 'district "Telford" 162000 'city)
+      ))
+    (cons "UKG3"
+      (list
+        (city 'district "Birmingham" 1140000 'regional-capital)
+        (city 'district "Coventry" 345000 'city)
+        (city 'district "Wolverhampton" 263000 'city)
+        (city 'district "Dudley" 313000 'city)
+      ))
+    (cons "UKH1"
+      (list
+        (city 'district "Cambridge" 145000 'regional-capital)
+        (city 'district "Norwich" 200000 'city)
+        (city 'district "Ipswich" 145000 'city)
+        (city 'district "Peterborough" 200000 'city)
+      ))
+    (cons "UKH2"
+      (list
+        (city 'district "Bedford" 92000 'regional-capital)
+        (city 'district "Luton" 225000 'city)
+        (city 'district "Watford" 96000 'city)
+        (city 'district "Stevenage" 89000 'city)
+      ))
+    (cons "UKH3"
+      (list
+        (city 'district "Chelmsford" 111000 'regional-capital)
+        (city 'district "Colchester" 130000 'city)
+        (city 'district "Basildon" 110000 'city)
+        (city 'district "Southend-on-Sea" 180000 'city)
+      ))
+    (cons "UKI3"
+      (list
+        (city 'borough "City of Westminster" 200000 'national-capital)
+        (city 'borough "Camden" 210000 'city)
+        (city 'borough "Kensington and Chelsea" 143000 'city)
+        (city 'borough "Hammersmith and Fulham" 183000 'city)
+      ))
+    (cons "UKI4"
+      (list
+        (city 'borough "Tower Hamlets" 310000 'regional-capital)
+        (city 'borough "Hackney" 260000 'city)
+        (city 'borough "Islington" 216000 'city)
+        (city 'borough "Newham" 350000 'city)
+      ))
+    (cons "UKI5"
+      (list
+        (city 'borough "Redbridge" 300000 'regional-capital)
+        (city 'borough "Barking and Dagenham" 218000 'city)
+        (city 'borough "Havering" 260000 'city)
+        (city 'borough "Waltham Forest" 278000 'city)
+      ))
+    (cons "UKI6"
+      (list
+        (city 'borough "Croydon" 390000 'regional-capital)
+        (city 'borough "Bromley" 330000 'city)
+        (city 'borough "Sutton" 210000 'city)
+        (city 'borough "Kingston upon Thames" 170000 'city)
+      ))
+    (cons "UKI7"
+      (list
+        (city 'borough "Barnet" 390000 'regional-capital)
+        (city 'borough "Ealing" 370000 'city)
+        (city 'borough "Brent" 340000 'city)
+        (city 'borough "Hounslow" 270000 'city)
+      ))
+    (cons "UKJ1"
+      (list
+        (city 'district "Oxford" 162000 'regional-capital)
+        (city 'district "Reading" 175000 'city)
+        (city 'district "Milton Keynes" 250000 'city)
+        (city 'district "Slough" 160000 'city)
+      ))
+    (cons "UKJ2"
+      (list
+        (city 'district "Guildford" 143000 'regional-capital)
+        (city 'district "Brighton" 290000 'city)
+        (city 'district "Crawley" 118000 'city)
+        (city 'district "Eastbourne" 100000 'city)
+      ))
+    (cons "UKJ3"
+      (list
+        (city 'district "Winchester" 45000 'regional-capital)
+        (city 'district "Southampton" 253000 'city)
+        (city 'district "Portsmouth" 215000 'city)
+        (city 'district "Newport" 26000 'city)
+      ))
+    (cons "UKJ4"
+      (list
+        (city 'district "Maidstone" 170000 'regional-capital)
+        (city 'district "Canterbury" 55000 'city)
+        (city 'district "Dover" 31000 'city)
+        (city 'district "Ashford" 140000 'city)
+      ))
+    (cons "UKK1"
+      (list
+        (city 'district "Bristol" 460000 'regional-capital)
+        (city 'district "Gloucester" 132000 'city)
+        (city 'district "Swindon" 220000 'city)
+        (city 'district "Salisbury" 41000 'city)
+      ))
+    (cons "UKK2"
+      (list
+        (city 'district "Dorchester" 20000 'regional-capital)
+        (city 'district "Bournemouth" 195000 'city)
+        (city 'district "Taunton" 70000 'city)
+        (city 'district "Yeovil" 45000 'city)
+      ))
+    (cons "UKK3"
+      (list
+        (city 'district "Truro" 19000 'regional-capital)
+        (city 'district "Falmouth" 23000 'city)
+        (city 'district "Penzance" 21000 'city)
+        (city 'district "Hugh Town" 1000 'city)
+      ))
+    (cons "UKK4"
+      (list
+        (city 'district "Exeter" 130000 'regional-capital)
+        (city 'district "Plymouth" 265000 'city)
+        (city 'district "Torquay" 65000 'city)
+        (city 'district "Barnstaple" 34000 'city)
+      ))
+    (cons "UKL1"
+      (list
+        (city 'county "Swansea" 246000 'regional-capital)
+        (city 'county "Merthyr Tydfil" 60000 'city)
+        (city 'county "Llanelli" 47000 'city)
+        (city 'county "Aberystwyth" 16000 'city)
+      ))
+    (cons "UKL2"
+      (list
+        (city 'county "Cardiff" 360000 'regional-capital)
+        (city 'county "Newport" 150000 'city)
+        (city 'county "Wrexham" 65000 'city)
+        (city 'county "Brecon" 8000 'city)
+      ))
+    (cons "UKM5"
+      (list
+        (city 'council-area "Aberdeen" 198000 'regional-capital)
+        (city 'council-area "Dundee" 148000 'city)
+        (city 'council-area "Peterhead" 19000 'city)
+        (city 'council-area "Saint Andrews" 17000 'city)
+      ))
+    (cons "UKM6"
+      (list
+        (city 'council-area "Inverness" 47000 'regional-capital)
+        (city 'council-area "Fort William" 10000 'city)
+        (city 'council-area "Kirkwall" 9000 'city)
+        (city 'council-area "Stornoway" 7000 'city)
+      ))
+    (cons "UKM7"
+      (list
+        (city 'council-area "Edinburgh" 500000 'regional-capital)
+        (city 'council-area "Livingston" 56000 'city)
+        (city 'council-area "Perth" 47000 'city)
+        (city 'council-area "Falkirk" 35000 'city)
+      ))
+    (cons "UKM8"
+      (list
+        (city 'council-area "Glasgow" 630000 'regional-capital)
+        (city 'council-area "Paisley" 77000 'city)
+        (city 'council-area "East Kilbride" 75000 'city)
+        (city 'council-area "Greenock" 44000 'city)
+      ))
+    (cons "UKM9"
+      (list
+        (city 'council-area "Dumfries" 33000 'regional-capital)
+        (city 'council-area "Ayr" 46000 'city)
+        (city 'council-area "Galashiels" 13000 'city)
+        (city 'council-area "Stranraer" 10000 'city)
+      ))
+    (cons "UKN0"
+      (list
+        (city 'district "Belfast" 345000 'regional-capital)
+        (city 'district "Lisburn" 120000 'city)
+        (city 'district "Derry" 85000 'city)
+        (city 'district "Newry" 27000 'city)
+      ))
+  ))
+
+(define uk-antiquity
+  (list
+    (cons 'default (list 'rome 'latin 'roman-pagan 'province 'provincia "Britannia"))
+    (cons "UKM5" (list 'caledonia 'celtic 'pagan 'tribe 'tribe "Caledonians"))
+    (cons "UKM6" (list 'caledonia 'celtic 'pagan 'tribe 'tribe "Caledonians"))
+    (cons "UKM7" (list 'caledonia 'celtic 'pagan 'tribe 'tribe "Caledonians"))
+    (cons "UKM8" (list 'caledonia 'celtic 'pagan 'tribe 'tribe "Caledonians"))
+    (cons "UKM9" (list 'caledonia 'celtic 'pagan 'tribe 'tribe "Caledonians"))
+    (cons "UKL1" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Silurum"))
+    (cons "UKL2" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Silurum"))
+    (cons "UKN0" (list 'hibernia 'celtic 'pagan 'tribe 'tuath "Gaelic túatha"))
+  ))
+(define uk-medieval
+  (list
+    (cons 'default (list 'kingdom_of_england 'english 'catholic 'kingdom 'kingdom "Kingdom of England"))
+    (cons "UKM5" (list 'kingdom_of_scotland 'scottish 'catholic 'kingdom 'kingdom "Kingdom of Scotland"))
+    (cons "UKM6" (list 'kingdom_of_scotland 'scottish 'catholic 'kingdom 'kingdom "Kingdom of Scotland"))
+    (cons "UKM7" (list 'kingdom_of_scotland 'scottish 'catholic 'kingdom 'kingdom "Kingdom of Scotland"))
+    (cons "UKM8" (list 'kingdom_of_scotland 'scottish 'catholic 'kingdom 'kingdom "Kingdom of Scotland"))
+    (cons "UKM9" (list 'kingdom_of_scotland 'scottish 'catholic 'kingdom 'kingdom "Kingdom of Scotland"))
+    (cons "UKL1" (list 'principality_of_wales 'welsh 'catholic 'principality 'principality "Principality of Wales"))
+    (cons "UKL2" (list 'principality_of_wales 'welsh 'catholic 'principality 'principality "Principality of Wales"))
+    (cons "UKN0" (list 'gaelic_ulster 'irish 'catholic 'lordship 'lordship "Gaelic Ulster"))
+  ))
+(define uk-early
+  (list
+    (cons 'default (list 'kingdom_of_great_britain 'english 'protestant 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKM5" (list 'kingdom_of_great_britain 'scottish 'presbyterian 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKM6" (list 'kingdom_of_great_britain 'scottish 'presbyterian 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKM7" (list 'kingdom_of_great_britain 'scottish 'presbyterian 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKM8" (list 'kingdom_of_great_britain 'scottish 'presbyterian 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKM9" (list 'kingdom_of_great_britain 'scottish 'presbyterian 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKL1" (list 'kingdom_of_great_britain 'welsh 'protestant 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKL2" (list 'kingdom_of_great_britain 'welsh 'protestant 'kingdom 'kingdom "Kingdom of Great Britain"))
+    (cons "UKN0" (list 'united_kingdom 'british 'protestant 'kingdom 'kingdom "United Kingdom of Great Britain and Ireland"))
+  ))
+(define (british-history region-id pop)
+  (region-history region-id pop uk-antiquity uk-medieval uk-early))
 
 ;; --- Bosnia and Herzegovina, Kosovo and the microstates ---
 
@@ -4721,6 +5044,8 @@
 
 (define nuts-file-name "nuts2-2021-level2.geojson")
 (define nuts-path (string-append tools-dir "/" nuts-file-name))
+(define uk-file-name "nuts2-2016-united-kingdom.geojson")
+(define uk-path (string-append tools-dir "/" uk-file-name))
 (define extra-file-name "extra-regions.geojson")
 (define extra-path (string-append tools-dir "/" extra-file-name))
 (define eastern-file-name "eastern-subregions.geojson")
@@ -4958,6 +5283,8 @@
 (define (read-features)
   (append
    (table-ref (json-parse (call-with-input-file nuts-path get-string-all))
+              'features 'geojson)
+   (table-ref (json-parse (call-with-input-file uk-path get-string-all))
               'features 'geojson)
    (table-ref (json-parse (call-with-input-file extra-path get-string-all))
               'features 'geojson)
@@ -5490,15 +5817,20 @@
   ;; The provinces of one country from its region table: the English name is
   ;; the default, the endonym is listed for the region's own languages and the
   ;; rest of the names are co-official endonyms and exonyms.  With
-  ;; #:code 'region the first column is an ISO 3166-2 code for a non-NUTS
-  ;; region instead of a NUTS 2021 region.
+  ;; #:code 'iso3166 the first column is an ISO 3166-2 code for a non-NUTS
+  ;; region and with #:code 'development a development-region id; both are
+  ;; emitted as properties instead of a NUTS 2021 code.
   (map (lambda (row)
          (match row
            ((region key english population own-languages endonym exonyms)
             (make-province
              #:key key
              #:nuts (if (eq? code 'nuts) region #f)
-             #:region (if (eq? code 'region) region #f)
+             #:region (if (eq? code 'nuts) #f region)
+             #:region-property (case code
+                                 ((iso3166) "iso3166")
+                                 ((development) "development-region")
+                                 (else "iso3166"))
              #:name english
              #:kind 'land
              #:own-languages own-languages
@@ -5638,10 +5970,15 @@
                       #:country 'serbia #:culture 'serbian #:religion 'secular)
    (country-provinces ua-provinces ua-cities ukrainian-history
                       #:country 'ukraine #:culture 'ukrainian #:religion 'secular
-                      #:code 'region)
+                      #:code 'iso3166)
    (country-provinces md-provinces md-cities moldovan-history
                       #:country 'moldova #:culture 'moldovan #:religion 'secular
-                      #:code 'region)
+                      #:code 'development)
+   ;; Ireland and the United Kingdom, across the water in the north-west.
+   (country-provinces ie-provinces ie-cities irish-history
+                      #:country 'ireland #:culture 'irish #:religion 'secular)
+   (country-provinces uk-provinces uk-cities british-history
+                      #:country 'united_kingdom #:culture 'british #:religion 'secular)
    (list
     (make-province
      #:key 'andorra #:region "AD" #:name "Andorra" #:kind 'land
@@ -5914,124 +6251,271 @@
 
 ;;; --- sea zones: a partition of the whole canvas, with land painted on top ---
 
-(define (sea-zone key name names x0 y0 x1 y1)
-  ;; One rectangular sea zone of the partition, named after the water it
-  ;; shows where no land covers it.
+(define (sea-zone key name names . rects)
+  ;; One sea zone of the partition, named after the water it shows where no
+  ;; land covers it.  A zone is declared as one or more rectangles
+  ;; (x0 y0 x1 y1) that tile part of the canvas; a sea that wraps around
+  ;; another zone is several rectangles.
   (make-province
    #:key key
    #:name name
    #:kind 'sea
    #:names names
-   #:polygons (list (list (list x0 y0) (list x1 y0) (list x1 y1) (list x0 y1)))))
+   #:polygons
+   (map (lambda (rect)
+          (match rect
+            ((x0 y0 x1 y1)
+             (list (list x0 y0) (list x1 y0) (list x1 y1) (list x0 y1)))))
+        rects)))
+
+(define (sea-zone-rect polygon)
+  ;; (x0 y0 x1 y1) of a rectangular sea zone ring.
+  (let loop ((rest polygon)
+             (x0 (car (car polygon))) (y0 (cadr (car polygon)))
+             (x1 (car (car polygon))) (y1 (cadr (car polygon))))
+    (if (null? rest)
+        (list x0 y0 x1 y1)
+        (let ((x (car (car rest))) (y (cadr (car rest))))
+          (loop (cdr rest) (min x0 x) (min y0 y) (max x1 x) (max y1 y))))))
+
+(define (check-sea-partition zones)
+  ;; The sea zones must tile the canvas exactly, because the checker reports
+  ;; any uncovered area as a gap and any sea-sea overlap as an error.
+  (define (area rect)
+    (* (- (third rect) (first rect)) (- (fourth rect) (second rect))))
+  (define (overlap? a b)
+    (and (< (max (first a) (first b)) (min (third a) (third b)))
+         (< (max (second a) (second b)) (min (fourth a) (fourth b)))))
+  (define rects
+    (append-map (lambda (zone)
+                  (map sea-zone-rect (ref zone 'polygons)))
+                zones))
+  (for-each (lambda (rect)
+              (unless (and (<= 0 (first rect)) (<= 0 (second rect))
+                           (<= (third rect) map-width) (<= (fourth rect) map-height)
+                           (< (first rect) (third rect)) (< (second rect) (fourth rect)))
+                (error "sea zone rectangle outside the canvas" rect)))
+            rects)
+  (let loop ((rest rects))
+    (unless (null? rest)
+      (for-each (lambda (other)
+                  (when (overlap? (car rest) other)
+                    (error "sea zones overlap" (car rest) other)))
+                (cdr rest))
+      (loop (cdr rest))))
+  (let ((tiled (apply + (map area rects))))
+    (unless (= tiled (* map-width map-height))
+      (error "sea zones do not tile the canvas" tiled (* map-width map-height)))))
 
 (define (sea-zones)
-  ;; The canvas is cut into eight rectangles that tile it: the Atlantic in the
-  ;; west, the Norwegian Sea and the North Sea in the north-west, the Baltic Sea
-  ;; in the north-east, the Barents Sea and the Black Sea in the east, and the
-  ;; Mediterranean and Aegean Seas along the south.
+  ;; The zones tile the canvas: the Atlantic in the west; the Bay of Biscay,
+  ;; the Celtic Sea, the English Channel and the Irish Sea around the British
+  ;; Isles; the Norwegian Sea and the North Sea in the north-west, with the
+  ;; Wadden Sea, the Skagerrak and the Kiel Canal at the Danish straits; the
+  ;; Baltic Sea in the north-east; the Barents Sea and the Black Sea in the
+  ;; east; and the Mediterranean and Aegean Seas along the south.
   (list
    (sea-zone 'atlantic_sea "The Atlantic Ocean"
              '((nl . "De Atlantische Oceaan") (fr . "L'océan Atlantique")
                (de . "Der Atlantik") (fy . "De Atlantyske Oseaan")
                (da . "Atlanterhavet") (pl . "Ocean Atlantycki")
                (es . "El océano Atlántico") (pt . "O Oceano Atlântico")
-               (it . "L'oceano Atlantico") (sv . "Atlanten") (no . "Atlanterhavet"))
-             0 0 1500 map-height)
+               (it . "L'oceano Atlantico") (sv . "Atlanten") (no . "Atlanterhavet")
+               (ga . "An tAigéan Atlantach") (cy . "Yr Iwerydd"))
+             '(0 0 1580 4250) '(0 4250 700 5150) '(0 7400 1580 9500))
+   (sea-zone 'celtic_sea "The Celtic Sea"
+             '((nl . "De Keltische Zee") (fr . "La mer Celtique")
+               (de . "Die Keltische See") (ga . "An Mhuir Cheltach")
+               (cy . "Môr Celtaidd"))
+             '(0 5150 950 5900))
+   (sea-zone 'bay_of_biscay "The Bay of Biscay"
+             '((nl . "De Golf van Biskaje") (fr . "Le golfe de Gascogne")
+               (de . "Der Golf von Biskaya") (es . "El golfo de Vizcaya"))
+             '(0 5900 1580 7400))
+   (sea-zone 'irish_sea "The Irish Sea"
+             '((nl . "De Ierse Zee") (fr . "La mer d'Irlande")
+               (de . "Die Irische See") (ga . "Muir Éireann")
+               (cy . "Môr Iwerddon"))
+             '(700 4250 1580 5150))
+   (sea-zone 'english_channel "The English Channel"
+             '((nl . "Het Kanaal") (fr . "La Manche") (de . "Der Ärmelkanal")
+               (cy . "Môr Udd"))
+             '(950 5150 2050 5900))
    (sea-zone 'norwegian_sea "The Norwegian Sea"
              '((nl . "De Noorse Zee") (fr . "La mer de Norvège")
                (de . "Das Europäische Nordmeer") (da . "Norskehavet")
                (no . "Norskehavet") (sv . "Norska havet") (pl . "Morze Norweskie"))
-             1500 0 2900 1900)
+             '(1580 0 2980 1900))
    (sea-zone 'north_sea "The North Sea"
              '((nl . "De Noordzee") (fr . "La Mer du Nord") (de . "Die Nordsee")
                (fy . "De Noardsee") (da . "Nordsøen") (pl . "Morze Północne")
                (no . "Nordsjøen") (sv . "Nordsjön"))
-             1500 1900 2900 6900)
+             '(1580 1900 2980 4100) '(1580 4100 2350 4800) '(1580 4800 2980 5150)
+             '(2050 5150 2980 5900) '(1580 5900 2980 6900))
+   (sea-zone 'wadden_sea "The Wadden Sea"
+             '((nl . "De Waddenzee") (fy . "De Waadsee") (de . "Das Wattenmeer")
+               (da . "Vadehavet"))
+             '(2350 4100 2980 4800))
+   (sea-zone 'skagerrak "The Skagerrak"
+             '((nl . "Het Skagerrak") (fr . "Le Skagerrak") (de . "Das Skagerrak")
+               (da . "Skagerrak") (no . "Skagerrak") (sv . "Skagerrak"))
+             '(2980 3300 3600 3900))
+   (sea-zone 'kiel_canal "The Kiel Canal"
+             '((de . "Der Nord-Ostsee-Kanal") (nl . "Het Kielerkanaal")
+               (fr . "Le canal de Kiel") (da . "Kielerkanalen"))
+             '(2980 4350 3320 4550))
    (sea-zone 'baltic_sea "The Baltic Sea"
              '((nl . "De Oostzee") (fr . "La Mer Baltique") (de . "Die Ostsee")
                (da . "Østersøen") (fy . "De Eastsee") (pl . "Morze Bałtyckie")
                (sv . "Östersjön") (fi . "Itämeri"))
-             2900 0 5400 6900)
+             '(2980 0 5480 3300) '(3600 3300 5480 3900) '(2980 3900 5480 4350)
+             '(3320 4350 5480 4550) '(2980 4550 5480 6900))
    (sea-zone 'barents_sea "The Barents Sea"
              '((nl . "De Barentszzee") (fr . "La mer de Barents")
                (de . "Die Barentssee") (pl . "Morze Barentsa")
                (no . "Barentshavet") (fi . "Barentsinmeri"))
-             5400 0 map-width 1900)
+             (list 5480 0 map-width 1900))
    (sea-zone 'black_sea "The Black Sea"
              '((nl . "De Zwarte Zee") (fr . "La mer Noire")
                (de . "Das Schwarze Meer") (pl . "Morze Czarne")
                (sv . "Svarta havet"))
-             5400 1900 map-width 7600)
+             (list 5480 1900 map-width 7600))
    (sea-zone 'mediterranean_sea "The Mediterranean Sea"
              '((nl . "De Middellandse Zee") (fr . "La mer Méditerranée")
                (de . "Das Mittelmeer") (da . "Middelhavet")
                (pl . "Morze Śródziemne") (es . "El mar Mediterráneo")
                (pt . "O mar Mediterrâneo") (it . "Il mar Mediterraneo")
                (sv . "Medelhavet"))
-             1500 6900 5400 map-height)
+             (list 1580 6900 5480 map-height))
    (sea-zone 'aegean_sea "The Aegean Sea"
              '((nl . "De Egeïsche Zee") (fr . "La mer Égée")
                (de . "Die Ägäis") (pl . "Morze Egejskie"))
-             5400 7600 map-width map-height)))
+             (list 5480 7600 map-width map-height))))
 
 (define links
   '(
-    ;; Sea zones bordering each other.
+    ;; Sea zones bordering each other: the Atlantic with the Norwegian Sea, the
+    ;; North Sea, the Celtic Sea, the Irish Sea and the Bay of Biscay; the
+    ;; Norwegian Sea with the Barents Sea; the North Sea with the Baltic, the
+    ;; Irish Sea and the Skagerrak; the Celtic Sea with the Irish Sea, the Bay
+    ;; of Biscay and the English Channel; the English Channel with the North
+    ;; Sea; the Wadden Sea with the North Sea and the Kiel Canal; the Kiel
+    ;; Canal and the Skagerrak with the Baltic; the Mediterranean with the
+    ;; Atlantic and the Aegean; and the Aegean with the Black Sea.
     (atlantic_sea . norwegian_sea)
     (atlantic_sea . north_sea)
     (atlantic_sea . mediterranean_sea)
+    (atlantic_sea . celtic_sea)
+    (atlantic_sea . irish_sea)
+    (atlantic_sea . bay_of_biscay)
     (norwegian_sea . north_sea)
     (norwegian_sea . barents_sea)
     (north_sea . baltic_sea)
+    (north_sea . irish_sea)
+    (north_sea . skagerrak)
     (mediterranean_sea . aegean_sea)
     (aegean_sea . black_sea)
-    ;; Atlantic and North Sea coast.
+    (celtic_sea . irish_sea)
+    (celtic_sea . bay_of_biscay)
+    (celtic_sea . english_channel)
+    (english_channel . north_sea)
+    (wadden_sea . kiel_canal)
+    (kiel_canal . baltic_sea)
+    (skagerrak . baltic_sea)
+    ;; Atlantic and Bay of Biscay coast: Iberia, France and Ireland.
     (atlantic_sea . norte)
     (atlantic_sea . centro)
     (atlantic_sea . lisboa)
     (atlantic_sea . alentejo)
     (atlantic_sea . algarve)
-    (atlantic_sea . galicia)
-    (atlantic_sea . asturias)
-    (atlantic_sea . cantabria)
-    (atlantic_sea . pais_vasco)
     (atlantic_sea . andalucia)
-    (atlantic_sea . aquitaine)
-    (atlantic_sea . poitou_charentes)
-    (atlantic_sea . pays_de_la_loire)
-    (atlantic_sea . brittany)
-    (atlantic_sea . basse_normandie)
-    (atlantic_sea . haute_normandie)
+    (atlantic_sea . galicia)
+    (bay_of_biscay . galicia)
+    (bay_of_biscay . asturias)
+    (bay_of_biscay . cantabria)
+    (bay_of_biscay . pais_vasco)
+    (bay_of_biscay . aquitaine)
+    (bay_of_biscay . poitou_charentes)
+    (bay_of_biscay . pays_de_la_loire)
+    (bay_of_biscay . brittany)
+    (celtic_sea . brittany)
+    (english_channel . brittany)
+    (english_channel . basse_normandie)
+    (english_channel . haute_normandie)
+    (english_channel . picardie)
+    (english_channel . nord_pas_de_calais)
+    ;; Ireland: the Atlantic and Celtic Sea coasts and the Irish Sea coast.
+    (atlantic_sea . northern_and_western)
+    (atlantic_sea . southern)
+    (celtic_sea . southern)
+    (irish_sea . southern)
+    (irish_sea . eastern_and_midland)
+    ;; The British Isles: the North Sea, the Irish Sea, the Atlantic, the
+    ;; English Channel and the Celtic Sea coasts.
     (north_sea . groningen)
+    (wadden_sea . groningen)
     (north_sea . friesland)
+    (wadden_sea . friesland)
     (north_sea . noord_holland)
+    (wadden_sea . noord_holland)
     (north_sea . zuid_holland)
     (north_sea . zeeland)
     (north_sea . west_vlaanderen)
-    (north_sea . nord_pas_de_calais)
-    (north_sea . picardie)
-    (north_sea . haute_normandie)
     (north_sea . weser_ems)
+    (wadden_sea . weser_ems)
     (north_sea . schleswig_holstein)
+    (wadden_sea . schleswig_holstein)
+    (kiel_canal . schleswig_holstein)
+    (baltic_sea . schleswig_holstein)
     (north_sea . lueneburg)
     (north_sea . nordjylland)
+    (skagerrak . nordjylland)
     (north_sea . midtjylland)
     (north_sea . syddanmark)
-    (north_sea . sjaelland)
-    (north_sea . hovedstaden)
+    (wadden_sea . syddanmark)
+    (baltic_sea . syddanmark)
+    (baltic_sea . sjaelland)
+    (baltic_sea . hovedstaden)
     (north_sea . agder)
+    (skagerrak . agder)
     (north_sea . oslo_og_viken)
     (north_sea . vestlandet)
+    (north_sea . northumberland_and_tyne_and_wear)
+    (north_sea . tees_valley_and_durham)
+    (north_sea . north_yorkshire)
+    (north_sea . east_yorkshire_and_northern_lincolnshire)
+    (north_sea . lincolnshire)
+    (north_sea . east_anglia)
+    (north_sea . essex)
+    (north_sea . north_eastern_scotland)
+    (north_sea . eastern_scotland)
+    (north_sea . highlands_and_islands)
+    (atlantic_sea . highlands_and_islands)
+    (atlantic_sea . west_central_scotland)
+    (atlantic_sea . southern_scotland)
+    (irish_sea . southern_scotland)
+    (irish_sea . northern_ireland)
+    (irish_sea . cumbria)
+    (irish_sea . lancashire)
+    (irish_sea . merseyside)
+    (irish_sea . west_wales_and_the_valleys)
+    (irish_sea . east_wales)
+    (atlantic_sea . west_wales_and_the_valleys)
+    (english_channel . east_wales)
+    (english_channel . gloucestershire_wiltshire_and_bristol)
+    (english_channel . dorset_and_somerset)
+    (celtic_sea . devon)
+    (english_channel . devon)
+    (celtic_sea . cornwall_and_isles_of_scilly)
+    (english_channel . hampshire_and_isle_of_wight)
+    (english_channel . surrey_east_and_west_sussex)
+    (english_channel . kent)
     ;; Norwegian Sea, Barents Sea and Baltic coast.
     (norwegian_sea . trondelag)
     (norwegian_sea . nord_norge)
     (barents_sea . nord_norge)
     (barents_sea . pohjois_ja_ita_suomi)
-    (baltic_sea . schleswig_holstein)
     (baltic_sea . mecklenburg_vorpommern)
-    (baltic_sea . hovedstaden)
-    (baltic_sea . sjaelland)
-    (baltic_sea . syddanmark)
     (baltic_sea . west_pomerania)
     (baltic_sea . pomerania)
     (baltic_sea . warmia_masuria)
@@ -6230,7 +6714,8 @@
 (define (land-data-lines meta)
   (let ((history (ref meta 'history))
         (nuts (ref meta 'nuts))
-        (region (ref meta 'region)))
+        (region (ref meta 'region))
+        (region-property (ref meta 'region-property)))
     (append
      (list "      #:data"
            "      (list"
@@ -6243,7 +6728,7 @@
          (list (string-append "        '(property nuts2021 " nuts ")"))
          '())
      (if (string? region)
-         (list (string-append "        '(property iso3166 " region ")"))
+         (list (string-append "        '(property " region-property " " region ")"))
          '())
      (map (lambda (division) (format-division division "        "))
           (ref meta 'divisions))
@@ -6300,21 +6785,25 @@
      ";;; A pure quoted `'(map ...)` datum is still accepted by the fast static"
      ";;; data parser (with 1-based line numbers), but this demo is a program."
      ";;;"
-     ";;; The map covers 37 countries of Europe: the Netherlands, Belgium,"
+     ";;; The map covers 39 countries of Europe: the Netherlands, Belgium,"
      ";;; Luxembourg, Denmark, Germany and Poland, with France, Switzerland,"
      ";;; Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy, Spain,"
      ";;; Portugal, Sweden, Norway and Finland; the Balkans (Albania, Bosnia and"
      ";;; Herzegovina, Bulgaria, Greece, Kosovo, Montenegro, North Macedonia,"
-     ";;; Romania and Serbia); Moldova with its 37 districts; Ukraine with its"
-     ";;; 27 oblasts, Crimea and Sevastopol; and the microstates (Andorra,"
-     ";;; Liechtenstein, Malta, Monaco, San Marino and Vatican City): 316 land"
-     ";;; provinces and eight sea zones.  The NUTS 2021 level-2 regions cover"
-     ";;; 29 countries, the Ukrainian and Moldovan provinces come from"
-     ";;; GeoBoundaries ADM1, and Bosnia and Herzegovina, Kosovo, Andorra,"
-     ";;; Monaco, San Marino and Vatican City are single provinces.  Sea zones"
-     ";;; come first and partition the 8000 x 9500 canvas; land polygons paint"
-     ";;; over them.  Two provinces are neighbours when they share a complete"
-     ";;; polygon edge, so the international borders come from the shapes."
+     ";;; Romania and Serbia); Moldova in its three development regions; Ukraine"
+     ";;; with its 27 oblasts, Crimea and Sevastopol; the British Isles (the 41"
+     ";;; NUTS regions of the United Kingdom and the three regions of Ireland);"
+     ";;; and the microstates (Andorra, Liechtenstein, Malta, Monaco, San Marino"
+     ";;; and Vatican City): 326 land provinces and fifteen sea zones.  The NUTS"
+     ";;; 2021 level-2 regions cover 30 countries, the United Kingdom keeps the"
+     ";;; 41 level-2 regions of NUTS 2016 (the last release that covers it),"
+     ";;; the Ukrainian provinces and the three Moldovan development regions"
+     ";;; come from GeoBoundaries ADM1, and Bosnia and Herzegovina, Kosovo,"
+     ";;; Andorra, Monaco, San Marino and Vatican City are single provinces."
+     ";;; Sea zones come first and partition the 8080 x 9500 canvas; land"
+     ";;; polygons paint over them.  Two provinces are neighbours when they"
+     ";;; share a complete polygon edge, so the international borders come from"
+     ";;; the shapes."
      ";;; Enclaves and exclave rings use holes and later declarations: Brussels"
      ";;; in Flemish Brabant, the Antwerp ring in Noord-Brabant, Berlin in"
      ";;; Brandenburg, a small Bremen exclave ring in Lüneburg, Kyiv in Kyiv"
@@ -6339,22 +6828,25 @@
      ";;; sea zone too; the microstates are filled by their own provinces."
      ";;;"
      ";;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions"
-     ";;; (1:3 million generalisation), GISCO Countries 2020 (1:3 million) for"
-     ";;; the non-NUTS countries and GeoBoundaries ADM1 for Ukraine and Moldova"
-     ";;; (clipped and partitioned on the CNTR outlines), projected with an"
-     ";;; equirectangular projection at standard parallel 52.15 degrees (255"
-     ";;; pixels per degree of latitude) and rounded to integer map units."
-     ";;; Kosovo's ring is the gap left by its NUTS 2021 neighbours."
-     ";;; Rebuild this file with tools/build_demo_map.scm; the bundled source"
-     ";;; data and the recipe are in the repository (docs/contributing.org)."
+     ";;; (1:3 million generalisation), GISCO NUTS 2016 level-2 regions for the"
+     ";;; United Kingdom, GISCO Countries 2020 (1:3 million) for the non-NUTS"
+     ";;; countries and GeoBoundaries ADM1 for Ukraine and Moldova (clipped and"
+     ";;; partitioned on the CNTR outlines, with Moldova's districts merged into"
+     ";;; its three development regions), projected with an equirectangular"
+     ";;; projection at standard parallel 52.15 degrees (255 pixels per degree"
+     ";;; of latitude) and rounded to integer map units.  Kosovo's ring is the"
+     ";;; gap left by its NUTS 2021 neighbours.  Rebuild this file with"
+     ";;; tools/build_demo_map.scm; the bundled source data and the recipe are"
+     ";;; in the repository (docs/contributing.org)."
      ";;;"
      ";;; Names are localised: default names are English (`language en`),"
      ";;; `own-language` gives endonym languages, and `names` holds translations"
      ";;; and exonyms.  Province data is dated: default data describes 2024"
-     ";;; (country, culture, religion, inhabitants, major cities and a nuts2021"
-     ";;; or iso3166 property); `history` adds inclusive Roman (-57..475),"
-     ";;; medieval (476..1499) and early-modern (1500..1829) eras.  Population"
-     ";;; figures and historical polities are approximate and illustrative.")
+     ";;; (country, culture, religion, inhabitants, major cities and a nuts2021,"
+     ";;; iso3166 or development-region property); `history` adds inclusive"
+     ";;; Roman (-57..475), medieval (476..1499) and early-modern (1500..1829)"
+     ";;; eras.  Population figures and historical polities are approximate and"
+     ";;; illustrative.")
     "\n")
    "\n"))
 
@@ -6403,6 +6895,7 @@
   (check-feature-ids features metadata)
   (define land (build-provinces features metadata))
   (define seas (sea-zones))
+  (check-sea-partition seas)
   (define provinces (append seas land))
   (define text (render-map provinces))
   (call-with-output-file out-path

@@ -58,8 +58,8 @@ fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
     let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
     check_eq(map.name(), "Europe", "map name")?;
-    check_eq(map.len(), 324, "province count")?;
-    check_eq(map.width(), 8000, "map width")?;
+    check_eq(map.len(), 341, "province count")?;
+    check_eq(map.width(), 8080, "map width")?;
     check_eq(map.height(), 9500, "map height")?;
     check_eq(map.primary_language(), Some("en"), "map primary language")?;
     check_eq(
@@ -1173,9 +1173,33 @@ fn run() -> Result<(), String> {
         ),
         ("kyiv", "Київ", "de", "Kiew"),
         ("lviv", "Львівська область", "fr", "Lviv"),
-        ("chisinau", "Chișinău", "de", "Kischinau"),
-        ("transnistria", "Transnistria", "de", "Transnistrien"),
-        ("gagauzia", "Găgăuzia", "fr", "Gagaouzie"),
+        ("north_moldova", "Moldova de Nord", "de", "Nordmoldau"),
+        ("centre_moldova", "Moldova Centrală", "de", "Zentralmoldau"),
+        ("south_moldova", "Moldova de Sud", "fr", "Moldavie du Sud"),
+        (
+            "west_wales_and_the_valleys",
+            "West Wales and The Valleys",
+            "fr",
+            "Pays de Galles occidental et les Vallées",
+        ),
+        (
+            "highlands_and_islands",
+            "Highlands and Islands",
+            "gd",
+            "A' Ghàidhealtachd agus na h-Eileanan",
+        ),
+        (
+            "northern_and_western",
+            "Northern and Western",
+            "fr",
+            "Nord et Ouest",
+        ),
+        (
+            "inner_london_west",
+            "Inner London - West",
+            "fr",
+            "Londres intérieur (Ouest)",
+        ),
     ] {
         check_eq(
             map.province_endonym(key),
@@ -1198,6 +1222,45 @@ fn run() -> Result<(), String> {
         Some("San Marino"),
         "San Marino Italian name",
     )?;
+    // Wales learns Welsh, the Highlands Gaelic and Ireland Irish: the
+    // co-official languages are own languages, so their names are not
+    // exonyms.
+    check_eq(
+        map.province_name_in("west_wales_and_the_valleys", "cy"),
+        Some("Gorllewin Cymru a'r Cymoedd"),
+        "West Wales Welsh name",
+    )?;
+    check_eq(
+        map.province_name_in("east_wales", "cy"),
+        Some("Dwyrain Cymru"),
+        "East Wales Welsh name",
+    )?;
+    check_eq(
+        map.province_exonym("west_wales_and_the_valleys", "cy"),
+        None,
+        "Welsh is also a West Wales own language",
+    )?;
+    check_eq(
+        map.province_name_in("northern_and_western", "ga"),
+        Some("An Réigiún Thuaidh agus Thiar"),
+        "Northern and Western Irish name",
+    )?;
+    check_eq(
+        map.province_exonym("southern", "ga"),
+        None,
+        "Irish is also a Southern own language",
+    )?;
+    check_eq(
+        map.province_exonym("northern_ireland", "ga"),
+        Some("Tuaisceart Éireann"),
+        "Irish exonym for Northern Ireland",
+    )?;
+    check_eq(
+        map.province_languages("west_wales_and_the_valleys")
+            .map(|languages| languages.join(" ")),
+        Some("en cy de fr".to_owned()),
+        "West Wales language list",
+    )?;
     for (key, property, value) in [
         ("central_albania", "nuts2021", "AL02"),
         ("belgrade", "nuts2021", "RS11"),
@@ -1211,8 +1274,13 @@ fn run() -> Result<(), String> {
         ("vatican_city", "iso3166", "VA"),
         ("kyiv", "iso3166", "UA-30"),
         ("lviv", "iso3166", "UA-46"),
-        ("chisinau", "iso3166", "MD-CU"),
-        ("balti", "iso3166", "MD-BA"),
+        ("north_moldova", "development-region", "MD-NORD"),
+        ("centre_moldova", "development-region", "MD-CENTRU"),
+        ("south_moldova", "development-region", "MD-SUD"),
+        ("inner_london_west", "nuts2021", "UKI3"),
+        ("eastern_scotland", "nuts2021", "UKM7"),
+        ("northern_and_western", "nuts2021", "IE04"),
+        ("eastern_and_midland", "nuts2021", "IE06"),
     ] {
         let data = map
             .province_data(key)
@@ -1259,23 +1327,52 @@ fn run() -> Result<(), String> {
         Some("misto"),
         "Ukrainian city local kind",
     )?;
-    let modern_chisinau = map
-        .province_data("chisinau")
-        .ok_or_else(|| "chisinau has no data".to_owned())?;
+    // Moldova keeps its three development regions as provinces and its 37
+    // ADM1 units as the province cities.
+    let modern_centre_moldova = map
+        .province_data("centre_moldova")
+        .ok_or_else(|| "centre_moldova has no data".to_owned())?;
     check_eq(
-        modern_chisinau.country.as_deref(),
+        modern_centre_moldova.country.as_deref(),
         Some("moldova"),
-        "modern Chisinau country",
+        "modern Centre Moldova country",
     )?;
     check_eq(
-        modern_chisinau.divisions[0].name.as_str(),
+        modern_centre_moldova.inhabitants,
+        Some(1_337_000),
+        "modern Centre Moldova inhabitants",
+    )?;
+    check_eq(
+        modern_centre_moldova.divisions[0].name.as_str(),
         "Chișinău",
-        "modern Chisinau division",
+        "modern Centre Moldova division",
     )?;
     check_eq(
-        modern_chisinau.divisions[0].local_kind.as_deref(),
+        modern_centre_moldova.divisions[0].local_kind.as_deref(),
         Some("municipiu"),
         "Moldovan municipality local kind",
+    )?;
+    check_eq(
+        modern_centre_moldova.divisions[0].role.as_deref(),
+        Some("national-capital"),
+        "Chișinău role",
+    )?;
+    check_eq(
+        modern_centre_moldova.divisions.len(),
+        14,
+        "Centre Moldova division count",
+    )?;
+    check_eq(
+        map.province_data("north_moldova")
+            .map(|data| data.divisions.len()),
+        Some(15),
+        "North Moldova division count",
+    )?;
+    check_eq(
+        map.province_data("south_moldova")
+            .map(|data| data.divisions.len()),
+        Some(17),
+        "South Moldova division count",
     )?;
     for (key, year, country) in [
         ("andorra", 100, "iberia"),
@@ -1296,9 +1393,26 @@ fn run() -> Result<(), String> {
         ("kyiv", 100, "scythia"),
         ("kyiv", 1200, "kyivan_rus"),
         ("kyiv", 1700, "cossack_hetmanate"),
-        ("chisinau", 100, "dacia"),
-        ("chisinau", 1200, "principality_of_moldavia"),
-        ("chisinau", 1700, "ottoman_empire"),
+        ("north_moldova", 100, "dacia"),
+        ("north_moldova", 1200, "principality_of_moldavia"),
+        ("north_moldova", 1700, "ottoman_empire"),
+        ("centre_moldova", 100, "dacia"),
+        ("centre_moldova", 1200, "principality_of_moldavia"),
+        ("centre_moldova", 1700, "ottoman_empire"),
+        ("south_moldova", 1200, "principality_of_moldavia"),
+        ("south_moldova", 1700, "russian_empire"),
+        ("inner_london_west", 100, "rome"),
+        ("inner_london_west", 1200, "kingdom_of_england"),
+        ("inner_london_west", 1700, "kingdom_of_great_britain"),
+        ("eastern_scotland", 100, "caledonia"),
+        ("eastern_scotland", 1200, "kingdom_of_scotland"),
+        ("eastern_scotland", 1700, "kingdom_of_great_britain"),
+        ("east_wales", 1200, "principality_of_wales"),
+        ("northern_ireland", 1200, "gaelic_ulster"),
+        ("northern_ireland", 1700, "united_kingdom"),
+        ("northern_and_western", 100, "hibernia"),
+        ("northern_and_western", 1200, "lordship_of_ireland"),
+        ("southern", 1700, "united_kingdom"),
     ] {
         let era = map
             .province_data_at(key, year)
@@ -1323,12 +1437,12 @@ fn run() -> Result<(), String> {
     };
 
     // Lock the whole neighbour graph: shared-edge land borders between all
-    // 316 land provinces, links across straits and sea zones (including the
+    // 326 land provinces, links across straits and sea zones (including the
     // island crossings to Corsica, Sardinia, Sicily, the Balearic Islands,
     // Malta, Crete and the Aegean and Ionian islands, and Zealand's crossing
     // to Scania), enclave holes (Brussels, Antwerp, Berlin, Bremen, Budapest,
-    // San Marino, the Vatican and the Polish NUTS holes) and the shared seams
-    // of the eight sea zones.
+    // San Marino, the Vatican and the Polish NUTS holes), the Irish border
+    // with Northern Ireland and the seams of the fifteen sea zones.
     let topology: &[(&str, &[&str])] = &[
         (
             "atlantic_sea",
@@ -1336,22 +1450,86 @@ fn run() -> Result<(), String> {
                 "alentejo",
                 "algarve",
                 "andalucia",
-                "aquitaine",
-                "asturias",
-                "basse_normandie",
-                "brittany",
-                "cantabria",
+                "bay_of_biscay",
+                "celtic_sea",
                 "centro",
                 "galicia",
-                "haute_normandie",
+                "highlands_and_islands",
+                "irish_sea",
                 "lisboa",
                 "mediterranean_sea",
                 "norte",
                 "north_sea",
+                "northern_and_western",
                 "norwegian_sea",
+                "southern",
+                "southern_scotland",
+                "west_central_scotland",
+                "west_wales_and_the_valleys",
+            ],
+        ),
+        (
+            "celtic_sea",
+            &[
+                "atlantic_sea",
+                "bay_of_biscay",
+                "brittany",
+                "cornwall_and_isles_of_scilly",
+                "devon",
+                "english_channel",
+                "irish_sea",
+                "southern",
+            ],
+        ),
+        (
+            "bay_of_biscay",
+            &[
+                "aquitaine",
+                "asturias",
+                "atlantic_sea",
+                "brittany",
+                "cantabria",
+                "celtic_sea",
+                "galicia",
                 "pais_vasco",
                 "pays_de_la_loire",
                 "poitou_charentes",
+            ],
+        ),
+        (
+            "irish_sea",
+            &[
+                "atlantic_sea",
+                "celtic_sea",
+                "cumbria",
+                "east_wales",
+                "eastern_and_midland",
+                "lancashire",
+                "merseyside",
+                "north_sea",
+                "northern_ireland",
+                "southern",
+                "southern_scotland",
+                "west_wales_and_the_valleys",
+            ],
+        ),
+        (
+            "english_channel",
+            &[
+                "basse_normandie",
+                "brittany",
+                "celtic_sea",
+                "devon",
+                "dorset_and_somerset",
+                "east_wales",
+                "gloucestershire_wiltshire_and_bristol",
+                "hampshire_and_isle_of_wight",
+                "haute_normandie",
+                "kent",
+                "nord_pas_de_calais",
+                "north_sea",
+                "picardie",
+                "surrey_east_and_west_sussex",
             ],
         ),
         (
@@ -1370,22 +1548,31 @@ fn run() -> Result<(), String> {
                 "agder",
                 "atlantic_sea",
                 "baltic_sea",
+                "east_anglia",
+                "east_yorkshire_and_northern_lincolnshire",
+                "eastern_scotland",
+                "english_channel",
+                "essex",
                 "friesland",
                 "groningen",
-                "haute_normandie",
-                "hovedstaden",
+                "highlands_and_islands",
+                "irish_sea",
+                "lincolnshire",
                 "lueneburg",
                 "midtjylland",
                 "noord_holland",
-                "nord_pas_de_calais",
                 "nordjylland",
+                "north_eastern_scotland",
+                "north_yorkshire",
+                "northumberland_and_tyne_and_wear",
                 "norwegian_sea",
                 "oslo_og_viken",
-                "picardie",
                 "schleswig_holstein",
-                "sjaelland",
+                "skagerrak",
                 "syddanmark",
+                "tees_valley_and_durham",
                 "vestlandet",
+                "wadden_sea",
                 "weser_ems",
                 "west_vlaanderen",
                 "zeeland",
@@ -1393,11 +1580,33 @@ fn run() -> Result<(), String> {
             ],
         ),
         (
+            "wadden_sea",
+            &[
+                "friesland",
+                "groningen",
+                "kiel_canal",
+                "noord_holland",
+                "north_sea",
+                "schleswig_holstein",
+                "syddanmark",
+                "weser_ems",
+            ],
+        ),
+        (
+            "skagerrak",
+            &["agder", "baltic_sea", "nordjylland", "north_sea"],
+        ),
+        (
+            "kiel_canal",
+            &["baltic_sea", "schleswig_holstein", "wadden_sea"],
+        ),
+        (
             "baltic_sea",
             &[
                 "etela_suomi",
                 "helsinki_uusimaa",
                 "hovedstaden",
+                "kiel_canal",
                 "lansi_suomi",
                 "mecklenburg_vorpommern",
                 "mellersta_norrland",
@@ -1409,6 +1618,7 @@ fn run() -> Result<(), String> {
                 "pomerania",
                 "schleswig_holstein",
                 "sjaelland",
+                "skagerrak",
                 "smaland_med_oarna",
                 "stockholm",
                 "syddanmark",
@@ -1506,7 +1716,13 @@ fn run() -> Result<(), String> {
         ),
         (
             "groningen",
-            &["drenthe", "friesland", "north_sea", "weser_ems"],
+            &[
+                "drenthe",
+                "friesland",
+                "north_sea",
+                "wadden_sea",
+                "weser_ems",
+            ],
         ),
         (
             "friesland",
@@ -1517,6 +1733,7 @@ fn run() -> Result<(), String> {
                 "noord_holland",
                 "north_sea",
                 "overijssel",
+                "wadden_sea",
             ],
         ),
         (
@@ -1568,6 +1785,7 @@ fn run() -> Result<(), String> {
                 "friesland",
                 "north_sea",
                 "utrecht",
+                "wadden_sea",
                 "zuid_holland",
             ],
         ),
@@ -1723,14 +1941,8 @@ fn run() -> Result<(), String> {
             "luxembourg",
             &["liege", "lorraine", "luxembourg_be", "saarland", "trier"],
         ),
-        (
-            "hovedstaden",
-            &["baltic_sea", "north_sea", "sjaelland", "sydsverige"],
-        ),
-        (
-            "sjaelland",
-            &["baltic_sea", "hovedstaden", "north_sea", "syddanmark"],
-        ),
+        ("hovedstaden", &["baltic_sea", "sjaelland", "sydsverige"]),
+        ("sjaelland", &["baltic_sea", "hovedstaden", "syddanmark"]),
         (
             "syddanmark",
             &[
@@ -1739,10 +1951,11 @@ fn run() -> Result<(), String> {
                 "north_sea",
                 "schleswig_holstein",
                 "sjaelland",
+                "wadden_sea",
             ],
         ),
         ("midtjylland", &["nordjylland", "north_sea", "syddanmark"]),
-        ("nordjylland", &["midtjylland", "north_sea"]),
+        ("nordjylland", &["midtjylland", "north_sea", "skagerrak"]),
         (
             "weser_ems",
             &[
@@ -1755,6 +1968,7 @@ fn run() -> Result<(), String> {
                 "muenster",
                 "north_sea",
                 "overijssel",
+                "wadden_sea",
             ],
         ),
         (
@@ -1762,10 +1976,12 @@ fn run() -> Result<(), String> {
             &[
                 "baltic_sea",
                 "hamburg",
+                "kiel_canal",
                 "lueneburg",
                 "mecklenburg_vorpommern",
                 "north_sea",
                 "syddanmark",
+                "wadden_sea",
             ],
         ),
         ("hamburg", &["lueneburg", "schleswig_holstein"]),
@@ -2315,9 +2531,9 @@ fn run() -> Result<(), String> {
         (
             "basse_normandie",
             &[
-                "atlantic_sea",
                 "brittany",
                 "centre_val_de_loire",
+                "english_channel",
                 "haute_normandie",
                 "pays_de_la_loire",
             ],
@@ -2325,27 +2541,26 @@ fn run() -> Result<(), String> {
         (
             "haute_normandie",
             &[
-                "atlantic_sea",
                 "basse_normandie",
                 "centre_val_de_loire",
+                "english_channel",
                 "ile_de_france",
-                "north_sea",
                 "picardie",
             ],
         ),
         (
             "nord_pas_de_calais",
-            &["hainaut", "north_sea", "picardie", "west_vlaanderen"],
+            &["english_channel", "hainaut", "picardie", "west_vlaanderen"],
         ),
         (
             "picardie",
             &[
                 "champagne_ardenne",
+                "english_channel",
                 "hainaut",
                 "haute_normandie",
                 "ile_de_france",
                 "nord_pas_de_calais",
-                "north_sea",
             ],
         ),
         (
@@ -2388,8 +2603,8 @@ fn run() -> Result<(), String> {
         (
             "pays_de_la_loire",
             &[
-                "atlantic_sea",
                 "basse_normandie",
+                "bay_of_biscay",
                 "brittany",
                 "centre_val_de_loire",
                 "poitou_charentes",
@@ -2397,13 +2612,19 @@ fn run() -> Result<(), String> {
         ),
         (
             "brittany",
-            &["atlantic_sea", "basse_normandie", "pays_de_la_loire"],
+            &[
+                "basse_normandie",
+                "bay_of_biscay",
+                "celtic_sea",
+                "english_channel",
+                "pays_de_la_loire",
+            ],
         ),
         (
             "aquitaine",
             &[
                 "aragon",
-                "atlantic_sea",
+                "bay_of_biscay",
                 "limousin",
                 "midi_pyrenees",
                 "navarra",
@@ -2425,7 +2646,7 @@ fn run() -> Result<(), String> {
             "poitou_charentes",
             &[
                 "aquitaine",
-                "atlantic_sea",
+                "bay_of_biscay",
                 "centre_val_de_loire",
                 "limousin",
                 "pays_de_la_loire",
@@ -3076,21 +3297,27 @@ fn run() -> Result<(), String> {
         ("sardegna", &["corse", "mediterranean_sea"]),
         (
             "galicia",
-            &["asturias", "atlantic_sea", "castilla_y_leon", "norte"],
+            &[
+                "asturias",
+                "atlantic_sea",
+                "bay_of_biscay",
+                "castilla_y_leon",
+                "norte",
+            ],
         ),
         (
             "asturias",
-            &["atlantic_sea", "cantabria", "castilla_y_leon", "galicia"],
+            &["bay_of_biscay", "cantabria", "castilla_y_leon", "galicia"],
         ),
         (
             "cantabria",
-            &["asturias", "atlantic_sea", "castilla_y_leon", "pais_vasco"],
+            &["asturias", "bay_of_biscay", "castilla_y_leon", "pais_vasco"],
         ),
         (
             "pais_vasco",
             &[
                 "aquitaine",
-                "atlantic_sea",
+                "bay_of_biscay",
                 "cantabria",
                 "castilla_y_leon",
                 "la_rioja",
@@ -3323,7 +3550,10 @@ fn run() -> Result<(), String> {
                 "vestlandet",
             ],
         ),
-        ("agder", &["north_sea", "oslo_og_viken", "vestlandet"]),
+        (
+            "agder",
+            &["north_sea", "oslo_og_viken", "skagerrak", "vestlandet"],
+        ),
         (
             "vestlandet",
             &[
@@ -3622,33 +3852,25 @@ fn run() -> Result<(), String> {
         (
             "northeast_romania",
             &[
-                "briceni",
-                "cahul",
-                "cantemir",
+                "centre_moldova",
                 "centre_romania",
                 "chernivtsi",
-                "edinet",
-                "falesti",
-                "glodeni",
-                "hincesti",
-                "leova",
-                "nisporeni",
+                "north_moldova",
                 "northwest_romania",
-                "riscani",
+                "south_moldova",
                 "southeast_romania",
-                "ungheni",
             ],
         ),
         (
             "southeast_romania",
             &[
                 "black_sea",
-                "cahul",
                 "centre_romania",
                 "north_central_bulgaria",
                 "northeast_bulgaria",
                 "northeast_romania",
                 "odesa",
+                "south_moldova",
                 "south_muntenia",
             ],
         ),
@@ -3781,11 +4003,10 @@ fn run() -> Result<(), String> {
         (
             "chernivtsi",
             &[
-                "briceni",
                 "ivano_frankivsk",
                 "khmelnytskyi",
+                "north_moldova",
                 "northeast_romania",
-                "ocnita",
                 "ternopil",
                 "vinnytsia",
             ],
@@ -3799,15 +4020,12 @@ fn run() -> Result<(), String> {
             &[
                 "cherkasy",
                 "chernivtsi",
-                "donduseni",
-                "floresti",
                 "khmelnytskyi",
                 "kirovohrad",
                 "kyiv_oblast",
-                "ocnita",
+                "north_moldova",
                 "odesa",
-                "soroca",
-                "transnistria",
+                "south_moldova",
                 "zhytomyr",
             ],
         ),
@@ -3886,20 +4104,12 @@ fn run() -> Result<(), String> {
         (
             "odesa",
             &[
-                "basarabeasca",
                 "black_sea",
-                "cahul",
-                "causeni",
-                "cimislia",
-                "dubasari",
-                "gagauzia",
+                "centre_moldova",
                 "kirovohrad",
                 "mykolaiv",
-                "orhei",
+                "south_moldova",
                 "southeast_romania",
-                "stefan_voda",
-                "taraclia",
-                "transnistria",
                 "vinnytsia",
             ],
         ),
@@ -3930,300 +4140,448 @@ fn run() -> Result<(), String> {
         ("crimea", &["black_sea", "kherson", "sevastopol"]),
         ("sevastopol", &["black_sea", "crimea"]),
         (
-            "anenii_noi",
+            "north_moldova",
             &[
-                "bender",
-                "causeni",
-                "chisinau",
-                "criuleni",
-                "ialoveni",
-                "transnistria",
+                "centre_moldova",
+                "chernivtsi",
+                "northeast_romania",
+                "south_moldova",
+                "vinnytsia",
             ],
         ),
-        ("balti", &["falesti", "glodeni", "riscani", "singerei"]),
-        ("bender", &["anenii_noi", "causeni", "transnistria"]),
-        ("briceni", &["chernivtsi", "edinet", "northeast_romania"]),
-        ("basarabeasca", &["cimislia", "gagauzia", "odesa"]),
         (
-            "cahul",
+            "centre_moldova",
             &[
-                "cantemir",
-                "gagauzia",
+                "north_moldova",
+                "northeast_romania",
+                "odesa",
+                "south_moldova",
+            ],
+        ),
+        (
+            "south_moldova",
+            &[
+                "centre_moldova",
+                "north_moldova",
                 "northeast_romania",
                 "odesa",
                 "southeast_romania",
-                "taraclia",
-            ],
-        ),
-        (
-            "calarasi",
-            &["nisporeni", "orhei", "straseni", "telenesti", "ungheni"],
-        ),
-        (
-            "cimislia",
-            &[
-                "basarabeasca",
-                "causeni",
-                "gagauzia",
-                "hincesti",
-                "ialoveni",
-                "leova",
-                "odesa",
-            ],
-        ),
-        (
-            "criuleni",
-            &[
-                "anenii_noi",
-                "chisinau",
-                "dubasari",
-                "orhei",
-                "straseni",
-                "transnistria",
-            ],
-        ),
-        (
-            "causeni",
-            &[
-                "anenii_noi",
-                "bender",
-                "cimislia",
-                "ialoveni",
-                "odesa",
-                "stefan_voda",
-                "transnistria",
-            ],
-        ),
-        (
-            "cantemir",
-            &["cahul", "gagauzia", "leova", "northeast_romania"],
-        ),
-        (
-            "chisinau",
-            &["anenii_noi", "criuleni", "dubasari", "ialoveni", "straseni"],
-        ),
-        (
-            "donduseni",
-            &[
-                "drochia",
-                "edinet",
-                "ocnita",
-                "riscani",
-                "soroca",
                 "vinnytsia",
             ],
         ),
         (
-            "drochia",
-            &["donduseni", "floresti", "riscani", "singerei", "soroca"],
-        ),
-        (
-            "dubasari",
-            &["chisinau", "criuleni", "odesa", "orhei", "transnistria"],
-        ),
-        (
-            "edinet",
+            "northern_and_western",
             &[
-                "briceni",
-                "donduseni",
-                "northeast_romania",
-                "ocnita",
-                "riscani",
+                "atlantic_sea",
+                "eastern_and_midland",
+                "northern_ireland",
+                "southern",
             ],
         ),
         (
-            "falesti",
+            "southern",
             &[
-                "balti",
-                "glodeni",
-                "northeast_romania",
-                "singerei",
-                "ungheni",
+                "atlantic_sea",
+                "celtic_sea",
+                "eastern_and_midland",
+                "irish_sea",
+                "northern_and_western",
             ],
         ),
         (
-            "floresti",
+            "eastern_and_midland",
             &[
-                "drochia",
-                "singerei",
-                "soldanesti",
-                "soroca",
-                "telenesti",
-                "transnistria",
-                "vinnytsia",
+                "irish_sea",
+                "northern_and_western",
+                "northern_ireland",
+                "southern",
             ],
         ),
         (
-            "gagauzia",
+            "tees_valley_and_durham",
             &[
-                "basarabeasca",
-                "cahul",
-                "cantemir",
-                "cimislia",
-                "leova",
-                "odesa",
-                "taraclia",
+                "cumbria",
+                "north_sea",
+                "north_yorkshire",
+                "northumberland_and_tyne_and_wear",
             ],
         ),
         (
-            "glodeni",
-            &["balti", "falesti", "northeast_romania", "riscani"],
-        ),
-        (
-            "hincesti",
+            "northumberland_and_tyne_and_wear",
             &[
-                "cimislia",
-                "ialoveni",
-                "leova",
-                "nisporeni",
-                "northeast_romania",
-                "straseni",
+                "cumbria",
+                "north_sea",
+                "southern_scotland",
+                "tees_valley_and_durham",
             ],
         ),
         (
-            "ialoveni",
+            "cumbria",
             &[
-                "anenii_noi",
-                "causeni",
-                "chisinau",
-                "cimislia",
-                "hincesti",
-                "straseni",
+                "irish_sea",
+                "lancashire",
+                "north_yorkshire",
+                "northumberland_and_tyne_and_wear",
+                "southern_scotland",
+                "tees_valley_and_durham",
             ],
         ),
         (
-            "leova",
+            "greater_manchester",
             &[
-                "cantemir",
-                "cimislia",
-                "gagauzia",
-                "hincesti",
-                "northeast_romania",
+                "cheshire",
+                "derbyshire_and_nottinghamshire",
+                "lancashire",
+                "merseyside",
+                "west_yorkshire",
             ],
         ),
         (
-            "nisporeni",
+            "lancashire",
             &[
-                "calarasi",
-                "hincesti",
-                "northeast_romania",
-                "straseni",
-                "ungheni",
+                "cumbria",
+                "greater_manchester",
+                "irish_sea",
+                "merseyside",
+                "north_yorkshire",
+                "west_yorkshire",
             ],
         ),
         (
-            "ocnita",
-            &["chernivtsi", "donduseni", "edinet", "vinnytsia"],
-        ),
-        (
-            "orhei",
+            "cheshire",
             &[
-                "calarasi",
-                "criuleni",
-                "dubasari",
-                "odesa",
-                "rezina",
-                "straseni",
-                "telenesti",
-                "transnistria",
+                "derbyshire_and_nottinghamshire",
+                "east_wales",
+                "greater_manchester",
+                "merseyside",
+                "shropshire_and_staffordshire",
             ],
         ),
         (
-            "rezina",
-            &["orhei", "soldanesti", "telenesti", "transnistria"],
+            "merseyside",
+            &["cheshire", "greater_manchester", "irish_sea", "lancashire"],
         ),
         (
-            "riscani",
+            "east_yorkshire_and_northern_lincolnshire",
             &[
-                "balti",
-                "donduseni",
-                "drochia",
-                "edinet",
-                "glodeni",
-                "northeast_romania",
-                "singerei",
+                "derbyshire_and_nottinghamshire",
+                "lincolnshire",
+                "north_sea",
+                "north_yorkshire",
+                "south_yorkshire",
             ],
         ),
         (
-            "soldanesti",
-            &["floresti", "rezina", "telenesti", "transnistria"],
-        ),
-        (
-            "singerei",
+            "north_yorkshire",
             &[
-                "balti",
-                "drochia",
-                "falesti",
-                "floresti",
-                "riscani",
-                "telenesti",
-                "ungheni",
+                "cumbria",
+                "east_yorkshire_and_northern_lincolnshire",
+                "lancashire",
+                "north_sea",
+                "south_yorkshire",
+                "tees_valley_and_durham",
+                "west_yorkshire",
             ],
         ),
         (
-            "transnistria",
+            "south_yorkshire",
             &[
-                "anenii_noi",
-                "bender",
-                "causeni",
-                "criuleni",
-                "dubasari",
-                "floresti",
-                "odesa",
-                "orhei",
-                "rezina",
-                "soldanesti",
-                "soroca",
-                "stefan_voda",
-                "vinnytsia",
+                "derbyshire_and_nottinghamshire",
+                "east_yorkshire_and_northern_lincolnshire",
+                "north_yorkshire",
+                "west_yorkshire",
             ],
         ),
         (
-            "soroca",
+            "west_yorkshire",
             &[
-                "donduseni",
-                "drochia",
-                "floresti",
-                "transnistria",
-                "vinnytsia",
+                "derbyshire_and_nottinghamshire",
+                "greater_manchester",
+                "lancashire",
+                "north_yorkshire",
+                "south_yorkshire",
             ],
         ),
         (
-            "straseni",
+            "derbyshire_and_nottinghamshire",
             &[
-                "calarasi",
-                "chisinau",
-                "criuleni",
-                "hincesti",
-                "ialoveni",
-                "nisporeni",
-                "orhei",
-            ],
-        ),
-        ("stefan_voda", &["causeni", "odesa", "transnistria"]),
-        ("taraclia", &["cahul", "gagauzia", "odesa"]),
-        (
-            "telenesti",
-            &[
-                "calarasi",
-                "floresti",
-                "orhei",
-                "rezina",
-                "singerei",
-                "soldanesti",
-                "ungheni",
+                "cheshire",
+                "east_yorkshire_and_northern_lincolnshire",
+                "greater_manchester",
+                "leicestershire_rutland_and_northamptonshire",
+                "lincolnshire",
+                "shropshire_and_staffordshire",
+                "south_yorkshire",
+                "west_yorkshire",
             ],
         ),
         (
-            "ungheni",
+            "leicestershire_rutland_and_northamptonshire",
             &[
-                "calarasi",
-                "falesti",
-                "nisporeni",
-                "northeast_romania",
-                "singerei",
-                "telenesti",
+                "bedfordshire_and_hertfordshire",
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "derbyshire_and_nottinghamshire",
+                "east_anglia",
+                "herefordshire_worcestershire_and_warwickshire",
+                "lincolnshire",
+                "shropshire_and_staffordshire",
             ],
+        ),
+        (
+            "lincolnshire",
+            &[
+                "derbyshire_and_nottinghamshire",
+                "east_anglia",
+                "east_yorkshire_and_northern_lincolnshire",
+                "leicestershire_rutland_and_northamptonshire",
+                "north_sea",
+            ],
+        ),
+        (
+            "herefordshire_worcestershire_and_warwickshire",
+            &[
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "east_wales",
+                "gloucestershire_wiltshire_and_bristol",
+                "leicestershire_rutland_and_northamptonshire",
+                "shropshire_and_staffordshire",
+                "west_midlands",
+            ],
+        ),
+        (
+            "shropshire_and_staffordshire",
+            &[
+                "cheshire",
+                "derbyshire_and_nottinghamshire",
+                "east_wales",
+                "herefordshire_worcestershire_and_warwickshire",
+                "leicestershire_rutland_and_northamptonshire",
+                "west_midlands",
+            ],
+        ),
+        (
+            "west_midlands",
+            &[
+                "herefordshire_worcestershire_and_warwickshire",
+                "shropshire_and_staffordshire",
+            ],
+        ),
+        (
+            "east_anglia",
+            &[
+                "bedfordshire_and_hertfordshire",
+                "essex",
+                "leicestershire_rutland_and_northamptonshire",
+                "lincolnshire",
+                "north_sea",
+            ],
+        ),
+        (
+            "bedfordshire_and_hertfordshire",
+            &[
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "east_anglia",
+                "essex",
+                "leicestershire_rutland_and_northamptonshire",
+                "outer_london_east_and_north_east",
+                "outer_london_west_and_north_west",
+            ],
+        ),
+        (
+            "essex",
+            &[
+                "bedfordshire_and_hertfordshire",
+                "east_anglia",
+                "north_sea",
+                "outer_london_east_and_north_east",
+            ],
+        ),
+        (
+            "inner_london_west",
+            &[
+                "inner_london_east",
+                "outer_london_south",
+                "outer_london_west_and_north_west",
+            ],
+        ),
+        (
+            "inner_london_east",
+            &[
+                "inner_london_west",
+                "outer_london_east_and_north_east",
+                "outer_london_south",
+                "outer_london_west_and_north_west",
+            ],
+        ),
+        (
+            "outer_london_east_and_north_east",
+            &[
+                "bedfordshire_and_hertfordshire",
+                "essex",
+                "inner_london_east",
+                "kent",
+                "outer_london_south",
+                "outer_london_west_and_north_west",
+            ],
+        ),
+        (
+            "outer_london_south",
+            &[
+                "inner_london_east",
+                "inner_london_west",
+                "kent",
+                "outer_london_east_and_north_east",
+                "outer_london_west_and_north_west",
+                "surrey_east_and_west_sussex",
+            ],
+        ),
+        (
+            "outer_london_west_and_north_west",
+            &[
+                "bedfordshire_and_hertfordshire",
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "inner_london_east",
+                "inner_london_west",
+                "outer_london_east_and_north_east",
+                "outer_london_south",
+                "surrey_east_and_west_sussex",
+            ],
+        ),
+        (
+            "berkshire_buckinghamshire_and_oxfordshire",
+            &[
+                "bedfordshire_and_hertfordshire",
+                "gloucestershire_wiltshire_and_bristol",
+                "hampshire_and_isle_of_wight",
+                "herefordshire_worcestershire_and_warwickshire",
+                "leicestershire_rutland_and_northamptonshire",
+                "outer_london_west_and_north_west",
+                "surrey_east_and_west_sussex",
+            ],
+        ),
+        (
+            "surrey_east_and_west_sussex",
+            &[
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "english_channel",
+                "hampshire_and_isle_of_wight",
+                "kent",
+                "outer_london_south",
+                "outer_london_west_and_north_west",
+            ],
+        ),
+        (
+            "hampshire_and_isle_of_wight",
+            &[
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "dorset_and_somerset",
+                "english_channel",
+                "gloucestershire_wiltshire_and_bristol",
+                "surrey_east_and_west_sussex",
+            ],
+        ),
+        (
+            "kent",
+            &[
+                "english_channel",
+                "outer_london_east_and_north_east",
+                "outer_london_south",
+                "surrey_east_and_west_sussex",
+            ],
+        ),
+        (
+            "gloucestershire_wiltshire_and_bristol",
+            &[
+                "berkshire_buckinghamshire_and_oxfordshire",
+                "dorset_and_somerset",
+                "east_wales",
+                "english_channel",
+                "hampshire_and_isle_of_wight",
+                "herefordshire_worcestershire_and_warwickshire",
+            ],
+        ),
+        (
+            "dorset_and_somerset",
+            &[
+                "devon",
+                "english_channel",
+                "gloucestershire_wiltshire_and_bristol",
+                "hampshire_and_isle_of_wight",
+            ],
+        ),
+        ("cornwall_and_isles_of_scilly", &["celtic_sea", "devon"]),
+        (
+            "devon",
+            &[
+                "celtic_sea",
+                "cornwall_and_isles_of_scilly",
+                "dorset_and_somerset",
+                "english_channel",
+            ],
+        ),
+        (
+            "west_wales_and_the_valleys",
+            &["atlantic_sea", "east_wales", "irish_sea"],
+        ),
+        (
+            "east_wales",
+            &[
+                "cheshire",
+                "english_channel",
+                "gloucestershire_wiltshire_and_bristol",
+                "herefordshire_worcestershire_and_warwickshire",
+                "irish_sea",
+                "shropshire_and_staffordshire",
+                "west_wales_and_the_valleys",
+            ],
+        ),
+        (
+            "north_eastern_scotland",
+            &["eastern_scotland", "highlands_and_islands", "north_sea"],
+        ),
+        (
+            "highlands_and_islands",
+            &[
+                "atlantic_sea",
+                "eastern_scotland",
+                "north_eastern_scotland",
+                "north_sea",
+                "west_central_scotland",
+            ],
+        ),
+        (
+            "eastern_scotland",
+            &[
+                "highlands_and_islands",
+                "north_eastern_scotland",
+                "north_sea",
+                "southern_scotland",
+                "west_central_scotland",
+            ],
+        ),
+        (
+            "west_central_scotland",
+            &[
+                "atlantic_sea",
+                "eastern_scotland",
+                "highlands_and_islands",
+                "southern_scotland",
+            ],
+        ),
+        (
+            "southern_scotland",
+            &[
+                "atlantic_sea",
+                "cumbria",
+                "eastern_scotland",
+                "irish_sea",
+                "northumberland_and_tyne_and_wear",
+                "west_central_scotland",
+            ],
+        ),
+        (
+            "northern_ireland",
+            &["eastern_and_midland", "irish_sea", "northern_and_western"],
         ),
         (
             "andorra",
@@ -4274,10 +4632,17 @@ fn run() -> Result<(), String> {
     // cut out of the Alpine, Central European and Nordic regions.
     let ring_count = |key: &str| map.province_by_key(key).map(|p| p.polygons.len());
     for (key, expected) in [
-        ("atlantic_sea", 1),
+        ("atlantic_sea", 3),
+        ("celtic_sea", 1),
+        ("bay_of_biscay", 1),
+        ("irish_sea", 1),
+        ("english_channel", 1),
         ("norwegian_sea", 1),
-        ("north_sea", 1),
-        ("baltic_sea", 1),
+        ("north_sea", 5),
+        ("wadden_sea", 1),
+        ("skagerrak", 1),
+        ("kiel_canal", 1),
+        ("baltic_sea", 5),
         ("barents_sea", 1),
         ("black_sea", 1),
         ("mediterranean_sea", 1),
@@ -4555,43 +4920,53 @@ fn run() -> Result<(), String> {
         ("zaporizhzhia", 1),
         ("crimea", 1),
         ("sevastopol", 2),
-        ("anenii_noi", 1),
-        ("balti", 2),
-        ("bender", 1),
-        ("briceni", 1),
-        ("basarabeasca", 2),
-        ("cahul", 2),
-        ("calarasi", 1),
-        ("cimislia", 1),
-        ("criuleni", 2),
-        ("causeni", 2),
-        ("cantemir", 1),
-        ("chisinau", 1),
-        ("donduseni", 1),
-        ("drochia", 1),
-        ("dubasari", 2),
-        ("edinet", 1),
-        ("falesti", 1),
-        ("floresti", 2),
-        ("gagauzia", 4),
-        ("glodeni", 1),
-        ("hincesti", 1),
-        ("ialoveni", 1),
-        ("leova", 1),
-        ("nisporeni", 1),
-        ("ocnita", 1),
-        ("orhei", 1),
-        ("rezina", 1),
-        ("riscani", 1),
-        ("soldanesti", 1),
-        ("singerei", 1),
-        ("transnistria", 5),
-        ("soroca", 3),
-        ("straseni", 1),
-        ("stefan_voda", 1),
-        ("taraclia", 4),
-        ("telenesti", 1),
-        ("ungheni", 2),
+        ("north_moldova", 2),
+        ("centre_moldova", 1),
+        ("south_moldova", 5),
+        ("northern_and_western", 38),
+        ("southern", 25),
+        ("eastern_and_midland", 4),
+        ("tees_valley_and_durham", 1),
+        ("northumberland_and_tyne_and_wear", 3),
+        ("cumbria", 3),
+        ("greater_manchester", 1),
+        ("lancashire", 1),
+        ("cheshire", 1),
+        ("merseyside", 2),
+        ("east_yorkshire_and_northern_lincolnshire", 1),
+        ("north_yorkshire", 1),
+        ("south_yorkshire", 1),
+        ("west_yorkshire", 1),
+        ("derbyshire_and_nottinghamshire", 1),
+        ("leicestershire_rutland_and_northamptonshire", 1),
+        ("lincolnshire", 1),
+        ("herefordshire_worcestershire_and_warwickshire", 1),
+        ("shropshire_and_staffordshire", 1),
+        ("west_midlands", 1),
+        ("east_anglia", 1),
+        ("bedfordshire_and_hertfordshire", 1),
+        ("essex", 2),
+        ("inner_london_west", 2),
+        ("inner_london_east", 2),
+        ("outer_london_east_and_north_east", 2),
+        ("outer_london_south", 1),
+        ("outer_london_west_and_north_west", 1),
+        ("berkshire_buckinghamshire_and_oxfordshire", 1),
+        ("surrey_east_and_west_sussex", 1),
+        ("hampshire_and_isle_of_wight", 3),
+        ("kent", 2),
+        ("gloucestershire_wiltshire_and_bristol", 1),
+        ("dorset_and_somerset", 3),
+        ("cornwall_and_isles_of_scilly", 5),
+        ("devon", 3),
+        ("west_wales_and_the_valleys", 7),
+        ("east_wales", 1),
+        ("north_eastern_scotland", 1),
+        ("highlands_and_islands", 165),
+        ("eastern_scotland", 1),
+        ("west_central_scotland", 1),
+        ("southern_scotland", 2),
+        ("northern_ireland", 4),
         ("andorra", 1),
         ("bosnia_and_herzegovina", 1),
         ("kosovo", 1),
@@ -4700,6 +5075,7 @@ fn run() -> Result<(), String> {
         ("north_central_bulgaria", 1),
         ("south_muntenia", 1),
         ("southwest_oltenia", 2),
+        ("northern_ireland", 1),
     ] {
         check_eq(
             hole_count(key),
@@ -4870,7 +5246,7 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 324 (province-count))
+  (unless (= 341 (province-count))
     (error "wrong province count"))
   (unless (string=? "en" (map-language))
     (error "wrong map language"))
@@ -5103,8 +5479,8 @@ fn run() -> Result<(), String> {
         Some("nl"),
         "holland language",
     )?;
-    check_eq(campaign.owned_count(), 32, "owned after setup")?;
-    check_eq(campaign.realm_count(), 15, "realm count after setup")?;
+    check_eq(campaign.owned_count(), 39, "owned after setup")?;
+    check_eq(campaign.realm_count(), 18, "realm count after setup")?;
 
     // Tick 1: each realm claims the first frontier province it can reach.
     // The three Dutch realms keep the first three provinces of the map order;
@@ -5171,7 +5547,7 @@ fn run() -> Result<(), String> {
             label,
         )?;
     }
-    check_eq(campaign.owned_count(), 47, "owned after tick 1")?;
+    check_eq(campaign.owned_count(), 57, "owned after tick 1")?;
 
     // Reloading a setup-only file must drop the old `tick` export.  If the
     // persistent scenario module kept it, tick 2 would claim Zeeland and
@@ -5190,7 +5566,7 @@ fn run() -> Result<(), String> {
     engine
         .run_tick(&mut campaign, 2)
         .map_err(|error| format!("tick after setup-only reload failed: {error}"))?;
-    check_eq(campaign.owned_count(), 47, "owned after stale-hook check")?;
+    check_eq(campaign.owned_count(), 57, "owned after stale-hook check")?;
     check_eq(
         campaign.owner_key(zeeland_id),
         None,
@@ -5237,13 +5613,13 @@ fn run() -> Result<(), String> {
         Some("castile"),
         "castile claims Aquitaine on tick 2",
     )?;
-    check_eq(campaign.owned_count(), 62, "owned provinces after tick 2")?;
+    check_eq(campaign.owned_count(), 75, "owned provinces after tick 2")?;
     check_eq(
         campaign.owner_key(north_sea_id),
         None,
         "north_sea stays unowned",
     )?;
-    check_eq(campaign.realm_count(), 15, "realm count")?;
+    check_eq(campaign.realm_count(), 18, "realm count")?;
     check_eq(
         campaign.owner_key(antwerpen_id),
         None,
@@ -5277,7 +5653,7 @@ fn run() -> Result<(), String> {
         Some("frisia"),
         "frisia claims Hanover on tick 3",
     )?;
-    check_eq(expanded.owned_count(), 76, "owned provinces after tick 3")?;
+    check_eq(expanded.owned_count(), 91, "owned provinces after tick 3")?;
     check_eq(
         expanded.owner_key(brussels_id),
         None,
@@ -5304,25 +5680,25 @@ fn run() -> Result<(), String> {
         Some("frisia"),
         "frisia claims Brunswick on tick 4",
     )?;
-    check_eq(expanded.owned_count(), 90, "owned provinces after tick 4")?;
+    check_eq(expanded.owned_count(), 107, "owned provinces after tick 4")?;
 
-    // Later ticks fill the spaces between the fifteen realms: the Dutch and
+    // Later ticks fill the spaces between the eighteen realms: the Dutch and
     // German lands, Luxembourg, France, the Alps, Italy, the Balkans,
-    // Scandinavia, Iberia, Finland, the Balkans, Ukraine and the microstates.
-    // The full fifty-five tick run claims every land province and leaves the
-    // sea alone.
+    // Scandinavia, Iberia, Finland, Ukraine, the microstates and the British
+    // Isles.  The full thirty-eight tick run claims every land province and
+    // leaves the sea alone.
     let mut finished = expanded.clone();
-    for tick in 5..=55 {
+    for tick in 5..=38 {
         engine
             .run_tick(&mut finished, tick)
             .map_err(|error| format!("tick {tick} failed: {error}"))?;
     }
-    check_eq(finished.owned_count(), 316, "owned provinces after tick 55")?;
+    check_eq(finished.owned_count(), 326, "owned provinces after tick 38")?;
     check_eq(finished.owner_key(north_sea_id), None, "sea stays unowned")?;
     // Each realm ends where its neighbours left room: Denmark keeps its
     // islands, Prussia holds Berlin, Bavaria keeps Upper Bavaria, Poland holds
-    // West Pomerania, Austria reaches Subcarpathia and the fifteen realms
-    // share the rest of the continent.
+    // West Pomerania, Austria reaches Subcarpathia, Ireland holds all three
+    // Irish regions and the eighteen realms share the rest of the map.
     for (key, realm, label) in [
         (
             "hovedstaden",
@@ -5381,6 +5757,22 @@ fn run() -> Result<(), String> {
         ),
         ("veneto", "venice", "venice holds Veneto"),
         ("ile_de_france", "france", "france holds Île-de-France"),
+        (
+            "highlands_and_islands",
+            "scotland",
+            "scotland holds the Highlands",
+        ),
+        ("east_wales", "england", "england holds East Wales"),
+        (
+            "northern_ireland",
+            "ireland",
+            "ireland holds Northern Ireland",
+        ),
+        (
+            "northern_and_western",
+            "ireland",
+            "ireland holds Northern and Western",
+        ),
     ] {
         check_eq(
             finished.owner_key(province(finished.map(), key)?),
@@ -5400,7 +5792,7 @@ fn run() -> Result<(), String> {
 
     let save = save_text(&campaign);
     check(
-        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8000 9500\nprovinces 324\ntick 2\n"),
+        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8080 9500\nprovinces 341\ntick 2\n"),
         "unexpected save header",
     )?;
     check(
@@ -5415,8 +5807,8 @@ fn run() -> Result<(), String> {
         "save round-trip state hash",
     )?;
     check_eq(resumed.tick(), 2, "resumed tick")?;
-    check_eq(resumed.realm_count(), 15, "resumed realm count")?;
-    check_eq(resumed.owned_count(), 62, "resumed owned count")?;
+    check_eq(resumed.realm_count(), 18, "resumed realm count")?;
+    check_eq(resumed.owned_count(), 75, "resumed owned count")?;
     check_eq(
         resumed.owner_key(zeeland_id),
         Some("holland"),
@@ -5458,7 +5850,7 @@ fn run() -> Result<(), String> {
     let _ = std::fs::remove_file(&resume_rules);
     check_eq(
         resumed.owned_count(),
-        62,
+        75,
         "owned after load_rules without setup",
     )?;
     check_eq(
@@ -5475,9 +5867,9 @@ fn run() -> Result<(), String> {
         "limburg owner after the resumed tick",
     )?;
 
-    // Render at 480x270: the 8000x9500 map is letterboxed left and right at
-    // scale 270/9500.
-    let frame = render_software(&campaign, 480, 270, MapMode::Political)
+    // Render at 808x950, one tenth of the 8080x9500 canvas, so even the
+    // smallest enclaves cover a pixel.
+    let frame = render_software(&campaign, 808, 950, MapMode::Political)
         .map_err(|error| error.to_string())?;
     let pixel_of = |id: ProvinceId| -> Result<(u32, u32), String> {
         (0..frame.height)
@@ -5523,9 +5915,9 @@ fn run() -> Result<(), String> {
         Some(Rgb::new(0x3f, 0x7f, 0xd1)),
         "groningen colour",
     )?;
-    // Texel's ring shifts with the map: pixel (193,134) samples the island.
+    // Texel's ring shifts with the map: pixel (244,472) samples the island.
     check_eq(
-        frame.province_at(193, 134),
+        frame.province_at(244, 472),
         Some(noord_holland_id),
         "picking Texel as part of Noord-Holland",
     )?;
@@ -5534,10 +5926,19 @@ fn run() -> Result<(), String> {
         Some(Rgb::new(0xcb, 0x59, 0x46)),
         "Noord-Holland colour",
     )?;
+    // A 480x270 window letterboxes the 8080x9500 map left and right at scale
+    // 270/9500, so the corner shows the background.
+    let letterboxed = render_software(&campaign, 480, 270, MapMode::Political)
+        .map_err(|error| error.to_string())?;
     check_eq(
-        frame.province_at(0, 0),
+        letterboxed.province_at(0, 0),
         None,
         "left letterbox is background",
+    )?;
+    check_eq(
+        letterboxed.province_at(479, 269),
+        None,
+        "right letterbox is background",
     )?;
     check_eq(
         frame.province_at(north_sea_at.0, north_sea_at.1),
@@ -5562,7 +5963,7 @@ fn run() -> Result<(), String> {
     let friesland_at = interior(province(campaign.map(), "friesland")?)?;
     let drenthe_at = interior(province(campaign.map(), "drenthe")?)?;
 
-    let culture_frame = render_software(&campaign, 480, 270, MapMode::Culture)
+    let culture_frame = render_software(&campaign, 808, 950, MapMode::Culture)
         .map_err(|error| error.to_string())?;
     check_eq(
         culture_frame.province_at(groningen_at.0, groningen_at.1),
@@ -5589,7 +5990,7 @@ fn run() -> Result<(), String> {
         "culture mode must not use the Frisia realm colour",
     )?;
 
-    let religion_frame = render_software(&campaign, 480, 270, MapMode::Religion)
+    let religion_frame = render_software(&campaign, 808, 950, MapMode::Religion)
         .map_err(|error| error.to_string())?;
     check_eq(
         religion_frame.province_at(groningen_at.0, groningen_at.1),
@@ -5607,7 +6008,7 @@ fn run() -> Result<(), String> {
         "religion mode must not use the Frisia realm colour",
     )?;
 
-    let country_frame = render_software(&campaign, 480, 270, MapMode::Country)
+    let country_frame = render_software(&campaign, 808, 950, MapMode::Country)
         .map_err(|error| error.to_string())?;
     let groningen_country = country_frame.pixel(groningen_at.0, groningen_at.1);
     check_eq(
@@ -5620,7 +6021,7 @@ fn run() -> Result<(), String> {
         "Belgian Antwerpen has its own country colour",
     )?;
 
-    let terrain_frame = render_software(&campaign, 480, 270, MapMode::Terrain)
+    let terrain_frame = render_software(&campaign, 808, 950, MapMode::Terrain)
         .map_err(|error| error.to_string())?;
     check_eq(
         terrain_frame.province_at(north_sea_at.0, north_sea_at.1),
@@ -5638,16 +6039,16 @@ fn run() -> Result<(), String> {
     // such as Vänern, Balaton, Geneva and Saimaa sit inside a region.  The
     // generator cuts the bundled lake outlines out of the provinces, so the
     // sea zone underneath shows through.  At one fifth of the canvas
-    // (1336x1868) these pixels land on water, not on land.
-    let water_frame = render_software(&campaign, 1336, 1868, MapMode::Political)
+    // (1616x1900) these pixels land on water, not on land.
+    let water_frame = render_software(&campaign, 1616, 1900, MapMode::Political)
         .map_err(|error| error.to_string())?;
     for (label, x, y) in [
-        ("the Markermeer", 405, 954),
-        ("the IJsselmeer", 409, 942),
-        ("Vänern", 613, 684),
-        ("Lake Balaton", 741, 1190),
-        ("Lake Geneva", 438, 1215),
-        ("Lake Saimaa", 1014, 582),
+        ("the Markermeer", 501, 974),
+        ("the IJsselmeer", 505, 959),
+        ("Vänern", 750, 650),
+        ("Lake Balaton", 903, 1256),
+        ("Lake Geneva", 540, 1286),
+        ("Lake Saimaa", 1230, 528),
     ] {
         let picked = water_frame.province_at(x, y).map(|id| {
             let province = campaign.map().province(id).unwrap();
@@ -5728,7 +6129,7 @@ fn run() -> Result<(), String> {
     check_eq(session.ticks_run(), 0, "session ticks run")?;
     check_eq(
         session.campaign().owned_count(),
-        32,
+        39,
         "session setup owned provinces",
     )?;
     session.advance_tick().map_err(|error| error.to_string())?;
@@ -5736,7 +6137,7 @@ fn run() -> Result<(), String> {
     check_eq(session.ticks_run(), 1, "session ticks after advance")?;
     check_eq(
         session.campaign().owned_count(),
-        47,
+        57,
         "session owned provinces after one tick",
     )?;
     let (saved, logged) = session.finish().map_err(|error| error.to_string())?;
@@ -5745,7 +6146,7 @@ fn run() -> Result<(), String> {
     let save_text = std::fs::read_to_string(&session_save)
         .map_err(|error| format!("could not read the session save: {error}"))?;
     check(
-        save_text.contains("provinces 324\ntick 1\n"),
+        save_text.contains("provinces 341\ntick 1\n"),
         format!("session save did not include the stepped tick: {save_text}"),
     )?;
     let log_text = std::fs::read_to_string(&session_log)

@@ -10,6 +10,116 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.15.0 — 2027-01-01
+
+The Europe demo moves west: the British Isles join the map, Moldova shrinks to
+its three development regions, and the sea is cut into the smaller seas around
+them.  The demo now covers 39 countries and 341 provinces (326 land and
+fifteen sea zones), and its eighteen realms claim every land province on tick
+38.
+
+** Added
+
+- *The British Isles*: the 41 NUTS 2016 level-2 regions of the United Kingdom
+  (Tees Valley and Durham, Northumberland and Tyne and Wear, Cumbria, Greater
+  Manchester, Lancashire, Cheshire, Merseyside, East Yorkshire and Northern
+  Lincolnshire, North Yorkshire, South Yorkshire, West Yorkshire, Derbyshire
+  and Nottinghamshire, Leicestershire, Rutland and Northamptonshire,
+  Lincolnshire, Herefordshire, Worcestershire and Warwickshire, Shropshire and
+  Staffordshire, West Midlands, East Anglia, Bedfordshire and Hertfordshire,
+  Essex, the five London regions, Berkshire, Buckinghamshire and Oxfordshire,
+  Surrey, East and West Sussex, Hampshire and Isle of Wight, Kent,
+  Gloucestershire, Wiltshire and Bristol/Bath, Dorset and Somerset, Cornwall
+  and Isles of Scilly, Devon, West Wales and The Valleys, East Wales, the five
+  Scottish regions and Northern Ireland) and Ireland's three NUTS 2021
+  level-2 regions (Northern and Western, Southern, Eastern and Midland).  Each
+  has English endonyms plus German and French exonyms, Welsh for Wales, Gaelic
+  for the Highlands and Islands, Irish for Northern Ireland and Ireland, four
+  major cities each (=district=, =borough=, =county= and =council-area=
+  divisions), and Roman/Caledonian/Gaelic, medieval (Kingdom of England,
+  Kingdom of Scotland, Principality of Wales, Gaelic Ulster, Lordship of
+  Ireland) and early-modern (Kingdom of Great Britain, United Kingdom) eras.
+  The border between Northern Ireland and Ireland shares complete edges, and
+  the Lough Neagh hole stays a hole in Northern Ireland.
+- *New sea zones*: the old eight zones are joined by the Bay of Biscay, the
+  Celtic Sea, the English Channel, the Irish Sea, the Wadden Sea, the Skagerrak
+  and the Kiel Canal, so the British Isles and the Danish straits are
+  surrounded by the seas they are actually in.  A sea that wraps around another
+  zone is several rectangular patches (=atlantic_sea= has three, =north_sea=
+  and =baltic_sea= five), the generator refuses a partition that overlaps or
+  leaves the canvas uncovered, and the links connect the new zones to each
+  other and to every coast.  The Kiel Canal is the canal and the strait it
+  cuts: it links the Wadden Sea and Schleswig-Holstein to the Baltic.
+- *Three British realms*: =examples/demo/rules.scm= adds England (Inner London
+  - West, Kent, Essex), Scotland (Eastern Scotland, West Central Scotland) and
+  Ireland (Eastern and Midland, Southern), which read the map in English and
+  Irish and make the British Isles playable across the water.
+
+** Changed
+
+- *Moldova in three provinces*: the 37 Moldovan ADM1 units are merged into the
+  country's three development regions -- North Moldova (Nord, Bălți),
+  Centre Moldova (Centru, Chișinău) and South Moldova (Sud, Cahul, with
+  Transnistria) -- so Moldova's shape now reads like its neighbours'.  The
+  detail moves into the cities: 15, 14 and 17 divisions keep every district
+  seat, the capital's sectors, Gagauzia's towns and Transnistria's cities, and
+  =oraș= and =municipiu= local kinds stay.  The merged provinces carry a
+  =development-region= property (=MD-NORD=, =MD-CENTRU=, =MD-SUD=) instead of
+  an =iso3166= code, because ISO 3166-2 has no code for them; South Moldova
+  keeps the Bessarabia Governorate era.
+- *Canvas*: the map grows from 8000×9500 to 8080×9500 and shifts east by 80
+  units (=dx 1720= to =1800=) so Ireland fits in the west.  Every coordinate
+  in =examples/demo/map.scm= moves with it; the file grows to 2,105,235 bytes.
+- *Rules story*: the fifteen continental realms keep their setup provinces and
+  their first four ticks; with England, Scotland and Ireland the map claims all
+  326 land provinces on tick 38 (setup 39 owned, then 57, 75, 91 and 107).
+- *Tests*: =tests/script.rs= and =tests/check.rs= move to 341 provinces, 326
+  land provinces, tick 38, the regenerated neighbour graph, ring and hole
+  lists, the new canvas size, and the Welsh, Gaelic, Irish, Ulster,
+  development-region and British history checks.  The picking frame is rendered
+  at 808×950 (one tenth of the canvas) so the smallest enclaves keep a pixel
+  and the water pixels move to the new projection.  Total unit tests: 89
+  library plus 6 CLI.
+- *Documentation*: the README, user guide, contributing guide and this file
+  describe the 39-country map, the new sea zones, the NUTS 2016 source and its
+  licence, the merged Moldovan regions and the rebuild recipe.
+- The crate version is 0.15.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged, but the new
+  map has a different size and province count, so saves and logs written for
+  the 0.14.0 map do not load on the 0.15.0 map.
+
+** Limits
+
+- The United Kingdom's regions come from NUTS 2016: the Eurostat NUTS
+  regulation no longer covers the country, so its regions are the last
+  published set rather than the current statistical geography.
+- The sea zones are rectangles on the map grid, so their borders are straight
+  lines rather than coastlines, and the island of Man and the Channel Islands
+  are not provinces: the sea zones cover them.
+- Moldova's districts are now cities rather than provinces, so the district
+  borders are no longer part of the province geometry.
+- The window still presents only the software renderer, and the Compatibility
+  and Native GPU backends, cached ID tiles and a text interface remain
+  milestones.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 95 unit
+  tests (89 library plus 6 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (341 provinces, 326 land and 15 sea zones, 2,105,235
+  bytes), and its own sea-partition check passes.
+- =kortr examples/demo --check= reports 341 provinces and =check: ok=.
+- =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (39 frames,
+  808×994) and =docs/demo.png= (2020×2375).
+- The demo at tick 2 reports 75 owned provinces and state
+  =e983f0c9e19dc871=; tick 38 reports 326 owned provinces and state
+  =20b6f91727f63f96=.
+
 * 0.14.0 — 2027-01-01
 
 Ukraine and Moldova become full regions on the Europe demo map, and the

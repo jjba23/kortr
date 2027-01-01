@@ -27,7 +27,10 @@
     ("venice"   "#9b6bd6" "it" "veneto" "friuli_venezia_giulia")
     ("france"   "#d1495b" "fr" "ile_de_france" "centre_val_de_loire")
     ("castile"  "#8c6239" "es" "madrid" "castilla_la_mancha")
-    ("portugal" "#b8860b" "pt" "lisboa" "centro")))
+    ("portugal" "#b8860b" "pt" "lisboa" "centro")
+    ("england"  "#7b3fa0" "en" "inner_london_west" "kent" "essex")
+    ("scotland" "#2f4fa8" "en" "eastern_scotland" "west_central_scotland")
+    ("ireland"  "#3aa05f" "ga" "eastern_and_midland" "southern")))
 
 (define (realm-key realm) (first realm))
 
@@ -37,7 +40,8 @@
   ;; Holland and Brabant in Dutch, Denmark in Danish, Sweden in Swedish,
   ;; Prussia, Bavaria and Austria in German, Bohemia in Czech, Poland in
   ;; Polish, Hungary in Hungarian, Venice in Italian, France in French,
-  ;; Castile in Spanish and Portugal in Portuguese.
+  ;; Castile in Spanish, Portugal in Portuguese, England and Scotland in
+  ;; English and Ireland in Irish.
   (for-each
    (lambda (realm)
      (let ((key (first realm))
@@ -68,13 +72,13 @@
       (else (loop (cdr keys))))))
 
 ;; Each tick, every realm takes the first unowned land province it can reach.
-;; Fifteen realms start across Europe: the three Dutch realms (Frisia,
+;; Eighteen realms start across Europe: the three Dutch realms (Frisia,
 ;; Holland, Brabant), Denmark and Sweden in the north, Prussia, Bavaria,
 ;; Austria, Bohemia, Poland and Hungary in the centre, Venice in Italy,
-;; France in the west, and Castile and Portugal in Iberia.  They meet in
-;; Germany, the Alps, the Balkans, Ukraine and Moldova, and every land
-;; province is claimed on tick 55.  Islands and coasts joined by the map's
-;; strait links (Zealand to
+;; France in the west, Castile and Portugal in Iberia, and England, Scotland
+;; and Ireland across the water.  They meet in Germany, the Alps, the Balkans,
+;; Ukraine and Moldova, and every land province is claimed on tick 38.
+;; Islands and coasts joined by the map's strait links (Zealand to
 ;; Scania, Corsica to Provence, Sardinia to Corsica, Sicily to Calabria, the
 ;; Balearic Islands to Valencia, Malta to Sicily, and the Aegean and Ionian
 ;; islands to the Greek mainland) are reached like any other neighbour.

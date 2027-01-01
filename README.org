@@ -23,35 +23,37 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 800 :alt Animated demo of Kortr rendering a map of Europe — 37 countries from Portugal to Ukraine and Moldova, 316 land provinces and eight sea zones — while Guile Scheme rules play fifteen realms, from Frisia and Castile to Sweden and Venice, for 55 ticks until every province is claimed
+#+attr_html: :width 800 :alt Animated demo of Kortr rendering a map of Europe — 39 countries from Ireland and Portugal to Ukraine and Moldova, 326 land provinces and fifteen sea zones — while Guile Scheme rules play eighteen realms, from Frisia and Castile to Sweden and Venice, for 38 ticks until every province is claimed
 [[file:docs/demo.gif]]
 
-*The Europe demo.*  Setup and ticks 1–55, drawn by the software renderer with no
-GPU.  The map covers 37 countries of Europe: 316 land provinces — the 246
-Eurostat GISCO NUTS 2021 level-2 regions of 29 countries (the twelve Dutch,
+*The Europe demo.*  Setup and ticks 1–38, drawn by the software renderer with no
+GPU.  The map covers 39 countries of Europe: 326 land provinces — the 249
+Eurostat GISCO NUTS 2021 level-2 regions of 30 countries (the twelve Dutch,
 eleven Belgian, one Luxembourg, five Danish, 38 German, 17 Polish, 22 French,
 seven Swiss, nine Austrian, eight Czech, four Slovak, eight Hungarian, two
 Slovenian, four Croatian, 21 Italian, 16 Spanish, five Portuguese, eight
 Swedish, six Norwegian, four Finnish, three Albanian, six Bulgarian, thirteen
 Greek, one Liechtenstein, one Montenegrin, one North Macedonian, one Maltese,
-eight Romanian and four Serbian regions), the 27 Ukrainian ADM1 units (24
-oblasts plus Kyiv, Crimea and Sevastopol), the 37 Moldovan ADM1 units (32
-districts, the municipalities of Bălți, Bender and Chișinău, and Gagauzia and
-Transnistria), plus single provinces for Bosnia and Herzegovina, Kosovo,
-Andorra, Monaco, San Marino and Vatican City — islands, lakes and enclave
-holes, and eight sea zones around the coast.  The rules play *fifteen realms*: Frisia, Holland and
-Brabant in the Low Countries; Denmark and Sweden in the north; Prussia,
-Bavaria, Austria, Bohemia, Poland and Hungary in the centre; Venice in Italy;
-France in the west; and Castile and Portugal in Iberia.  Each holds two or
-three provinces at setup and claims the first reachable province every tick,
-so the map fills from fifteen directions at once: the Dutch and German lands
-fill first, France and the Alps follow, and the fifteen realms meet in
-Germany, the Balkans, Ukraine, Moldova and the microstates until all 316 land
-provinces are owned on tick 55.  The map frames are actual BMP files written by =kortr
-examples/demo --out ...= at setup and ticks 1 through 55;
-=tools/build_demo_gif.scm= renders them, draws the captions with ImageMagick
-and assembles the GIF with gifsicle.  The tick-55 still frame lives at
-=docs/demo.png=.
+eight Romanian, four Serbian and three Irish regions), the 41 level-2 regions
+of the United Kingdom (from the NUTS 2016 release, the last one that covers
+it), the 27 Ukrainian ADM1 units (24 oblasts plus Kyiv, Crimea and
+Sevastopol), Moldova's three development regions (Nord, Centru and Sud, with
+its 37 ADM1 districts kept as the province cities), plus single provinces for
+Bosnia and Herzegovina, Kosovo, Andorra, Monaco, San Marino and Vatican City —
+islands, lakes and enclave holes, and fifteen sea zones around the coast.  The
+rules play *eighteen realms*: Frisia, Holland and Brabant in the Low
+Countries; Denmark and Sweden in the north; Prussia, Bavaria, Austria,
+Bohemia, Poland and Hungary in the centre; Venice in Italy; France in the
+west; Castile and Portugal in Iberia; and England, Scotland and Ireland across
+the water.  Each holds two or three provinces at setup and claims the first
+reachable province every tick, so the map fills from eighteen directions at
+once: the Dutch and German lands fill first, France and the Alps follow, and
+the eighteen realms meet in Germany, the Balkans, Ukraine, Moldova and the
+microstates until all 326 land provinces are owned on tick 38.  The map frames
+are actual BMP files written by =kortr examples/demo --out ...= at setup and
+ticks 1 through 38; =tools/build_demo_gif.scm= renders them, draws the
+captions with ImageMagick and assembles the GIF with gifsicle.  The tick-38
+still frame lives at =docs/demo.png=.
 
 |                        |                                                                 |
 |------------------------+-----------------------------------------------------------------|
@@ -97,13 +99,16 @@ buttons: click a button, drag or use the keyboard to pan, scroll to zoom
 around the cursor, click a province to pick it, switch the five map modes and
 step ticks while the rules engine stays alive; =Tab= and =Shift+Tab= move
 focus between the buttons and =Enter= or =Space= activates them.  The Europe
-demo now covers 37 countries and 324 provinces (316 land and eight sea zones):
-the whole Balkans, the 27 Ukrainian ADM1 units, the 37 Moldovan ADM1 units and
-the European microstates, with the 0.12.0 lake cut-outs still in place.  The
-demo plays fifteen realms from Frisia and Castile to Sweden and Venice for 55
-ticks until all 316 land provinces are claimed.  Command logs and replay from
-0.6.0 still work without changes.  It is still a vertical slice, not a
-finished engine.
+demo now covers 39 countries and 341 provinces (326 land and fifteen sea
+zones): the whole Balkans, the 27 Ukrainian ADM1 units, Moldova's three
+development regions, the British Isles (the 41 NUTS 2016 regions of the United
+Kingdom and the three regions of Ireland) and the European microstates, with
+the 0.12.0 lake cut-outs still in place.  The sea is now cut into the Bay of
+Biscay, Celtic Sea, English Channel, Irish Sea, Wadden Sea, Skagerrak and Kiel
+Canal as well as the older zones.  The demo plays eighteen realms from Frisia
+and Castile to Sweden, Venice and England for 38 ticks until all 326 land
+provinces are claimed.  Command logs and replay from 0.6.0 still work without
+changes.  It is still a vertical slice, not a finished engine.
 
 ** Works now
 
@@ -124,12 +129,16 @@ finished engine.
   explicit links; up to 65,535 provinces (16-bit IDs).
 - *Demo map generator*: =tools/build_demo_map.scm= rebuilds
   =examples/demo/map.scm= from the bundled =tools/nuts2-2021-level2.geojson=
-  (the 246 NUTS 2021 level-2 regions of 29 countries, without overseas
-  regions), =tools/extra-regions.geojson= (GISCO Countries 2020 outlines for
-  Andorra, Bosnia and Herzegovina, Monaco, San Marino and Vatican City),
+  (the 249 NUTS 2021 level-2 regions of 30 countries, without overseas
+  regions), =tools/nuts2-2016-united-kingdom.geojson= (the 41 level-2 regions
+  of the United Kingdom from NUTS 2016, the last release that covers it),
+  =tools/extra-regions.geojson= (GISCO Countries 2020 outlines for Andorra,
+  Bosnia and Herzegovina, Monaco, San Marino and Vatican City),
   =tools/eastern-subregions.geojson= (the GeoBoundaries ADM1 provinces of
-  Ukraine and Moldova, partitioned on the GISCO outlines), Kosovo's derived gap
-  ring and the metadata in the script.  It is a Guile 3 program that needs
+  Ukraine and Moldova, partitioned on the GISCO outlines, with Moldova's 37
+  districts merged into its three development regions), =tools/lakes-10m.geojson=
+  (Natural Earth lakes cut out of the provinces), Kosovo's derived gap ring and
+  the metadata in the script.  It is a Guile 3 program that needs
   only modules shipped with Guile, including its own small JSON reader, checks
   that the GeoJSON features and metadata region IDs match, and needs no files
   outside the repository; CI rebuilds the map and fails if the committed file
@@ -316,18 +325,19 @@ with =cargo run --release -- ...=.
 * Quick start: your first map in under a minute
 
 The worked example is [[file:examples/demo/map.scm][Europe]], a
-324-province map (316 land, eight sea): the twelve Dutch provinces, the eleven
+341-province map (326 land, fifteen sea): the twelve Dutch provinces, the eleven
 Belgian NUTS 2021 regions, Luxembourg, the five Danish regions, the 38 German
 NUTS 2021 regions, the 17 Polish NUTS 2021 regions, the 22 French, seven Swiss,
 nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian, four
 Croatian, 21 Italian, 16 Spanish, five Portuguese, eight Swedish, six
 Norwegian, four Finnish, three Albanian, six Bulgarian, 13 Greek, one
 Liechtenstein, one Montenegrin, one North Macedonian, one Maltese, eight
-Romanian and four Serbian regions, the 27 Ukrainian ADM1 units (24 oblasts
-plus Kyiv, Crimea and Sevastopol), the 37 Moldovan ADM1 units (districts,
-municipalities, Gagauzia and Transnistria), plus Bosnia and Herzegovina,
-Kosovo, Andorra, Monaco, San Marino and Vatican City, with fifteen realms and
-55 ticks that claim every land province:
+Romanian, four Serbian and three Irish regions, the 41 United Kingdom regions
+of NUTS 2016, the 27 Ukrainian ADM1 units (24 oblasts plus Kyiv, Crimea and
+Sevastopol), Moldova's three development regions (with its districts as the
+province cities), plus Bosnia and Herzegovina, Kosovo, Andorra, Monaco, San
+Marino and Vatican City, with eighteen realms and 38 ticks that claim every
+land province:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -338,10 +348,10 @@ Ryzen 5 7640U):
 
 #+begin_example
 scenario: Europe
-provinces: 324
-realms: 15 (62 owned provinces)
+provinces: 341
+realms: 18 (75 owned provinces)
 ticks: 2
-state: 2b49573fd66889bb
+state: e983f0c9e19dc871
 map-mode: political
 renderer: software
 wrote: /tmp/kortr-demo.bmp (1280x720, 13.9 ms)
@@ -353,8 +363,9 @@ take Guile keyword arguments (=#:name= style), quasiquote and list processing
 build a =(map ...)= datum that Rust then validates.  A static quoted datum is still read without Guile for fast,
 line-numbered schema errors.
 The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions for
-29 countries, GISCO Countries 2020 for Bosnia and Herzegovina and the
-microstates, and the GeoBoundaries ADM1 outlines for Ukraine and Moldova
+30 countries, the GISCO NUTS 2016 level-2 regions for the United Kingdom,
+GISCO Countries 2020 for Bosnia and Herzegovina and the microstates, and the
+GeoBoundaries ADM1 outlines for Ukraine and Moldova
 (OpenStreetMap/Wambacher, ODbL 1.0; UNHCR/OCHA FISS, CC BY 3.0 IGO) clipped to
 the GISCO countries and partitioned on the map grid, all in one equirectangular
 projection so every international border shares complete edges; Kosovo's ring
@@ -435,25 +446,28 @@ cargo run --release -- examples/demo --ticks 1 --out /tmp/tick1.bmp
 cargo run --release -- examples/demo --ticks 2 --out /tmp/tick2.bmp
 #+end_src
 
-At setup fifteen realms hold 32 provinces: Frisia (Groningen, Friesland and
+At setup eighteen realms hold 39 provinces: Frisia (Groningen, Friesland and
 Drenthe), Holland (Noord-Holland, Zuid-Holland and Utrecht), Brabant
 (Noord-Brabant), Denmark (Hovedstaden, Sjælland and Syddanmark), Sweden
 (Stockholm and Östra Mellansverige), Prussia (Berlin and Brandenburg), Bavaria
 (Upper and Lower Bavaria), Austria (Wien and Niederösterreich), Bohemia (Praha
 and Střední Čechy), Poland (Lesser Poland and Mazovia), Hungary (Budapest and
 Pest), Venice (Veneto and Friuli-Venezia Giulia), France (Île-de-France and
-Centre-Val de Loire), Castile (Madrid and Castilla-La Mancha) and Portugal
-(Lisboa and Centro).  On tick 1 every realm claims its first frontier province:
+Centre-Val de Loire), Castile (Madrid and Castilla-La Mancha), Portugal
+(Lisboa and Centro), England (Inner London - West, Kent and Essex), Scotland
+(Eastern Scotland and West Central Scotland) and Ireland (Eastern and Midland
+and Southern).  On tick 1 every realm claims its first frontier province:
 Overijssel, Flevoland and Gelderland in the Low Countries, Lüneburg for
 Prussia, Swabia for Bavaria, Carinthia for Venice, Burgundy for France, Aragon
-for Castile and ten more across the continent (47 owned).  On tick 2 Holland
-takes Zeeland, Brabant takes Dutch Limburg and Frisia crosses into Germany at
-Weser-Ems (62 owned), so all twelve Dutch land provinces are claimed while the
-sea stays unowned.  Tick 3 adds Antwerp, Belgian Limburg and Hanover (76
-owned), tick 4 adds East Flanders, Flemish Brabant and Brunswick (90 owned),
-and the fifteen realms then meet in Germany, the Alps, Italy, the Balkans,
-Ukraine and Moldova until all 316 land provinces are owned on tick 55 while
-the eight sea zones stay unowned.
+for Castile, ten more across the continent, and East Anglia, North Eastern
+Scotland and Northern and Western across the water (57 owned).  On tick 2
+Holland takes Zeeland, Brabant takes Dutch Limburg and Frisia crosses into
+Germany at Weser-Ems (75 owned), so all twelve Dutch land provinces are
+claimed while the sea stays unowned.  Tick 3 adds Antwerp, Belgian Limburg and
+Hanover (91 owned), tick 4 adds East Flanders, Flemish Brabant and Brunswick
+(107 owned), and the eighteen realms then meet in Germany, the Alps, Italy,
+the Balkans, Ukraine and Moldova until all 326 land provinces are owned on
+tick 38 while the fifteen sea zones stay unowned.
 
 The demo provinces also carry dated data.  Each has default 2024 country,
 culture, religion, inhabitants and major municipalities/cities (=gemeente= in
@@ -514,8 +528,9 @@ cargo run --release -- examples/demo --ticks 0 --language fi      # scenario: Eu
 #+end_src
 
 Recolour the same map in other modes.  =culture= shows Frisian Friesland apart
-from the Dutch and Belgian provinces; =country= separates all 37 countries,
-from Portugal to Ukraine and Moldova; =religion= and =terrain= colour the same
+from the Dutch and Belgian provinces; =country= separates all 39 countries,
+from Ireland and Portugal to Ukraine and Moldova; =religion= and =terrain=
+colour the same
 province ID map:
 
 #+begin_src sh
@@ -635,8 +650,8 @@ path that keeps 1-based line numbers.
 ** Map format at a glance
 
 A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
-324 provinces: 37 countries' regions from Portugal to Ukraine and Moldova and
-8 sea zones, with detailed outlines):
+341 provinces: 39 countries' regions from Ireland and Portugal to Ukraine and
+Moldova and 15 sea zones, with detailed outlines):
 
 #+begin_src scheme
 ; The final value of map.scm is a (map ...) datum.  A static quoted datum is
