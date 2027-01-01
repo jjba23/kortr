@@ -10,25 +10,32 @@
 ;;; A pure quoted `'(map ...)` datum is still accepted by the fast static
 ;;; data parser (with 1-based line numbers), but this demo is a program.
 ;;;
-;;; The map covers 20 countries of western, central and northern Europe:
-;;; the Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland,
-;;; with France, Switzerland, Austria, Czechia, Slovakia, Hungary,
-;;; Slovenia, Croatia, Italy, Spain, Portugal, Sweden, Norway and
-;;; Finland: 208 land provinces (NUTS 2021 level 2) and eight sea zones.
-;;; Sea zones come first and partition the canvas; land polygons paint
+;;; The map covers 36 countries of Europe: the Netherlands, Belgium,
+;;; Luxembourg, Denmark, Germany and Poland, with France, Switzerland,
+;;; Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy, Spain,
+;;; Portugal, Sweden, Norway and Finland; the Balkans (Albania, Bosnia and
+;;; Herzegovina, Bulgaria, Greece, Kosovo, Montenegro, North Macedonia,
+;;; Romania and Serbia); Ukraine; and the microstates (Andorra,
+;;; Liechtenstein, Malta, Monaco, San Marino and Vatican City): 253 land
+;;; provinces and eight sea zones.  The NUTS 2021 level-2 regions cover
+;;; 29 countries; Bosnia and Herzegovina, Kosovo, Ukraine, Andorra,
+;;; Monaco, San Marino and Vatican City are single provinces.  Sea zones
+;;; come first and partition the 8000 x 9500 canvas; land polygons paint
 ;;; over them.  Two provinces are neighbours when they share a complete
 ;;; polygon edge, so the international borders come from the shapes.
 ;;; Enclaves and exclave rings use holes and later declarations: Brussels
 ;;; in Flemish Brabant, the Antwerp ring in Noord-Brabant, Berlin in
-;;; Brandenburg and a small Bremen exclave ring in Lüneburg; shared hole
-;;; edges make the neighbours without a link.  Hamburg shares outer
-;;; boundary edges.  The Warsaw Capital Region is cut out of Mazovia.
+;;; Brandenburg, a small Bremen exclave ring in Lüneburg, and San Marino
+;;; and the Vatican in Italy; shared hole edges make the neighbours
+;;; without a link.  Hamburg shares outer boundary edges.  The Warsaw
+;;; Capital Region is cut out of Mazovia.
 ;;; Islands are extra rings of the same province, including Texel, the
 ;;; Wadden islands, Zeeland's delta, Rügen, Sylt, Fehmarn, Bornholm,
 ;;; Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula, the
-;;; Croatian archipelago, the Swedish skerries and the Norwegian fjord
-;;; coast.  Corsica, Sardinia, Sicily and the Balearic Islands are
-;;; single-province islands joined to the mainland by strait links.
+;;; Croatian archipelago, the Greek and Ionian archipelagos, Malta's
+;;; islands, the Swedish skerries and the Norwegian fjord coast.  Corsica,
+;;; Sardinia, Sicily, the Balearic Islands, Malta, Crete and the Aegean
+;;; and Ionian Islands are joined to the mainland by strait links.
 ;;;
 ;;; Inland water is cut out of the provinces that the NUTS regions give it
 ;;; to: the IJsselmeer and the Markermeer out of Flevoland, Friesland and
@@ -36,21 +43,23 @@
 ;;; and Bodensee out of the regions around them.  The lake outlines come
 ;;; from Natural Earth 1:10m lakes (tools/lakes-10m.geojson); the sea
 ;;; zone underneath shows through, and land inside a lake is put back.
-;;; Lakes and microstates the NUTS outline leaves as a gap with no water
-;;; outline show the sea zone too.
+;;; Gaps the outlines leave with no province or water outline show the
+;;; sea zone too; the microstates are filled by their own provinces.
 ;;;
 ;;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions
-;;; (1:3 million generalisation), projected with an equirectangular
+;;; (1:3 million generalisation) and GISCO Countries 2020 (1:3 million)
+;;; for the non-NUTS countries, projected with an equirectangular
 ;;; projection at standard parallel 52.15 degrees (255 pixels per
-;;; degree of latitude) and rounded to integer map units.
+;;; degree of latitude) and rounded to integer map units.  Kosovo's ring
+;;; is the gap left by its NUTS 2021 neighbours.
 ;;; Rebuild this file with tools/build_demo_map.scm; the bundled source
 ;;; data and the recipe are in the repository (docs/contributing.org).
 ;;;
 ;;; Names are localised: default names are English (`language en`),
 ;;; `own-language` gives endonym languages, and `names` holds translations
 ;;; and exonyms.  Province data is dated: default data describes 2024
-;;; (country, culture, religion, inhabitants, major cities and a
-;;; nuts2021 property); `history` adds inclusive Roman (-57..475),
+;;; (country, culture, religion, inhabitants, major cities and a nuts2021
+;;; or iso3166 property); `history` adds inclusive Roman (-57..475),
 ;;; medieval (476..1499) and early-modern (1500..1829) eras.  Population
 ;;; figures and historical polities are approximate and illustrative.
 
@@ -165,7 +174,7 @@
       #:kind 'sea
       #:names '((nl . "De Atlantische Oceaan") (fr . "L'océan Atlantique") (de . "Der Atlantik") (fy . "De Atlantyske Oseaan") (da . "Atlanterhavet") (pl . "Ocean Atlantycki") (es . "El océano Atlántico") (pt . "O Oceano Atlântico") (it . "L'oceano Atlantico") (sv . "Atlanten") (no . "Atlanterhavet"))
       #:polygons '(
-        (0 0 1500 0 1500 9340 0 9340)
+        (0 0 1500 0 1500 9500 0 9500)
       )
     )
     (province-form
@@ -201,7 +210,7 @@
       #:kind 'sea
       #:names '((nl . "De Barentszzee") (fr . "La mer de Barents") (de . "Die Barentssee") (pl . "Morze Barentsa") (no . "Barentshavet") (fi . "Barentsinmeri"))
       #:polygons '(
-        (5400 0 6680 0 6680 1900 5400 1900)
+        (5400 0 8000 0 8000 1900 5400 1900)
       )
     )
     (province-form
@@ -210,7 +219,7 @@
       #:kind 'sea
       #:names '((nl . "De Zwarte Zee") (fr . "La mer Noire") (de . "Das Schwarze Meer") (pl . "Morze Czarne") (sv . "Svarta havet"))
       #:polygons '(
-        (5400 1900 6680 1900 6680 6900 5400 6900)
+        (5400 1900 8000 1900 8000 7600 5400 7600)
       )
     )
     (province-form
@@ -219,7 +228,7 @@
       #:kind 'sea
       #:names '((nl . "De Middellandse Zee") (fr . "La mer Méditerranée") (de . "Das Mittelmeer") (da . "Middelhavet") (pl . "Morze Śródziemne") (es . "El mar Mediterráneo") (pt . "O mar Mediterrâneo") (it . "Il mar Mediterraneo") (sv . "Medelhavet"))
       #:polygons '(
-        (1500 6900 5400 6900 5400 9340 1500 9340)
+        (1500 6900 5400 6900 5400 9500 1500 9500)
       )
     )
     (province-form
@@ -228,7 +237,7 @@
       #:kind 'sea
       #:names '((nl . "De Egeïsche Zee") (fr . "La mer Égée") (de . "Die Ägäis") (pl . "Morze Egejskie"))
       #:polygons '(
-        (5400 6900 6680 6900 6680 9340 5400 9340)
+        (5400 7600 8000 7600 8000 9500 5400 9500)
       )
     )
     (province-form
@@ -13932,7 +13941,7 @@
         (3645 7837 3642 7839 3642 7837 3644 7835)
       )
       #:holes '(
-        (3560 7589 3561 7590 3563 7590 3562 7586)
+        (3560 7589 3562 7586 3563 7590 3561 7590)
       )
     )
     (province-form
@@ -19653,6 +19662,3935 @@
         (5290 2053 5290 2056 5285 2054 5286 2053)
       )
     )
+    (province-form
+      #:key 'northern_albania
+      #:name "Northern Albania"
+      #:kind 'land
+      #:own-languages '(sq)
+      #:names '((sq . "Veri") (de . "Nordalbanien") (fr . "Albanie du Nord"))
+      #:data
+      (list
+        '(country albania)
+        '(culture albanian)
+        '(religion secular)
+        '(inhabitants 700000)
+        '(property nuts2021 AL01)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Shkodër"
+          #:inhabitants 135000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Kukës"
+          #:inhabitants 16000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Lezhë"
+          #:inhabitants 15000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Pukë"
+          #:inhabitants 3000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 4000
+          #:division-kind 'tribe
+          #:local-kind 'fis
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_arbanon
+          #:culture 'albanian
+          #:religion 'catholic
+          #:inhabitants 14000
+          #:division-kind 'principality
+          #:local-kind 'principata
+          #:name "Principality of Arbanon"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'albanian
+          #:religion 'muslim
+          #:inhabitants 70000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Albania"
+        )
+      )
+      #:polygons '(
+        (4706 7436 4716 7445 4717 7442 4723 7438 4726 7439 4728 7435 4732 7432 4733 7432 4735 7433 4737 7434 4739 7433 4743 7434 4744 7429 4745 7425 4750 7423 4751 7421 4754 7422 4759 7428 4768 7435 4773 7449 4777 7454 4777 7457 4775 7462 4780 7468 4780 7475 4781 7481 4790 7483 4796 7481 4799 7485 4806 7491 4814 7495 4823 7509 4830 7529 4831 7532 4830 7542 4830 7545 4835 7553 4840 7572 4839 7579 4833 7585 4835 7595 4832 7596 4830 7597 4830 7603 4830 7604 4830 7609 4832 7617 4830 7618 4826 7621 4823 7633 4825 7642 4823 7650 4829 7670 4815 7678 4815 7688 4820 7695 4822 7706 4826 7709 4829 7715 4825 7729 4820 7733 4821 7738 4818 7736 4817 7730 4814 7725 4811 7719 4803 7719 4799 7723 4795 7725 4788 7724 4779 7730 4767 7725 4762 7718 4757 7714 4755 7714 4753 7719 4752 7719 4749 7713 4742 7709 4738 7697 4732 7689 4728 7688 4727 7697 4722 7704 4704 7707 4702 7716 4697 7714 4694 7702 4690 7707 4687 7703 4683 7705 4682 7717 4683 7724 4686 7728 4685 7746 4681 7747 4678 7754 4667 7750 4661 7741 4655 7740 4653 7737 4650 7718 4654 7715 4656 7709 4663 7701 4665 7693 4665 7683 4659 7677 4657 7671 4665 7673 4673 7671 4675 7668 4678 7662 4676 7659 4675 7658 4675 7656 4675 7652 4677 7639 4677 7634 4676 7633 4675 7625 4679 7622 4679 7614 4667 7604 4652 7599 4644 7603 4645 7593 4640 7587 4643 7583 4641 7578 4641 7575 4646 7573 4644 7556 4645 7545 4648 7537 4631 7519 4631 7517 4640 7503 4651 7481 4651 7475 4653 7469 4660 7463 4669 7446 4674 7433 4682 7426 4682 7415 4684 7412 4689 7405 4692 7403 4697 7397 4699 7396 4703 7401 4704 7406 4707 7412 4703 7418 4703 7427)
+      )
+    )
+    (province-form
+      #:key 'central_albania
+      #:name "Central Albania"
+      #:kind 'land
+      #:own-languages '(sq)
+      #:names '((sq . "Qendër") (de . "Zentralalbanien") (fr . "Albanie centrale"))
+      #:data
+      (list
+        '(country albania)
+        '(culture albanian)
+        '(religion secular)
+        '(inhabitants 1200000)
+        '(property nuts2021 AL02)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Tiranë"
+          #:inhabitants 420000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Durrës"
+          #:inhabitants 175000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Elbasan"
+          #:inhabitants 78000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Berat"
+          #:inhabitants 36000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 6000
+          #:division-kind 'tribe
+          #:local-kind 'fis
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_arbanon
+          #:culture 'albanian
+          #:religion 'catholic
+          #:inhabitants 24000
+          #:division-kind 'principality
+          #:local-kind 'principata
+          #:name "Principality of Arbanon"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'albanian
+          #:religion 'muslim
+          #:inhabitants 120000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Albania"
+        )
+      )
+      #:polygons '(
+        (4749 7713 4752 7719 4753 7719 4755 7714 4757 7714 4762 7718 4767 7725 4779 7730 4788 7724 4795 7725 4799 7723 4803 7719 4811 7719 4814 7725 4817 7730 4818 7736 4821 7738 4823 7760 4826 7768 4829 7770 4834 7780 4835 7785 4834 7790 4836 7795 4837 7807 4835 7814 4826 7807 4814 7818 4808 7821 4806 7832 4803 7838 4814 7866 4815 7868 4815 7874 4814 7875 4813 7877 4811 7882 4810 7885 4808 7885 4804 7884 4803 7884 4799 7885 4793 7883 4789 7888 4781 7893 4778 7893 4775 7886 4770 7887 4767 7883 4767 7879 4756 7876 4753 7865 4745 7862 4743 7853 4738 7853 4735 7851 4732 7853 4724 7853 4720 7856 4711 7848 4713 7835 4711 7830 4713 7823 4712 7819 4706 7814 4696 7817 4692 7811 4692 7805 4690 7802 4686 7803 4679 7802 4672 7808 4664 7809 4660 7807 4658 7812 4657 7817 4655 7819 4655 7809 4657 7797 4655 7785 4655 7782 4659 7777 4661 7769 4666 7760 4667 7750 4678 7754 4681 7747 4685 7746 4686 7728 4683 7724 4682 7717 4683 7705 4687 7703 4690 7707 4694 7702 4697 7714 4702 7716 4704 7707 4722 7704 4727 7697 4728 7688 4732 7689 4738 7697 4742 7709)
+      )
+    )
+    (province-form
+      #:key 'southern_albania
+      #:name "Southern Albania"
+      #:kind 'land
+      #:own-languages '(sq)
+      #:names '((sq . "Jug") (de . "Südalbanien") (fr . "Albanie du Sud"))
+      #:data
+      (list
+        '(country albania)
+        '(culture albanian)
+        '(religion secular)
+        '(inhabitants 900000)
+        '(property nuts2021 AL03)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Vlorë"
+          #:inhabitants 90000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Korçë"
+          #:inhabitants 75000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Gjirokastër"
+          #:inhabitants 35000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'bashki
+          #:name "Sarandë"
+          #:inhabitants 17000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 4000
+          #:division-kind 'tribe
+          #:local-kind 'fis
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_arbanon
+          #:culture 'albanian
+          #:religion 'catholic
+          #:inhabitants 18000
+          #:division-kind 'principality
+          #:local-kind 'principata
+          #:name "Principality of Arbanon"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'albanian
+          #:religion 'muslim
+          #:inhabitants 90000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Albania"
+        )
+      )
+      #:polygons '(
+        (4836 7795 4841 7797 4847 7796 4852 7821 4857 7840 4857 7841 4861 7844 4863 7843 4868 7845 4870 7844 4871 7843 4872 7841 4873 7837 4875 7835 4893 7841 4895 7845 4896 7856 4896 7870 4893 7877 4896 7880 4897 7886 4902 7893 4907 7902 4907 7916 4905 7930 4900 7934 4895 7941 4891 7954 4888 7955 4875 7952 4871 7960 4867 7964 4866 7979 4864 7985 4862 7988 4861 7992 4857 7995 4854 8003 4855 8016 4853 8022 4848 8027 4848 8031 4850 8035 4848 8042 4848 8048 4838 8053 4829 8057 4823 8053 4819 8057 4814 8056 4812 8055 4807 8060 4803 8075 4799 8075 4792 8077 4796 8087 4796 8093 4799 8099 4802 8102 4807 8114 4807 8121 4803 8128 4801 8128 4799 8127 4796 8124 4789 8121 4788 8124 4790 8130 4788 8134 4792 8143 4786 8148 4783 8157 4778 8155 4777 8159 4777 8163 4772 8164 4762 8161 4756 8155 4747 8151 4744 8152 4740 8151 4741 8140 4739 8136 4742 8130 4744 8109 4729 8098 4732 8091 4732 8088 4720 8064 4716 8061 4711 8061 4709 8057 4705 8055 4702 8049 4688 8041 4659 8018 4645 7997 4642 7984 4633 7968 4633 7965 4638 7964 4644 7969 4648 7976 4651 7989 4654 7991 4658 7989 4661 7984 4662 7960 4648 7944 4641 7920 4636 7909 4636 7904 4641 7895 4643 7888 4645 7870 4643 7863 4647 7858 4651 7840 4660 7828 4660 7824 4655 7819 4657 7817 4658 7812 4660 7807 4664 7809 4672 7808 4679 7802 4686 7803 4690 7802 4692 7805 4692 7811 4696 7817 4706 7814 4712 7819 4713 7823 4711 7830 4713 7835 4711 7848 4720 7856 4724 7853 4732 7853 4735 7851 4738 7853 4743 7853 4745 7862 4753 7865 4756 7876 4767 7879 4767 7883 4770 7887 4775 7886 4778 7893 4781 7893 4789 7888 4793 7883 4799 7885 4803 7884 4804 7884 4808 7885 4810 7885 4811 7882 4813 7877 4814 7875 4815 7874 4815 7868 4814 7866 4803 7838 4806 7832 4808 7821 4814 7818 4826 7807 4835 7814 4837 7807)
+        (4632 7948 4630 7953 4629 7949 4628 7948 4627 7945 4628 7942)
+      )
+    )
+    (province-form
+      #:key 'northwest_bulgaria
+      #:name "Northwest Bulgaria"
+      #:kind 'land
+      #:own-languages '(bg)
+      #:names '((bg . "Северозападен") (de . "Nordwestbulgarien") (fr . "Bulgarie du Nord-Ouest"))
+      #:data
+      (list
+        '(country bulgaria)
+        '(culture bulgarian)
+        '(religion secular)
+        '(inhabitants 720000)
+        '(property nuts2021 BG31)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Vratsa"
+          #:inhabitants 60000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Pleven"
+          #:inhabitants 100000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Montana"
+          #:inhabitants 40000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Vidin"
+          #:inhabitants 35000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'thrace
+          #:culture 'thracian
+          #:religion 'pagan
+          #:inhabitants 4000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Thracians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'second_bulgarian_empire
+          #:culture 'bulgarian
+          #:religion 'orthodox
+          #:inhabitants 14000
+          #:division-kind 'tsardom
+          #:local-kind 'tsarstvo
+          #:name "Second Bulgarian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bulgarian
+          #:religion 'muslim
+          #:inhabitants 72000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Sofia"
+        )
+      )
+      #:polygons '(
+        (5211 7103 5220 7106 5231 7104 5236 7102 5253 7093 5262 7093 5278 7091 5292 7096 5297 7102 5299 7104 5304 7106 5310 7107 5321 7103 5327 7104 5333 7110 5346 7116 5366 7118 5381 7129 5386 7130 5398 7134 5419 7131 5432 7125 5445 7115 5459 7116 5470 7124 5477 7131 5478 7131 5483 7133 5496 7128 5511 7127 5523 7123 5537 7133 5545 7134 5553 7130 5567 7137 5571 7142 5560 7144 5558 7152 5553 7155 5560 7173 5553 7187 5546 7192 5545 7196 5547 7199 5556 7199 5558 7202 5556 7205 5556 7212 5561 7214 5564 7219 5560 7227 5553 7231 5546 7241 5547 7245 5543 7254 5541 7260 5536 7263 5519 7260 5520 7275 5518 7278 5513 7281 5513 7284 5513 7292 5516 7300 5506 7306 5504 7315 5507 7334 5511 7340 5519 7341 5526 7359 5527 7369 5526 7369 5525 7371 5526 7372 5527 7371 5527 7373 5526 7376 5513 7378 5511 7381 5498 7379 5485 7383 5478 7380 5474 7379 5468 7369 5466 7366 5457 7362 5447 7362 5444 7363 5443 7369 5440 7372 5428 7373 5421 7372 5415 7369 5411 7367 5399 7369 5391 7366 5397 7356 5396 7354 5394 7330 5384 7324 5380 7319 5374 7294 5364 7293 5362 7300 5359 7302 5355 7298 5339 7295 5336 7292 5330 7291 5321 7301 5316 7300 5310 7294 5304 7300 5300 7309 5294 7304 5289 7291 5286 7290 5285 7287 5283 7283 5284 7278 5287 7274 5286 7271 5276 7268 5263 7268 5262 7270 5259 7276 5257 7277 5251 7276 5249 7280 5229 7279 5225 7271 5217 7261 5215 7258 5213 7260 5202 7256 5195 7251 5188 7237 5184 7225 5180 7221 5172 7210 5170 7210 5169 7208 5159 7206 5157 7200 5150 7198 5145 7192 5138 7187 5132 7166 5131 7145 5120 7132 5117 7116 5112 7102 5116 7085 5116 7073 5119 7067 5120 7053 5125 7050 5138 7048 5140 7046 5139 7042 5140 7040 5149 7038 5152 7037 5151 7026 5153 7014 5152 7011 5154 7009 5156 7002 5161 6999 5169 7003 5174 7005 5179 7012 5191 7020 5199 7028 5206 7029 5216 7032 5219 7036 5218 7038 5218 7040 5213 7051 5194 7057 5188 7077 5187 7086 5188 7092 5192 7096 5208 7102)
+      )
+      #:holes '(
+        (5525 7373 5524 7374 5521 7373 5523 7371)
+      )
+    )
+    (province-form
+      #:key 'north_central_bulgaria
+      #:name "North Central Bulgaria"
+      #:kind 'land
+      #:own-languages '(bg)
+      #:names '((bg . "Северен централен") (de . "Nordmittelbulgarien") (fr . "Bulgarie du Centre-Nord"))
+      #:data
+      (list
+        '(country bulgaria)
+        '(culture bulgarian)
+        '(religion secular)
+        '(inhabitants 780000)
+        '(property nuts2021 BG32)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Ruse"
+          #:inhabitants 145000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Veliko Tarnovo"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Gabrovo"
+          #:inhabitants 55000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Razgrad"
+          #:inhabitants 35000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'thrace
+          #:culture 'thracian
+          #:religion 'pagan
+          #:inhabitants 4000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Thracians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'second_bulgarian_empire
+          #:culture 'bulgarian
+          #:religion 'orthodox
+          #:inhabitants 16000
+          #:division-kind 'tsardom
+          #:local-kind 'tsarstvo
+          #:name "Second Bulgarian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bulgarian
+          #:religion 'muslim
+          #:inhabitants 78000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Sofia"
+        )
+      )
+      #:polygons '(
+        (5842 7017 5850 7020 5859 7018 5872 7024 5880 7022 5883 7034 5890 7038 5893 7039 5900 7050 5911 7048 5933 7050 5938 7042 5943 7047 5946 7057 5939 7061 5939 7066 5935 7072 5936 7076 5934 7080 5931 7081 5926 7076 5923 7075 5921 7080 5921 7084 5919 7092 5916 7094 5913 7094 5908 7088 5904 7092 5900 7092 5896 7100 5881 7106 5874 7117 5870 7120 5869 7129 5874 7137 5872 7139 5856 7135 5855 7132 5856 7127 5855 7126 5848 7126 5838 7131 5842 7142 5836 7143 5830 7155 5824 7158 5821 7154 5817 7158 5816 7164 5807 7167 5807 7172 5810 7181 5807 7184 5801 7185 5800 7190 5793 7193 5797 7198 5796 7202 5795 7204 5788 7206 5787 7212 5783 7217 5781 7225 5768 7220 5759 7220 5755 7211 5760 7210 5758 7204 5756 7202 5754 7200 5754 7195 5739 7197 5738 7191 5740 7186 5739 7183 5721 7168 5717 7169 5715 7175 5711 7177 5703 7174 5688 7178 5685 7194 5679 7202 5678 7205 5673 7206 5672 7210 5673 7211 5675 7215 5682 7217 5683 7223 5682 7227 5688 7229 5695 7235 5695 7238 5690 7244 5694 7247 5699 7256 5699 7263 5692 7268 5691 7277 5692 7281 5690 7284 5690 7287 5693 7292 5694 7297 5696 7300 5701 7302 5699 7306 5694 7309 5693 7314 5701 7316 5707 7321 5708 7327 5706 7332 5689 7343 5691 7348 5690 7353 5682 7360 5676 7363 5669 7362 5656 7366 5639 7362 5633 7358 5623 7364 5621 7363 5620 7366 5622 7370 5620 7372 5614 7369 5610 7371 5594 7370 5589 7376 5581 7375 5567 7370 5562 7373 5557 7365 5553 7363 5538 7373 5530 7371 5527 7373 5527 7371 5527 7369 5526 7359 5519 7341 5511 7340 5507 7334 5504 7315 5506 7306 5516 7300 5513 7292 5513 7284 5513 7281 5518 7278 5520 7275 5519 7260 5536 7263 5541 7260 5543 7254 5547 7245 5546 7241 5553 7231 5560 7227 5564 7219 5561 7214 5556 7212 5556 7205 5558 7202 5556 7199 5547 7199 5545 7196 5546 7192 5553 7187 5560 7173 5553 7155 5558 7152 5560 7144 5571 7142 5585 7150 5589 7150 5601 7144 5610 7145 5630 7133 5638 7133 5646 7128 5651 7120 5661 7111 5674 7090 5690 7077 5697 7062 5705 7058 5714 7056 5729 7047 5737 7044 5741 7044 5757 7043 5770 7039 5776 7040 5781 7038 5791 7033 5801 7034 5825 7018 5834 7020)
+      )
+      #:holes '(
+        (5868 7124 5867 7124 5866 7124 5866 7121 5867 7120 5868 7120 5867 7123)
+      )
+    )
+    (province-form
+      #:key 'northeast_bulgaria
+      #:name "Northeast Bulgaria"
+      #:kind 'land
+      #:own-languages '(bg)
+      #:names '((bg . "Североизточен") (de . "Nordostbulgarien") (fr . "Bulgarie du Nord-Est"))
+      #:data
+      (list
+        '(country bulgaria)
+        '(culture bulgarian)
+        '(religion secular)
+        '(inhabitants 980000)
+        '(property nuts2021 BG33)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Varna"
+          #:inhabitants 335000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Dobrich"
+          #:inhabitants 85000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Shumen"
+          #:inhabitants 75000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Targovishte"
+          #:inhabitants 35000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'thrace
+          #:culture 'thracian
+          #:religion 'pagan
+          #:inhabitants 5000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Thracians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'second_bulgarian_empire
+          #:culture 'bulgarian
+          #:religion 'orthodox
+          #:inhabitants 20000
+          #:division-kind 'tsardom
+          #:local-kind 'tsarstvo
+          #:name "Second Bulgarian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bulgarian
+          #:religion 'muslim
+          #:inhabitants 98000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Sofia"
+        )
+      )
+      #:polygons '(
+        (5985 7058 5987 7069 5994 7094 6031 7115 6048 7117 6064 7122 6084 7120 6083 7124 6084 7128 6084 7130 6082 7132 6082 7137 6083 7143 6085 7146 6084 7148 6084 7151 6083 7153 6083 7155 6083 7158 6084 7160 6084 7161 6088 7168 6089 7171 6088 7176 6086 7181 6086 7184 6083 7188 6081 7194 6079 7197 6077 7201 6075 7202 6071 7205 6066 7214 6054 7206 6044 7202 6042 7202 6034 7204 6033 7206 6031 7205 6029 7207 6024 7207 6022 7207 6020 7205 6017 7206 6010 7212 6008 7213 6007 7216 6004 7223 6005 7225 6003 7228 5995 7251 5984 7255 5980 7261 5981 7264 5985 7267 5981 7287 5980 7292 5977 7299 5979 7326 5978 7330 5978 7345 5976 7350 5962 7352 5950 7345 5945 7339 5935 7335 5924 7338 5922 7341 5912 7337 5906 7339 5887 7324 5887 7318 5879 7314 5869 7313 5859 7320 5852 7320 5840 7327 5836 7323 5827 7325 5821 7322 5814 7324 5806 7322 5800 7332 5795 7334 5784 7334 5783 7333 5784 7327 5777 7327 5773 7329 5769 7327 5768 7322 5771 7312 5761 7305 5750 7309 5744 7303 5741 7302 5737 7304 5737 7300 5732 7299 5728 7302 5725 7302 5724 7304 5720 7307 5719 7313 5718 7317 5711 7316 5707 7321 5701 7316 5693 7314 5694 7309 5699 7306 5701 7302 5696 7300 5694 7297 5693 7292 5690 7287 5690 7284 5692 7281 5691 7277 5692 7268 5699 7263 5699 7256 5694 7247 5690 7244 5695 7238 5695 7235 5688 7229 5682 7227 5683 7223 5682 7217 5675 7215 5673 7211 5672 7210 5673 7206 5678 7205 5679 7202 5685 7194 5688 7178 5703 7174 5711 7177 5715 7175 5717 7169 5721 7168 5739 7183 5740 7186 5738 7191 5739 7197 5754 7195 5754 7200 5756 7202 5758 7204 5760 7210 5755 7211 5759 7220 5768 7220 5781 7225 5783 7217 5787 7212 5788 7206 5795 7204 5796 7202 5797 7198 5793 7193 5800 7190 5801 7185 5807 7184 5810 7181 5807 7172 5807 7167 5816 7164 5817 7158 5821 7154 5824 7158 5830 7155 5836 7143 5842 7142 5838 7131 5848 7126 5855 7126 5856 7127 5855 7132 5856 7135 5872 7139 5874 7137 5869 7129 5870 7120 5874 7117 5881 7106 5896 7100 5900 7092 5904 7092 5908 7088 5913 7094 5916 7094 5919 7092 5921 7084 5921 7080 5923 7075 5926 7076 5931 7081 5934 7080 5936 7076 5935 7072 5939 7066 5939 7061 5946 7057 5949 7064 5953 7065 5969 7062 5981 7052)
+        (5868 7124 5867 7124 5866 7124 5866 7121 5867 7120 5868 7120 5867 7123)
+      )
+    )
+    (province-form
+      #:key 'southeast_bulgaria
+      #:name "Southeast Bulgaria"
+      #:kind 'land
+      #:own-languages '(bg)
+      #:names '((bg . "Югоизточен") (de . "Südostbulgarien") (fr . "Bulgarie du Sud-Est"))
+      #:data
+      (list
+        '(country bulgaria)
+        '(culture bulgarian)
+        '(religion secular)
+        '(inhabitants 1050000)
+        '(property nuts2021 BG34)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Burgas"
+          #:inhabitants 200000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Sliven"
+          #:inhabitants 90000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Yambol"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Stara Zagora"
+          #:inhabitants 150000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'thrace
+          #:culture 'thracian
+          #:religion 'pagan
+          #:inhabitants 5000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Thracians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'second_bulgarian_empire
+          #:culture 'bulgarian
+          #:religion 'orthodox
+          #:inhabitants 21000
+          #:division-kind 'tsardom
+          #:local-kind 'tsarstvo
+          #:name "Second Bulgarian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bulgarian
+          #:religion 'muslim
+          #:inhabitants 105000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Sofia"
+        )
+      )
+      #:polygons '(
+        (5737 7300 5737 7304 5741 7302 5744 7303 5750 7309 5761 7305 5771 7312 5768 7322 5769 7327 5773 7329 5777 7327 5784 7327 5783 7333 5784 7334 5795 7334 5800 7332 5806 7322 5814 7324 5821 7322 5827 7325 5836 7323 5840 7327 5852 7320 5859 7320 5869 7313 5879 7314 5887 7318 5887 7324 5906 7339 5912 7337 5922 7341 5924 7338 5935 7335 5945 7339 5950 7345 5962 7352 5976 7350 5978 7366 5978 7369 5977 7384 5952 7385 5949 7397 5938 7404 5937 7421 5919 7423 5908 7444 5910 7448 5918 7452 5923 7449 5936 7449 5941 7457 5949 7459 5949 7468 5951 7476 5960 7482 5956 7493 5957 7501 5968 7515 5980 7534 5986 7539 5991 7547 5999 7568 5991 7567 5980 7570 5972 7563 5971 7565 5966 7566 5967 7576 5964 7577 5953 7570 5947 7570 5928 7581 5926 7585 5926 7588 5922 7585 5918 7575 5913 7575 5907 7571 5905 7567 5899 7562 5895 7550 5890 7548 5883 7540 5874 7538 5869 7543 5869 7547 5868 7548 5847 7541 5845 7542 5844 7542 5843 7543 5841 7543 5841 7545 5842 7548 5841 7549 5838 7554 5837 7554 5836 7554 5835 7554 5835 7559 5832 7563 5832 7564 5831 7564 5829 7564 5817 7567 5812 7571 5804 7567 5798 7574 5779 7570 5769 7583 5760 7565 5765 7556 5764 7551 5761 7548 5761 7539 5765 7525 5759 7526 5758 7522 5754 7524 5751 7521 5746 7525 5740 7521 5735 7522 5718 7515 5715 7515 5711 7511 5707 7515 5707 7520 5702 7525 5701 7531 5702 7539 5705 7544 5705 7553 5696 7554 5690 7559 5685 7555 5683 7548 5677 7539 5666 7533 5662 7535 5661 7531 5658 7532 5655 7542 5651 7543 5644 7550 5640 7545 5637 7535 5634 7529 5630 7527 5624 7532 5622 7530 5623 7517 5620 7514 5618 7514 5616 7519 5611 7523 5605 7519 5597 7523 5597 7533 5591 7540 5580 7533 5579 7535 5576 7534 5574 7526 5568 7525 5565 7518 5558 7523 5551 7518 5549 7525 5538 7516 5538 7499 5549 7496 5552 7494 5548 7490 5545 7490 5543 7476 5544 7458 5545 7456 5554 7464 5556 7457 5549 7449 5554 7439 5549 7435 5537 7437 5528 7426 5525 7414 5525 7412 5528 7396 5527 7383 5526 7376 5527 7373 5530 7371 5538 7373 5553 7363 5557 7365 5562 7373 5567 7370 5581 7375 5589 7376 5594 7370 5610 7371 5614 7369 5620 7372 5622 7370 5620 7366 5621 7363 5623 7364 5633 7358 5639 7362 5656 7366 5669 7362 5676 7363 5682 7360 5690 7353 5691 7348 5689 7343 5706 7332 5708 7327 5707 7321 5711 7316 5718 7317 5719 7313 5720 7307 5724 7304 5725 7302 5728 7302 5732 7299)
+        (5525 7373 5524 7374 5521 7373 5523 7371)
+        (5527 7371 5526 7372 5525 7371 5526 7369 5527 7369)
+      )
+    )
+    (province-form
+      #:key 'southwest_bulgaria
+      #:name "Southwest Bulgaria"
+      #:kind 'land
+      #:own-languages '(bg)
+      #:names '((bg . "Югозападен") (de . "Südwestbulgarien") (fr . "Bulgarie du Sud-Ouest"))
+      #:data
+      (list
+        '(country bulgaria)
+        '(culture bulgarian)
+        '(religion secular)
+        '(inhabitants 1950000)
+        '(property nuts2021 BG41)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Sofia"
+          #:inhabitants 1250000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Pernik"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Blagoevgrad"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Bansko"
+          #:inhabitants 9000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'thrace
+          #:culture 'thracian
+          #:religion 'pagan
+          #:inhabitants 10000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Thracians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'second_bulgarian_empire
+          #:culture 'bulgarian
+          #:religion 'orthodox
+          #:inhabitants 39000
+          #:division-kind 'tsardom
+          #:local-kind 'tsarstvo
+          #:name "Second Bulgarian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bulgarian
+          #:religion 'muslim
+          #:inhabitants 195000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Sofia"
+        )
+      )
+      #:polygons '(
+        (5229 7279 5249 7280 5251 7276 5257 7277 5259 7276 5262 7270 5263 7268 5276 7268 5286 7271 5287 7274 5284 7278 5283 7283 5285 7287 5286 7290 5289 7291 5294 7304 5300 7309 5304 7300 5310 7294 5316 7300 5321 7301 5330 7291 5336 7292 5339 7295 5355 7298 5359 7302 5362 7300 5364 7293 5374 7294 5380 7319 5384 7324 5394 7330 5396 7354 5397 7356 5391 7366 5399 7369 5411 7367 5415 7369 5421 7372 5428 7373 5425 7391 5431 7398 5437 7402 5443 7412 5440 7421 5434 7423 5431 7420 5424 7422 5417 7412 5413 7406 5404 7404 5393 7407 5390 7412 5387 7418 5381 7418 5374 7424 5363 7418 5354 7422 5352 7426 5354 7431 5355 7435 5360 7441 5362 7446 5369 7447 5375 7445 5378 7449 5373 7463 5362 7467 5359 7480 5367 7488 5364 7494 5362 7495 5358 7494 5355 7489 5352 7488 5347 7504 5343 7510 5338 7512 5332 7518 5331 7523 5338 7531 5336 7535 5337 7541 5336 7549 5340 7554 5330 7567 5332 7574 5330 7581 5335 7592 5334 7597 5335 7601 5335 7604 5335 7606 5347 7616 5352 7617 5380 7647 5384 7652 5382 7663 5385 7668 5380 7673 5377 7686 5379 7699 5375 7703 5371 7700 5363 7706 5355 7697 5352 7703 5337 7708 5332 7717 5317 7715 5312 7722 5309 7723 5298 7720 5294 7716 5281 7715 5274 7717 5265 7725 5262 7717 5258 7717 5248 7723 5246 7733 5242 7736 5227 7738 5217 7734 5200 7732 5206 7728 5206 7718 5205 7712 5208 7705 5205 7694 5207 7686 5205 7682 5207 7676 5206 7673 5204 7667 5204 7656 5209 7653 5216 7638 5217 7634 5213 7623 5206 7621 5202 7604 5200 7599 5196 7594 5195 7586 5192 7580 5191 7558 5185 7558 5180 7553 5177 7554 5171 7551 5169 7549 5167 7547 5161 7547 5152 7540 5151 7539 5149 7538 5135 7524 5133 7514 5129 7511 5123 7499 5115 7486 5111 7484 5113 7482 5119 7479 5123 7481 5126 7478 5127 7471 5131 7464 5136 7462 5139 7456 5142 7441 5139 7432 5129 7421 5124 7419 5125 7412 5128 7402 5127 7398 5129 7392 5128 7388 5133 7376 5130 7369 5125 7358 5124 7353 5130 7350 5135 7345 5136 7342 5139 7340 5144 7342 5147 7337 5151 7336 5161 7342 5164 7339 5169 7338 5172 7337 5176 7328 5176 7323 5178 7314 5187 7308 5195 7300 5201 7287 5209 7279 5211 7273 5210 7266 5213 7260 5215 7258 5217 7261 5225 7271)
+      )
+    )
+    (province-form
+      #:key 'south_central_bulgaria
+      #:name "South Central Bulgaria"
+      #:kind 'land
+      #:own-languages '(bg)
+      #:names '((bg . "Южен централен") (de . "Südzentralbulgarien") (fr . "Bulgarie du Centre-Sud"))
+      #:data
+      (list
+        '(country bulgaria)
+        '(culture bulgarian)
+        '(religion secular)
+        '(inhabitants 1400000)
+        '(property nuts2021 BG42)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Plovdiv"
+          #:inhabitants 340000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Haskovo"
+          #:inhabitants 75000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Kardzhali"
+          #:inhabitants 60000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'obshtina
+          #:name "Smolyan"
+          #:inhabitants 30000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'thrace
+          #:culture 'thracian
+          #:religion 'pagan
+          #:inhabitants 7000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Thracians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'second_bulgarian_empire
+          #:culture 'bulgarian
+          #:religion 'orthodox
+          #:inhabitants 28000
+          #:division-kind 'tsardom
+          #:local-kind 'tsarstvo
+          #:name "Second Bulgarian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bulgarian
+          #:religion 'muslim
+          #:inhabitants 140000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Sofia"
+        )
+      )
+      #:polygons '(
+        (5478 7380 5485 7383 5498 7379 5511 7381 5513 7378 5526 7376 5527 7383 5528 7396 5525 7412 5525 7414 5528 7426 5537 7437 5549 7435 5554 7439 5549 7449 5556 7457 5554 7464 5545 7456 5544 7458 5543 7476 5545 7490 5548 7490 5552 7494 5549 7496 5538 7499 5538 7516 5549 7525 5551 7518 5558 7523 5565 7518 5568 7525 5574 7526 5576 7534 5579 7535 5580 7533 5591 7540 5597 7533 5597 7523 5605 7519 5611 7523 5616 7519 5618 7514 5620 7514 5623 7517 5622 7530 5624 7532 5630 7527 5634 7529 5637 7535 5640 7545 5644 7550 5651 7543 5655 7542 5658 7532 5661 7531 5662 7535 5666 7533 5677 7539 5683 7548 5685 7555 5690 7559 5696 7554 5705 7553 5705 7544 5702 7539 5701 7531 5702 7525 5707 7520 5707 7515 5711 7511 5715 7515 5718 7515 5735 7522 5740 7521 5746 7525 5751 7521 5754 7524 5758 7522 5759 7526 5765 7525 5761 7539 5761 7548 5764 7551 5765 7556 5760 7565 5769 7583 5772 7588 5770 7593 5771 7596 5767 7604 5765 7608 5738 7611 5732 7628 5737 7637 5726 7637 5717 7631 5713 7632 5707 7628 5701 7633 5698 7636 5692 7638 5691 7643 5692 7652 5697 7659 5702 7658 5705 7665 5704 7673 5704 7676 5709 7679 5709 7687 5705 7697 5711 7706 5707 7711 5705 7719 5701 7728 5695 7730 5686 7730 5682 7733 5679 7737 5673 7737 5671 7737 5670 7738 5668 7739 5666 7740 5662 7740 5661 7735 5654 7731 5646 7736 5638 7738 5635 7744 5627 7739 5621 7741 5616 7738 5611 7739 5607 7747 5598 7746 5591 7751 5582 7753 5577 7757 5569 7758 5562 7755 5560 7751 5558 7746 5553 7740 5545 7736 5543 7732 5538 7733 5533 7726 5521 7722 5511 7715 5505 7719 5497 7717 5495 7729 5493 7730 5491 7727 5485 7721 5481 7713 5473 7712 5470 7708 5463 7709 5461 7701 5457 7693 5454 7679 5451 7675 5444 7678 5438 7685 5431 7682 5426 7686 5416 7687 5414 7680 5409 7674 5401 7680 5397 7686 5384 7679 5377 7686 5380 7673 5385 7668 5382 7663 5384 7652 5380 7647 5352 7617 5347 7616 5335 7606 5335 7604 5335 7601 5334 7597 5335 7592 5330 7581 5332 7574 5330 7567 5340 7554 5336 7549 5337 7541 5336 7535 5338 7531 5331 7523 5332 7518 5338 7512 5343 7510 5347 7504 5352 7488 5355 7489 5358 7494 5362 7495 5364 7494 5367 7488 5359 7480 5362 7467 5373 7463 5378 7449 5375 7445 5369 7447 5362 7446 5360 7441 5355 7435 5354 7431 5352 7426 5354 7422 5363 7418 5374 7424 5381 7418 5387 7418 5390 7412 5393 7407 5404 7404 5413 7406 5417 7412 5424 7422 5431 7420 5434 7423 5440 7421 5443 7412 5437 7402 5431 7398 5425 7391 5428 7373 5440 7372 5443 7369 5444 7363 5447 7362 5457 7362 5466 7366 5468 7369 5474 7379)
+      )
+    )
+    (province-form
+      #:key 'attica
+      #:name "Attica"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Αττική") (de . "Attika") (fr . "Attique"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 3700000)
+        '(property nuts2021 EL30)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Αθήνα"
+          #:inhabitants 640000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Πειραιάς"
+          #:inhabitants 165000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Περιστέρι"
+          #:inhabitants 140000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Καλλιθέα"
+          #:inhabitants 100000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 18000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 74000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 370000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5332 8498 5335 8501 5338 8501 5353 8507 5355 8509 5361 8512 5366 8519 5379 8533 5378 8538 5380 8542 5377 8547 5372 8549 5367 8553 5365 8559 5368 8567 5368 8575 5372 8585 5370 8590 5370 8598 5369 8603 5373 8604 5375 8608 5374 8611 5370 8611 5370 8613 5377 8620 5376 8629 5378 8632 5381 8637 5380 8648 5378 8651 5377 8653 5379 8665 5372 8672 5360 8668 5359 8656 5354 8654 5353 8651 5351 8640 5347 8635 5342 8632 5339 8630 5337 8632 5335 8635 5334 8632 5328 8621 5323 8607 5317 8599 5311 8602 5306 8594 5299 8593 5298 8589 5301 8585 5305 8580 5302 8573 5293 8573 5282 8579 5274 8587 5275 8592 5251 8590 5250 8591 5240 8596 5238 8591 5237 8591 5236 8591 5233 8590 5229 8588 5228 8585 5228 8584 5230 8580 5232 8578 5230 8576 5230 8571 5230 8568 5238 8564 5245 8556 5244 8553 5240 8549 5244 8546 5244 8544 5231 8541 5250 8536 5256 8537 5257 8534 5257 8524 5261 8519 5263 8517 5272 8516 5273 8516 5273 8519 5270 8526 5270 8529 5283 8531 5284 8541 5291 8545 5291 8551 5295 8551 5309 8540 5311 8530 5311 8519 5311 8517 5311 8513 5313 8511 5313 8508 5315 8507 5315 8503 5318 8501 5320 8497)
+        (5272 8697 5275 8703 5275 8708 5280 8710 5280 8705 5286 8700 5292 8706 5290 8709 5285 8712 5291 8722 5291 8728 5283 8731 5278 8734 5279 8731 5282 8725 5282 8721 5278 8720 5274 8722 5261 8719 5259 8713 5250 8709 5240 8705 5238 8702 5239 8696 5243 8687 5250 8691 5264 8701 5268 8696 5261 8681 5266 8677 5274 8678 5275 8684)
+        (5220 9057 5218 9060 5209 9058 5203 9053 5198 9044 5197 9035 5200 9029 5198 9026 5199 9019 5195 9011 5198 9003 5200 8999 5203 8997 5206 9003 5210 9012 5224 9025 5226 9029 5227 9033 5226 9036 5222 9037 5220 9040 5219 9046)
+        (5293 8585 5294 8586 5295 8583 5297 8584 5295 8590 5294 8594 5296 8595 5296 8597 5297 8598 5296 8601 5297 8603 5295 8604 5295 8606 5292 8606 5292 8610 5290 8609 5288 8609 5287 8612 5282 8616 5278 8612 5274 8610 5275 8609 5274 8607 5276 8604 5276 8602 5279 8602 5282 8603 5285 8603 5287 8598 5289 8595 5289 8593 5286 8594 5284 8596 5282 8596 5279 8595 5278 8596 5277 8595 5279 8593 5281 8593 5282 8590 5278 8589 5280 8587 5283 8589 5286 8588 5285 8585 5287 8583 5289 8583)
+        (5293 8662 5287 8666 5283 8663 5283 8656 5279 8651 5277 8646 5278 8644 5288 8641 5299 8643 5299 8647 5296 8651)
+        (5301 8745 5300 8748 5298 8748 5293 8751 5291 8751 5290 8757 5282 8758 5279 8761 5277 8761 5274 8764 5273 8762 5270 8763 5269 8762 5272 8758 5277 8755 5285 8749 5287 8748 5291 8746 5293 8745 5295 8746 5298 8744)
+        (5237 8777 5236 8779 5232 8778 5231 8777 5230 8775 5229 8774 5228 8772 5227 8769 5230 8767 5234 8769 5238 8772 5237 8776)
+        (5261 9124 5263 9137 5257 9131 5254 9119)
+        (5268 8752 5267 8754 5264 8757 5259 8757 5256 8753 5257 8752 5259 8752 5262 8750 5263 8751 5263 8753 5265 8753 5266 8749)
+        (5267 8664 5265 8667 5262 8666 5262 8664 5265 8657 5269 8657 5270 8660 5270 8662)
+        (5357 8716 5359 8721 5358 8721 5356 8719 5354 8716)
+        (5252 8632 5251 8635 5249 8633 5249 8632 5252 8628 5254 8629)
+        (5363 8674 5359 8675 5358 8673 5359 8671 5361 8671)
+        (5240 8783 5238 8784 5236 8781 5238 8780)
+        (5257 8771 5255 8773 5255 8772 5255 8768 5257 8768)
+        (5354 8658 5352 8659 5351 8658 5351 8657 5354 8656)
+        (5254 8660 5252 8661 5251 8660 5253 8658 5254 8657)
+        (5284 8859 5285 8863 5283 8862 5282 8858)
+        (5332 8643 5330 8645 5329 8643 5332 8640)
+        (5280 8663 5278 8665 5277 8664 5279 8662 5280 8661 5281 8662)
+        (5351 8877 5350 8881 5348 8878 5350 8877)
+        (5355 8714 5353 8717 5352 8715 5353 8712)
+      )
+    )
+    (province-form
+      #:key 'north_aegean
+      #:name "North Aegean"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Βόρειο Αιγαίο") (de . "Nordägäis") (fr . "Égée-Septentrionale"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 500000)
+        '(property nuts2021 EL41)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Μυτιλήνη"
+          #:inhabitants 36000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Χίος"
+          #:inhabitants 27000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Σάμος"
+          #:inhabitants 26000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ερμούπολη"
+          #:inhabitants 13000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 2000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 10000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 50000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5738 8233 5736 8237 5737 8240 5747 8244 5741 8256 5741 8259 5755 8271 5759 8281 5764 8286 5765 8292 5768 8300 5769 8304 5776 8317 5775 8325 5765 8323 5762 8316 5763 8309 5761 8304 5759 8300 5755 8299 5751 8302 5751 8304 5751 8306 5763 8323 5765 8331 5762 8335 5746 8338 5732 8334 5717 8325 5707 8326 5696 8309 5698 8306 5705 8304 5711 8297 5724 8289 5726 8284 5726 8281 5719 8277 5709 8279 5699 8300 5694 8304 5691 8306 5684 8304 5682 8303 5675 8301 5671 8296 5663 8291 5657 8284 5657 8281 5658 8270 5660 8263 5667 8254 5672 8258 5680 8257 5682 8256 5697 8249 5701 8250 5708 8244 5708 8235 5709 8233 5717 8231 5730 8233 5735 8231)
+        (5690 8434 5698 8443 5704 8442 5706 8446 5705 8455 5702 8461 5704 8467 5702 8480 5705 8504 5698 8514 5697 8528 5687 8534 5682 8545 5670 8533 5661 8520 5662 8515 5667 8509 5675 8507 5680 8493 5679 8486 5675 8480 5672 8468 5662 8460 5658 8454 5656 8446 5660 8436 5682 8430)
+        (5593 8071 5594 8079 5590 8082 5588 8085 5585 8088 5585 8091 5585 8096 5582 8096 5581 8097 5581 8102 5578 8106 5578 8113 5582 8121 5578 8128 5572 8125 5569 8119 5563 8111 5566 8108 5567 8101 5565 8096 5561 8097 5556 8102 5558 8103 5556 8105 5553 8112 5555 8113 5557 8115 5557 8119 5560 8124 5560 8125 5556 8125 5550 8125 5547 8122 5548 8118 5550 8112 5549 8112 5546 8116 5545 8113 5543 8112 5538 8115 5536 8114 5533 8116 5532 8114 5535 8111 5533 8108 5534 8101 5535 8099 5536 8095 5535 8093 5532 8089 5532 8084 5532 8079 5529 8077 5532 8075 5533 8077 5536 8076 5541 8076 5546 8073 5548 8073 5549 8076 5555 8074 5558 8074 5561 8073 5563 8076 5566 8077 5566 8082 5569 8085 5568 8088 5570 8088 5572 8087 5574 8083 5576 8084 5578 8082 5578 8079 5582 8073 5583 8070 5584 8070 5586 8072 5588 8071 5590 8068 5594 8065 5594 8067 5592 8069)
+        (5830 8645 5832 8648 5833 8646 5830 8640 5832 8638 5834 8639 5834 8637 5835 8636 5836 8638 5838 8640 5841 8641 5846 8641 5845 8643 5842 8645 5842 8646 5844 8649 5844 8651 5847 8654 5847 8657 5835 8659 5824 8665 5820 8668 5818 8675 5814 8676 5806 8675 5799 8662 5793 8658 5783 8660 5778 8664 5774 8665 5770 8651 5775 8644 5777 8643 5779 8643 5781 8642 5784 8638 5786 8636 5789 8636 5796 8632 5805 8632 5814 8634 5819 8640 5826 8642)
+        (5735 8666 5730 8678 5715 8693 5699 8697 5691 8707 5682 8708 5678 8708 5677 8705 5682 8692 5693 8677 5713 8678 5727 8666)
+        (5523 8208 5522 8211 5520 8206 5520 8200 5521 8192 5523 8190 5523 8187 5525 8185 5527 8188 5529 8188 5532 8192 5533 8193 5532 8197 5530 8199 5528 8203 5526 8204)
+        (5620 8446 5616 8446 5613 8445 5612 8439 5609 8434 5608 8432 5609 8432 5618 8431 5621 8437)
+        (5764 8687 5759 8692 5761 8699 5760 8703 5758 8701 5755 8692 5756 8685 5758 8689 5761 8686 5761 8681 5759 8678 5759 8674 5761 8672 5764 8675 5764 8678 5766 8682)
+        (5724 8451 5726 8453 5727 8456 5726 8459 5724 8454 5722 8453 5721 8455 5720 8453 5718 8454 5717 8453 5714 8454 5714 8451 5713 8452 5712 8449 5710 8446 5713 8446 5714 8447 5718 8448 5718 8449)
+        (5752 8687 5753 8691 5751 8695 5749 8694 5750 8693 5748 8691 5746 8691 5745 8692 5744 8691 5746 8688 5748 8689 5748 8687 5750 8685)
+        (5607 8448 5603 8448 5602 8448 5603 8446 5605 8443 5606 8444 5606 8446)
+        (5770 8686 5768 8689 5766 8688 5765 8685 5767 8686 5767 8684 5769 8683)
+        (5656 8273 5656 8277 5654 8275 5654 8272)
+        (5571 8541 5571 8545 5569 8543 5569 8540)
+        (5760 8706 5759 8711 5757 8709 5759 8705)
+        (5751 8250 5749 8252 5748 8250 5749 8247)
+        (5547 8067 5547 8070 5544 8068 5545 8066)
+      )
+    )
+    (province-form
+      #:key 'south_aegean
+      #:name "South Aegean"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Νότιο Αιγαίο") (de . "Südägäis") (fr . "Égée-Méridionale"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 600000)
+        '(property nuts2021 EL42)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ερμούπολη"
+          #:inhabitants 13000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ρόδος"
+          #:inhabitants 50000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Νάξος"
+          #:inhabitants 7000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Πάρος"
+          #:inhabitants 6000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 12000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 60000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (6009 9068 6006 9075 6007 9079 5998 9074 5991 9079 5987 9082 5972 9111 5965 9119 5962 9121 5959 9122 5956 9119 5953 9116 5950 9109 5956 9089 5956 9079 5956 9070 5949 9064 5949 9059 5945 9054 5958 9045 5964 9025 5969 9022 5973 9017 5975 9012 5981 9007 5987 9003 6011 8988 6016 8987 6023 8986 6028 8978 6031 8982 6030 8990 6032 8996 6028 9003 6027 9004 6027 9011 6023 9017 6020 9025 6021 9030 6017 9036 6015 9045 6010 9049 6006 9058 6005 9066)
+        (5610 8848 5594 8858 5591 8855 5590 8848 5585 8841 5582 8828 5579 8818 5589 8806 5591 8804 5602 8792 5608 8789 5611 8792 5616 8801 5618 8816)
+        (5522 8651 5517 8663 5514 8660 5510 8651 5507 8645 5502 8640 5497 8632 5493 8628 5488 8617 5485 8615 5479 8614 5476 8600 5477 8593 5485 8586 5491 8585 5492 8590 5497 8593 5501 8606 5517 8611 5517 8616 5516 8624 5520 8632 5518 8642 5524 8643)
+        (5874 9141 5873 9145 5871 9149 5870 9154 5871 9157 5871 9163 5870 9165 5867 9170 5867 9174 5866 9178 5863 9181 5862 9188 5863 9190 5861 9192 5862 9195 5865 9196 5867 9201 5869 9203 5869 9204 5869 9206 5872 9210 5869 9214 5869 9217 5870 9219 5872 9219 5874 9220 5875 9222 5873 9227 5871 9226 5869 9226 5867 9230 5864 9232 5862 9236 5861 9240 5863 9242 5860 9245 5858 9240 5857 9240 5855 9240 5853 9237 5850 9235 5853 9231 5855 9229 5854 9227 5856 9225 5854 9218 5854 9212 5855 9209 5854 9206 5852 9206 5850 9204 5849 9203 5850 9201 5848 9199 5847 9196 5848 9194 5851 9192 5851 9189 5856 9184 5857 9180 5856 9179 5857 9173 5859 9171 5859 9168 5863 9163 5863 9161 5863 9155 5863 9145 5865 9143 5867 9144 5871 9137 5873 9138)
+        (5865 8888 5855 8900 5842 8898 5834 8904 5835 8910 5832 8915 5832 8922 5829 8920 5825 8913 5826 8900 5831 8897 5836 8897 5842 8887 5849 8878 5861 8869 5874 8866 5881 8861 5884 8867 5891 8868 5893 8873 5888 8878)
+        (5566 8800 5566 8802 5569 8800 5570 8802 5568 8805 5569 8807 5566 8812 5566 8816 5565 8818 5566 8821 5568 8823 5566 8825 5567 8826 5564 8831 5563 8835 5561 8837 5559 8840 5557 8841 5553 8845 5547 8842 5545 8840 5543 8840 5540 8835 5540 8831 5541 8828 5541 8823 5547 8818 5549 8816 5546 8814 5546 8813 5550 8807 5556 8804 5557 8802 5559 8802 5559 8805 5558 8806 5560 8808 5562 8806 5566 8807 5567 8804 5565 8803)
+        (5532 8666 5534 8673 5542 8673 5547 8677 5549 8676 5556 8677 5564 8684 5564 8690 5561 8696 5560 8702 5554 8705 5541 8696 5541 8692 5535 8688 5524 8676 5521 8670 5521 8667)
+        (5439 8904 5443 8904 5444 8903 5447 8901 5448 8898 5451 8899 5453 8901 5451 8905 5452 8906 5452 8908 5454 8915 5453 8917 5452 8921 5446 8923 5445 8924 5443 8924 5442 8926 5440 8923 5438 8923 5436 8926 5435 8925 5433 8926 5430 8926 5428 8927 5421 8927 5419 8929 5418 8925 5420 8920 5419 8917 5421 8914 5419 8911 5421 8909 5421 8908 5422 8904 5423 8903 5426 8907 5430 8906 5430 8909 5429 8912 5430 8914 5434 8915 5435 8917 5438 8918 5441 8916 5441 8914 5439 8909 5436 8910 5435 8909 5432 8902 5433 8901 5433 8898 5435 8897 5435 8900 5439 8902)
+        (5677 8870 5660 8893 5648 8898 5644 8896 5641 8893 5641 8889 5642 8888 5643 8891 5646 8888 5657 8886 5658 8882 5656 8880 5657 8877 5667 8871 5667 8869 5664 8869 5666 8866 5668 8867 5668 8870 5676 8865 5677 8863 5675 8861 5675 8859 5681 8856 5682 8856 5684 8856 5692 8864 5692 8865 5684 8866 5682 8867)
+        (5420 8696 5412 8705 5411 8703 5411 8696 5412 8692 5410 8689 5410 8683 5414 8672 5418 8670 5421 8665 5426 8665 5430 8669 5432 8674 5428 8685)
+        (5837 8852 5834 8857 5829 8857 5825 8851 5828 8837 5830 8832 5828 8828 5824 8828 5822 8821 5823 8821 5832 8824 5835 8827 5835 8830 5838 8835 5842 8836 5844 8839 5843 8849 5844 8852)
+        (5585 8923 5585 8927 5582 8926 5580 8929 5578 8926 5577 8924 5570 8913 5567 8912 5565 8908 5566 8897 5568 8893 5573 8893 5577 8902 5581 8904 5582 8906 5585 8908 5587 8912 5586 8913 5584 8916 5585 8920 5586 8922)
+        (5444 8737 5442 8739 5441 8737 5440 8738 5440 8743 5437 8748 5437 8750 5436 8751 5435 8753 5434 8754 5430 8760 5426 8762 5425 8760 5426 8759 5426 8754 5427 8753 5428 8748 5430 8745 5429 8742 5430 8736 5429 8734 5426 8733 5425 8731 5430 8722 5436 8716 5435 8725 5442 8731 5443 8735)
+        (5752 8940 5755 8945 5752 8946 5750 8943 5748 8945 5748 8946 5747 8945 5746 8948 5742 8947 5740 8948 5738 8947 5738 8949 5736 8950 5737 8952 5737 8955 5735 8955 5735 8958 5737 8960 5738 8963 5736 8964 5734 8963 5732 8964 5729 8961 5726 8961 5725 8954 5723 8952 5724 8949 5722 8945 5722 8943 5723 8941 5725 8942 5725 8944 5727 8941 5729 8942 5731 8945 5734 8946 5735 8948 5737 8948 5738 8945 5740 8943 5744 8945 5742 8937 5741 8937 5739 8932 5740 8930 5742 8930 5747 8933 5750 8938)
+        (5580 8713 5583 8720 5585 8714 5587 8713 5592 8718 5596 8718 5597 8721 5596 8725 5591 8726 5587 8732 5577 8734 5574 8733 5572 8729 5575 8728 5576 8725 5574 8714 5577 8712)
+        (5518 8737 5516 8741 5515 8740 5512 8741 5510 8743 5506 8745 5506 8742 5506 8738 5502 8738 5502 8734 5505 8731 5504 8729 5508 8724 5509 8715 5507 8709 5513 8711 5515 8714 5517 8721 5515 8728 5518 8731 5519 8733 5520 8736)
+        (5481 8861 5481 8865 5477 8863 5475 8858 5471 8844 5473 8841 5471 8839 5470 8834 5469 8829 5470 8829 5478 8833 5487 8850 5487 8853)
+        (5445 8786 5446 8787 5448 8786 5451 8790 5451 8794 5450 8798 5452 8799 5451 8800 5452 8803 5450 8805 5450 8802 5448 8802 5449 8808 5447 8811 5445 8811 5445 8807 5442 8807 5440 8808 5440 8803 5438 8805 5437 8804 5436 8806 5433 8808 5432 8807 5435 8801 5434 8799 5436 8796 5435 8795 5437 8793 5437 8792 5438 8790 5439 8790 5440 8788 5442 8788 5442 8786)
+        (5600 8993 5600 9003 5594 9008 5590 9005 5585 9005 5582 9003 5583 9001 5589 9001 5592 8994 5589 8979 5584 8975 5586 8972 5592 8976 5600 8988)
+        (5838 9238 5837 9244 5836 9247 5833 9248 5831 9249 5828 9253 5827 9255 5823 9256 5819 9262 5817 9261 5814 9259 5813 9257 5814 9254 5823 9241 5827 9242 5836 9238)
+        (5894 8971 5899 8983 5898 8988 5900 8989 5901 8987 5904 8991 5905 8988 5907 8988 5908 8990 5906 8994 5902 8996 5900 8996 5899 8998 5898 8996 5897 8996 5896 8992 5894 8993 5893 8988 5893 8985 5891 8984 5890 8986 5888 8986 5888 8988 5886 8986 5884 8986 5883 8983 5884 8978 5884 8975 5885 8974 5886 8976 5888 8977 5890 8976 5891 8972)
+        (5969 8935 5969 8937 5970 8934 5974 8933 5974 8935 5975 8936 5975 8941 5975 8944 5973 8945 5973 8946 5975 8947 5975 8948 5973 8949 5974 8954 5971 8957 5968 8957 5968 8953 5970 8954 5970 8950 5968 8950 5967 8948 5963 8950 5962 8948 5965 8946 5965 8943 5963 8943 5962 8945 5960 8945 5958 8942 5958 8940 5962 8938 5962 8933 5965 8933 5965 8931 5968 8930 5967 8927 5969 8925 5971 8924 5973 8928 5972 8929 5968 8929 5968 8931 5966 8932 5965 8935)
+        (5808 8787 5809 8790 5810 8789 5815 8791 5815 8793 5812 8796 5813 8799 5815 8798 5817 8799 5816 8802 5819 8807 5820 8810 5820 8813 5817 8811 5817 8813 5814 8814 5813 8813 5811 8811 5815 8808 5815 8806 5814 8806 5810 8810 5808 8809 5808 8806 5809 8803 5811 8802 5810 8800 5809 8799 5806 8800 5805 8797 5803 8796 5802 8796 5801 8794 5803 8789 5805 8791 5807 8790 5805 8788)
+        (5549 8919 5549 8921 5547 8921 5545 8925 5543 8927 5541 8928 5539 8930 5536 8932 5534 8931 5535 8927 5538 8924 5539 8917 5544 8914 5546 8911 5550 8911 5552 8911 5553 8915)
+        (5867 8936 5870 8944 5871 8946 5867 8952 5863 8951 5860 8950 5859 8950 5858 8948 5857 8948 5858 8944 5857 8941 5858 8938 5859 8937 5862 8937 5864 8936)
+        (5458 8882 5460 8882 5461 8881 5462 8883 5461 8886 5460 8890 5460 8892 5459 8892 5458 8895 5455 8896 5454 8896 5452 8897 5451 8894 5451 8892 5450 8890 5450 8884 5451 8884 5453 8881 5454 8879 5456 8878 5457 8879)
+        (5657 9003 5658 9004 5657 9005 5653 9004 5646 9006 5639 9003 5638 9000 5639 8998 5641 8996 5642 8994 5644 8991 5647 8994 5649 8995 5650 8997 5653 8999 5655 9002)
+        (5536 8853 5535 8853 5532 8850 5531 8846 5527 8844 5528 8842 5528 8837 5530 8834 5532 8833 5533 8829 5536 8828 5538 8825 5538 8827 5537 8831 5536 8843 5534 8847)
+        (5765 8742 5767 8745 5771 8742 5771 8745 5774 8746 5775 8750 5777 8752 5775 8753 5773 8751 5770 8750 5768 8752 5768 8756 5767 8756 5768 8759 5770 8760 5769 8764 5771 8767 5770 8770 5768 8770 5766 8769 5768 8766 5766 8764 5763 8765 5765 8757 5764 8755 5766 8753 5765 8752 5764 8746)
+        (5510 8932 5512 8933 5513 8932 5517 8935 5516 8937 5518 8940 5516 8943 5511 8941 5508 8937 5508 8933 5503 8933 5501 8930 5499 8926 5502 8924 5505 8927 5509 8930)
+        (5931 9030 5934 9032 5935 9036 5934 9037 5934 9039 5932 9038 5928 9039 5926 9038 5924 9038 5919 9040 5918 9037 5920 9033 5924 9033 5926 9032 5927 9031 5928 9032)
+        (5875 9132 5875 9136 5874 9135 5871 9136 5869 9134 5868 9132 5866 9129 5869 9128 5870 9127 5871 9121 5873 9119 5875 9119 5874 9127)
+        (5600 8879 5599 8882 5595 8885 5591 8884 5590 8884 5589 8882 5590 8881 5591 8881 5592 8878 5597 8873 5599 8873)
+        (5388 8665 5385 8673 5384 8671 5384 8667 5387 8656 5388 8651 5388 8650 5390 8646 5392 8651 5391 8656 5389 8657 5389 8661 5388 8663)
+        (5470 8903 5469 8904 5464 8901 5463 8895 5464 8893 5468 8893 5470 8895 5471 8896 5472 8901)
+        (5483 8684 5484 8687 5480 8687 5477 8686 5472 8686 5471 8685 5472 8684 5475 8684 5478 8681 5479 8678 5483 8677 5484 8678)
+        (5797 8758 5797 8759 5801 8761 5804 8761 5805 8763 5804 8765 5803 8768 5800 8767 5799 8763 5798 8764 5796 8762 5793 8762 5792 8758 5794 8758 5794 8756 5795 8756)
+        (5630 8864 5630 8867 5631 8867 5632 8870 5629 8870 5626 8871 5623 8868 5620 8869 5619 8867 5621 8865 5623 8865 5625 8862 5626 8862 5628 8864)
+        (5653 8808 5655 8811 5655 8814 5654 8816 5652 8816 5650 8814 5650 8815 5648 8813 5647 8809 5649 8810 5651 8809 5652 8805 5654 8804 5655 8807)
+        (5828 8717 5833 8718 5835 8718 5838 8721 5837 8723 5836 8721 5834 8725 5833 8725 5832 8723 5831 8725 5829 8725 5828 8719 5828 8718)
+        (5862 8858 5860 8858 5858 8856 5855 8852 5857 8850 5862 8850 5863 8853 5862 8856)
+        (6241 9062 6238 9063 6239 9059 6240 9055 6243 9051 6244 9052 6243 9055 6245 9057 6242 9060)
+        (5407 8897 5406 8898 5404 8895 5403 8895 5403 8891 5403 8890 5405 8888 5408 8889 5408 8891)
+        (5580 8981 5579 8988 5577 8987 5575 8986 5575 8984 5577 8978)
+        (5560 8728 5562 8731 5560 8736 5558 8735 5556 8731 5555 8729 5559 8730)
+        (5790 9007 5788 9011 5787 9008 5786 9010 5785 9008 5785 9007 5784 9004 5785 9003 5786 9002 5787 9002 5788 9003)
+        (5607 8868 5609 8876 5606 8875 5606 8874 5603 8872 5603 8871 5604 8867 5606 8866)
+        (5753 8835 5758 8837 5758 8839 5754 8839 5752 8838 5750 8841 5749 8838 5748 8837 5749 8836 5750 8837)
+        (5523 8845 5524 8846 5527 8846 5529 8848 5528 8850 5525 8850 5523 8852 5521 8849)
+        (5951 9025 5948 9031 5947 9030 5948 9026 5945 9026 5946 9022 5949 9021 5951 9022)
+        (5800 8743 5797 8747 5797 8743 5796 8744 5794 8740 5793 8739 5792 8736 5793 8734 5797 8739)
+        (5620 8857 5618 8857 5617 8856 5616 8854 5618 8851 5620 8851 5622 8853 5620 8856)
+        (5565 8738 5564 8743 5562 8741 5561 8743 5559 8743 5561 8739 5564 8736)
+        (5729 8841 5729 8843 5725 8847 5723 8845 5724 8843 5726 8843)
+        (5826 8837 5825 8839 5821 8837 5820 8835 5824 8835)
+        (5853 8768 5851 8769 5850 8765 5852 8760 5852 8762 5851 8765 5852 8765)
+        (5614 8865 5612 8865 5612 8863 5618 8858 5618 8860 5616 8861)
+        (5568 8742 5566 8743 5566 8738 5567 8734 5568 8735 5568 8739)
+        (5588 8993 5586 8993 5585 8991 5586 8988 5589 8989)
+        (5856 8924 5855 8929 5854 8926 5854 8924)
+        (5817 9238 5816 9239 5814 9237 5815 9235 5818 9236)
+        (5860 8921 5859 8923 5856 8923 5858 8920)
+        (5756 8957 5754 8959 5753 8958 5754 8954)
+        (5957 9122 5956 9126 5954 9123 5955 9122)
+        (5634 8815 5634 8819 5633 8819 5632 8816 5632 8814)
+        (5845 8942 5844 8946 5843 8945 5842 8943)
+        (5941 9030 5939 9031 5938 9027 5941 9026)
+        (5558 9030 5557 9032 5555 9032 5556 9027)
+        (5632 8878 5629 8881 5628 8879 5631 8877)
+        (5974 8960 5972 8962 5971 8961 5971 8959 5973 8959)
+        (5866 8856 5865 8860 5863 8858 5863 8856)
+        (5458 8803 5455 8805 5455 8803 5455 8801 5456 8801)
+        (5793 8745 5792 8748 5790 8746 5791 8743)
+        (5452 8762 5451 8763 5450 8763 5449 8761 5449 8760 5451 8760)
+        (5804 8786 5801 8789 5801 8787 5803 8785 5804 8785)
+        (5601 8726 5600 8726 5599 8723 5601 8721)
+        (5745 9074 5744 9077 5742 9075 5743 9072)
+        (5853 8823 5852 8825 5849 8823 5851 8821)
+        (5704 8951 5704 8955 5702 8953 5701 8952 5702 8951)
+        (5463 8775 5460 8775 5460 8774 5462 8772 5464 8773)
+        (5393 8953 5390 8955 5389 8954 5391 8951)
+        (5528 8934 5525 8936 5525 8934 5528 8932)
+        (5656 9023 5655 9026 5653 9024 5653 9022)
+        (5834 8966 5832 8968 5830 8968 5831 8966 5833 8964 5834 8965)
+        (5633 8935 5631 8937 5630 8934 5633 8933)
+        (5851 8947 5850 8950 5847 8949 5848 8947)
+        (5708 8863 5707 8864 5706 8863 5706 8862 5706 8860 5708 8861)
+        (5545 8846 5543 8848 5541 8844 5543 8843 5543 8845)
+        (5799 9022 5797 9023 5796 9022 5797 9019 5798 9019 5799 9021)
+        (5810 9121 5810 9125 5808 9124 5808 9123 5809 9121)
+        (5854 8855 5852 8857 5851 8855 5852 8853)
+        (5519 8853 5517 8853 5517 8851 5519 8849)
+        (6252 9064 6250 9066 6249 9065 6250 9062)
+        (5718 8952 5716 8955 5715 8953 5716 8949)
+        (5884 8972 5883 8973 5881 8971 5882 8969 5883 8969)
+        (6229 9053 6229 9056 6226 9055 6227 9052)
+        (5800 8791 5800 8789 5801 8789)
+      )
+    )
+    (province-form
+      #:key 'crete
+      #:name "Crete"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Κρήτη") (de . "Kreta") (fr . "Crète"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 620000)
+        '(property nuts2021 EL43)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ηράκλειο"
+          #:inhabitants 145000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Χανιά"
+          #:inhabitants 110000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ρέθυμνο"
+          #:inhabitants 35000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Άγιος Νικόλαος"
+          #:inhabitants 20000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_candia
+          #:culture 'greek
+          #:religion 'catholic
+          #:inhabitants 12000
+          #:division-kind 'kingdom
+          #:local-kind 'regno
+          #:name "Kingdom of Candia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 62000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5337 9212 5361 9218 5373 9217 5375 9215 5377 9209 5381 9207 5380 9201 5381 9198 5387 9196 5395 9199 5399 9211 5396 9220 5392 9222 5381 9219 5378 9223 5382 9225 5397 9234 5406 9229 5408 9234 5409 9255 5418 9259 5455 9253 5463 9249 5470 9242 5478 9240 5494 9244 5497 9244 5504 9244 5506 9241 5513 9245 5518 9245 5520 9241 5523 9243 5527 9242 5528 9246 5531 9248 5531 9258 5535 9262 5552 9261 5556 9264 5562 9264 5583 9262 5591 9272 5592 9274 5601 9273 5605 9270 5607 9269 5610 9267 5611 9267 5628 9261 5644 9263 5643 9267 5638 9274 5638 9281 5639 9289 5637 9294 5636 9303 5638 9311 5639 9315 5649 9320 5653 9319 5657 9311 5658 9309 5661 9308 5665 9302 5672 9302 5675 9299 5680 9297 5686 9291 5698 9291 5700 9297 5706 9297 5715 9287 5718 9279 5724 9276 5727 9270 5729 9270 5723 9284 5724 9296 5730 9301 5725 9308 5724 9320 5717 9339 5706 9347 5702 9349 5697 9349 5692 9344 5684 9344 5677 9339 5666 9341 5650 9349 5633 9345 5616 9348 5611 9351 5602 9353 5591 9351 5583 9350 5576 9353 5569 9353 5566 9357 5556 9362 5547 9361 5540 9365 5532 9364 5526 9367 5512 9367 5499 9364 5497 9365 5495 9365 5493 9368 5484 9368 5483 9367 5485 9362 5485 9350 5487 9343 5485 9332 5481 9325 5470 9324 5456 9322 5450 9313 5443 9311 5438 9310 5430 9304 5428 9300 5423 9302 5417 9301 5413 9304 5404 9302 5399 9298 5374 9299 5365 9290 5356 9292 5341 9285 5332 9290 5327 9288 5318 9290 5315 9288 5304 9289 5302 9287 5302 9282 5296 9279 5293 9272 5296 9266 5295 9254 5300 9239 5299 9231 5301 9225 5301 9224 5301 9215 5303 9202 5303 9199 5306 9194 5308 9215 5312 9219 5315 9221 5323 9219 5325 9208 5323 9196 5322 9184 5327 9173 5332 9178 5331 9183 5334 9208)
+        (5389 9398 5387 9399 5379 9393 5376 9390 5374 9385 5377 9385 5379 9381 5381 9382 5384 9383 5385 9384 5387 9384 5387 9386 5386 9389 5385 9392)
+        (5562 9233 5562 9240 5560 9239 5559 9237 5557 9238 5554 9235 5557 9232 5558 9230)
+        (5642 9282 5642 9284 5640 9283 5640 9281 5640 9277 5640 9274 5642 9274 5643 9276)
+        (5710 9266 5707 9266 5707 9263 5707 9260 5709 9259 5710 9260)
+        (5633 9379 5635 9380 5638 9380 5638 9381 5635 9383 5631 9382 5631 9381 5631 9380)
+        (5706 9364 5702 9367 5701 9366 5700 9363 5702 9361)
+        (5370 9367 5370 9369 5367 9366 5367 9364)
+        (5735 9279 5734 9281 5733 9280 5732 9277)
+        (5305 9185 5304 9188 5302 9185 5304 9183)
+        (5304 9193 5302 9195 5301 9193 5302 9191)
+        (5464 9348 5463 9349 5461 9346 5462 9345 5464 9344)
+        (5359 9212 5356 9214 5356 9209 5359 9210)
+        (5661 9299 5660 9303 5657 9302 5659 9299)
+      )
+    )
+    (province-form
+      #:key 'eastern_macedonia_and_thrace
+      #:name "Eastern Macedonia and Thrace"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Ανατολική Μακεδονία και Θράκη") (de . "Ostmakedonien und Thrakien") (fr . "Macédoine-Orientale-et-Thrace"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 560000)
+        '(property nuts2021 EL51)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Κομοτηνή"
+          #:inhabitants 65000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Καβάλα"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Αλεξανδρούπολη"
+          #:inhabitants 60000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Δράμα"
+          #:inhabitants 55000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'macedon
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'kingdom
+          #:local-kind 'basileion
+          #:name "Kingdom of Macedon"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 11000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 56000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5707 7628 5713 7632 5717 7631 5726 7637 5737 7637 5744 7643 5757 7648 5758 7653 5763 7660 5774 7665 5774 7673 5774 7675 5775 7680 5774 7684 5777 7709 5779 7712 5780 7718 5779 7729 5774 7736 5764 7732 5760 7735 5753 7746 5744 7753 5740 7755 5734 7753 5732 7755 5731 7758 5732 7762 5729 7775 5733 7781 5731 7785 5730 7789 5733 7792 5730 7798 5731 7801 5733 7808 5738 7814 5737 7818 5733 7823 5736 7831 5727 7837 5726 7845 5722 7843 5719 7848 5716 7849 5714 7855 5714 7861 5705 7868 5700 7884 5693 7888 5686 7888 5686 7876 5682 7870 5678 7863 5673 7860 5651 7857 5638 7858 5623 7854 5617 7852 5616 7853 5612 7855 5608 7853 5596 7845 5585 7842 5580 7835 5575 7833 5571 7833 5566 7838 5562 7835 5552 7834 5545 7829 5546 7821 5541 7818 5535 7818 5525 7829 5522 7836 5508 7840 5497 7853 5495 7855 5493 7857 5487 7855 5479 7856 5473 7851 5466 7854 5454 7831 5448 7830 5430 7836 5427 7841 5418 7849 5418 7852 5420 7856 5417 7858 5417 7865 5390 7886 5382 7890 5375 7890 5364 7886 5347 7875 5348 7869 5361 7862 5373 7846 5378 7845 5378 7840 5383 7839 5383 7835 5385 7830 5384 7824 5387 7817 5374 7806 5373 7797 5367 7791 5364 7791 5360 7796 5357 7796 5346 7786 5344 7785 5337 7782 5329 7771 5325 7770 5325 7764 5323 7762 5321 7754 5324 7745 5323 7741 5321 7739 5311 7737 5309 7723 5312 7722 5317 7715 5332 7717 5337 7708 5352 7703 5355 7697 5363 7706 5371 7700 5375 7703 5379 7699 5377 7686 5384 7679 5397 7686 5401 7680 5409 7674 5414 7680 5416 7687 5426 7686 5431 7682 5438 7685 5444 7678 5451 7675 5454 7679 5457 7693 5461 7701 5463 7709 5470 7708 5473 7712 5481 7713 5485 7721 5491 7727 5493 7730 5495 7729 5497 7717 5505 7719 5511 7715 5521 7722 5533 7726 5538 7733 5543 7732 5545 7736 5553 7740 5558 7746 5560 7751 5562 7755 5569 7758 5577 7757 5582 7753 5591 7751 5598 7746 5607 7747 5611 7739 5616 7738 5621 7741 5627 7739 5635 7744 5638 7738 5646 7736 5654 7731 5661 7735 5662 7740 5666 7740 5668 7739 5670 7738 5671 7737 5673 7737 5679 7737 5682 7733 5686 7730 5695 7730 5701 7728 5705 7719 5707 7711 5711 7706 5705 7697 5709 7687 5709 7679 5704 7676 5704 7673 5705 7665 5702 7658 5697 7659 5692 7652 5691 7643 5692 7638 5698 7636 5701 7633)
+        (5470 7870 5475 7875 5481 7874 5484 7881 5489 7885 5488 7888 5487 7891 5490 7898 5488 7903 5489 7917 5476 7923 5469 7929 5468 7925 5465 7924 5465 7923 5459 7915 5451 7915 5448 7910 5448 7905 5456 7880)
+        (5633 7966 5616 7973 5612 7972 5604 7965 5595 7954 5605 7946 5616 7944 5628 7948 5634 7957)
+        (5421 7864 5419 7865 5419 7863 5420 7861 5421 7862)
+      )
+    )
+    (province-form
+      #:key 'central_macedonia
+      #:name "Central Macedonia"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Κεντρική Μακεδονία") (de . "Zentralmakedonien") (fr . "Macédoine centrale"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 1800000)
+        '(property nuts2021 EL52)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Θεσσαλονίκη"
+          #:inhabitants 320000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Κατερίνη"
+          #:inhabitants 60000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Σέρρες"
+          #:inhabitants 75000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Βέροια"
+          #:inhabitants 45000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'macedon
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 9000
+          #:division-kind 'kingdom
+          #:local-kind 'basileion
+          #:name "Kingdom of Macedon"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 36000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 180000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5309 7723 5311 7737 5321 7739 5323 7741 5324 7745 5321 7754 5323 7762 5325 7764 5325 7770 5329 7771 5337 7782 5344 7785 5346 7786 5357 7796 5360 7796 5364 7791 5367 7791 5373 7797 5374 7806 5387 7817 5384 7824 5385 7830 5383 7835 5383 7839 5378 7840 5378 7845 5373 7846 5361 7862 5348 7869 5347 7875 5346 7875 5344 7874 5342 7874 5334 7877 5331 7880 5326 7883 5321 7899 5321 7903 5327 7907 5330 7912 5333 7916 5334 7922 5335 7923 5342 7931 5351 7932 5355 7938 5352 7941 5343 7942 5341 7945 5341 7956 5346 7967 5351 7973 5357 7976 5365 7977 5370 7974 5369 7977 5369 7980 5369 7983 5369 7984 5370 7989 5370 7990 5369 7994 5359 7983 5347 7980 5335 7986 5327 7986 5322 7994 5323 8004 5331 8018 5334 8018 5335 8024 5353 8033 5365 8045 5367 8062 5368 8064 5370 8070 5365 8085 5360 8088 5357 8086 5346 8071 5340 8071 5338 8064 5331 8043 5314 8019 5296 8013 5277 8004 5269 8009 5266 8015 5264 8023 5268 8034 5277 8043 5288 8063 5289 8064 5297 8070 5315 8079 5320 8089 5325 8092 5321 8096 5305 8093 5284 8082 5270 8082 5270 8070 5267 8064 5261 8050 5262 8028 5259 8018 5219 7993 5212 7984 5203 7977 5196 7977 5195 7971 5189 7956 5183 7950 5185 7945 5198 7944 5207 7937 5208 7933 5203 7926 5203 7923 5204 7917 5202 7913 5195 7910 5187 7914 5187 7916 5189 7919 5188 7923 5180 7930 5173 7931 5171 7940 5168 7944 5162 7939 5158 7942 5159 7948 5157 7953 5152 7952 5151 7953 5147 7956 5151 7968 5152 7972 5153 7976 5158 7981 5158 7984 5152 7998 5151 8000 5149 8003 5147 8014 5147 8021 5142 8030 5141 8037 5145 8059 5148 8070 5151 8072 5152 8074 5159 8080 5161 8084 5160 8087 5153 8081 5152 8082 5151 8083 5147 8085 5137 8086 5134 8082 5132 8072 5129 8069 5122 8064 5115 8063 5110 8056 5112 8048 5113 8039 5109 8039 5110 8033 5106 8029 5099 8031 5093 8045 5089 8047 5088 8037 5085 8035 5086 8031 5089 8028 5088 8026 5084 8024 5073 8025 5071 8023 5072 8021 5082 8014 5083 8006 5084 8004 5086 8001 5086 7999 5084 7997 5080 7996 5076 7991 5076 7987 5079 7984 5070 7977 5071 7964 5066 7961 5060 7962 5058 7957 5053 7952 5048 7951 5044 7949 5043 7942 5039 7933 5041 7927 5037 7921 5037 7911 5040 7906 5040 7900 5031 7894 5027 7896 5025 7889 5021 7884 5022 7877 5014 7874 5014 7865 5009 7854 5011 7852 5014 7855 5020 7852 5028 7845 5022 7836 5022 7834 5024 7833 5025 7831 5024 7829 5024 7825 5026 7822 5031 7820 5031 7817 5032 7815 5033 7814 5035 7813 5036 7812 5037 7812 5037 7809 5039 7809 5041 7808 5041 7806 5041 7803 5040 7801 5041 7798 5041 7796 5043 7795 5044 7793 5048 7789 5051 7786 5058 7785 5059 7785 5065 7778 5069 7783 5073 7785 5077 7787 5078 7785 5082 7779 5089 7775 5105 7781 5106 7785 5106 7787 5107 7788 5109 7785 5114 7784 5117 7784 5118 7785 5123 7788 5129 7787 5141 7786 5147 7788 5151 7785 5152 7784 5158 7772 5166 7781 5169 7781 5172 7774 5175 7737 5181 7732 5193 7732 5200 7732 5217 7734 5227 7738 5242 7736 5246 7733 5248 7723 5258 7717 5262 7717 5265 7725 5274 7717 5281 7715 5294 7716 5298 7720)
+        (5359 7994 5358 7995 5355 7994 5354 7992 5350 7991 5350 7990 5355 7986 5356 7988 5356 7992)
+        (5327 8057 5326 8059 5323 8059 5324 8057)
+      )
+    )
+    (province-form
+      #:key 'western_macedonia
+      #:name "Western Macedonia"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Δυτική Μακεδονία") (de . "Westmakedonien") (fr . "Macédoine-Occidentale"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 250000)
+        '(property nuts2021 EL53)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Κοζάνη"
+          #:inhabitants 70000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Πτολεμαΐδα"
+          #:inhabitants 32000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Καστοριά"
+          #:inhabitants 35000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Φλώρινα"
+          #:inhabitants 17000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'macedon
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 1000
+          #:division-kind 'kingdom
+          #:local-kind 'basileion
+          #:name "Kingdom of Macedon"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 5000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 25000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5006 7834 5017 7837 5022 7836 5028 7845 5020 7852 5014 7855 5011 7852 5009 7854 5014 7865 5014 7874 5022 7877 5021 7884 5025 7889 5027 7896 5031 7894 5040 7900 5040 7906 5037 7911 5037 7921 5041 7927 5039 7933 5043 7942 5044 7949 5048 7951 5053 7952 5058 7957 5060 7962 5066 7961 5071 7964 5070 7977 5079 7984 5076 7987 5076 7991 5080 7996 5084 7997 5086 7999 5086 8001 5084 8004 5083 8006 5082 8014 5072 8021 5071 8023 5073 8025 5074 8031 5071 8029 5070 8031 5070 8037 5066 8045 5058 8057 5055 8059 5054 8063 5050 8066 5048 8070 5046 8077 5041 8079 5039 8083 5035 8086 5041 8093 5040 8099 5042 8111 5029 8109 5022 8113 5012 8107 5005 8110 5001 8106 4995 8107 4990 8102 4971 8100 4965 8102 4964 8105 4964 8112 4958 8116 4951 8116 4948 8108 4945 8110 4942 8106 4935 8102 4927 8105 4924 8109 4914 8104 4911 8088 4903 8075 4910 8073 4911 8069 4911 8060 4908 8057 4900 8059 4893 8040 4899 8034 4898 8026 4896 8024 4897 8020 4886 7999 4880 7989 4879 7984 4877 7978 4876 7979 4875 7984 4874 7987 4870 7988 4866 7987 4864 7985 4866 7979 4867 7964 4871 7960 4875 7952 4888 7955 4891 7954 4895 7941 4900 7934 4905 7930 4907 7916 4907 7902 4902 7893 4897 7886 4896 7880 4893 7877 4896 7870 4896 7856 4922 7855 4931 7849 4939 7854 4946 7853 4955 7850 4965 7840 4971 7842 4981 7842 4988 7852 4991 7853 4999 7845 5003 7844 5003 7839)
+      )
+    )
+    (province-form
+      #:key 'epirus
+      #:name "Epirus"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Ήπειρος") (de . "Epirus") (fr . "Épire"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 320000)
+        '(property nuts2021 EL54)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ιωάννινα"
+          #:inhabitants 110000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Άρτα"
+          #:inhabitants 43000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Πρέβεζα"
+          #:inhabitants 20000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ηγουμενίτσα"
+          #:inhabitants 25000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 2000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 6000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 32000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (4879 7984 4880 7989 4886 7999 4897 8020 4896 8024 4898 8026 4899 8034 4893 8040 4900 8059 4908 8057 4911 8060 4911 8069 4910 8073 4903 8075 4911 8088 4914 8104 4924 8109 4927 8105 4935 8102 4942 8106 4945 8110 4940 8111 4938 8122 4934 8124 4934 8141 4937 8145 4937 8150 4925 8147 4918 8155 4919 8159 4922 8164 4923 8170 4927 8173 4929 8180 4930 8194 4927 8201 4932 8203 4930 8210 4934 8217 4940 8222 4942 8233 4948 8237 4959 8238 4963 8247 4965 8254 4965 8257 4961 8264 4957 8268 4954 8275 4954 8280 4957 8284 4950 8287 4948 8292 4942 8298 4928 8295 4918 8298 4914 8302 4915 8306 4913 8309 4916 8317 4910 8318 4906 8325 4904 8326 4892 8320 4884 8312 4878 8315 4872 8311 4868 8311 4860 8325 4867 8336 4858 8341 4853 8332 4853 8322 4851 8315 4819 8274 4817 8259 4814 8259 4799 8257 4796 8256 4789 8248 4787 8243 4785 8231 4778 8226 4777 8216 4784 8214 4778 8205 4782 8204 4782 8200 4773 8195 4770 8198 4769 8194 4765 8192 4770 8174 4770 8170 4752 8156 4744 8152 4747 8151 4756 8155 4762 8161 4772 8164 4777 8163 4777 8159 4778 8155 4783 8157 4786 8148 4792 8143 4788 8134 4790 8130 4788 8124 4789 8121 4796 8124 4799 8127 4801 8128 4803 8128 4807 8121 4807 8114 4802 8102 4799 8099 4796 8093 4796 8087 4792 8077 4799 8075 4803 8075 4807 8060 4812 8055 4814 8056 4819 8057 4823 8053 4829 8057 4838 8053 4848 8048 4848 8042 4850 8035 4848 8031 4848 8027 4853 8022 4855 8016 4854 8003 4857 7995 4861 7992 4862 7988 4864 7985 4866 7987 4870 7988 4874 7987 4875 7984 4876 7979 4877 7978)
+        (4888 8328 4886 8328 4885 8325 4886 8324 4888 8325)
+      )
+    )
+    (province-form
+      #:key 'thessaly
+      #:name "Thessaly"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Θεσσαλία") (de . "Thessalien") (fr . "Thessalie"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 690000)
+        '(property nuts2021 EL61)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Λάρισα"
+          #:inhabitants 145000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Βόλος"
+          #:inhabitants 145000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Τρίκαλα"
+          #:inhabitants 80000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Καρδίτσα"
+          #:inhabitants 55000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 14000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 69000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5089 8028 5086 8031 5085 8035 5088 8037 5089 8047 5093 8045 5099 8031 5106 8029 5110 8033 5109 8039 5113 8039 5112 8048 5110 8056 5115 8063 5122 8064 5129 8069 5132 8072 5134 8082 5137 8086 5147 8085 5151 8083 5152 8082 5153 8081 5160 8087 5161 8084 5159 8080 5166 8087 5167 8097 5167 8099 5170 8107 5174 8109 5188 8126 5196 8166 5198 8175 5202 8183 5226 8202 5230 8212 5241 8227 5245 8237 5254 8247 5257 8259 5261 8265 5266 8281 5265 8285 5261 8290 5246 8296 5245 8301 5243 8303 5240 8304 5229 8307 5223 8306 5221 8304 5225 8293 5229 8294 5228 8302 5237 8296 5240 8291 5244 8289 5244 8280 5241 8274 5237 8261 5231 8252 5216 8247 5210 8240 5202 8238 5201 8247 5202 8252 5185 8258 5183 8262 5183 8269 5189 8288 5191 8288 5192 8282 5194 8282 5197 8288 5200 8299 5204 8298 5208 8304 5211 8312 5210 8318 5206 8321 5206 8326 5217 8320 5221 8320 5220 8324 5214 8328 5207 8334 5202 8336 5195 8335 5190 8328 5174 8328 5172 8325 5165 8323 5162 8317 5160 8315 5152 8317 5151 8318 5145 8319 5133 8316 5133 8304 5132 8299 5134 8295 5129 8293 5127 8294 5125 8293 5125 8291 5126 8286 5124 8281 5123 8280 5119 8278 5118 8276 5119 8273 5116 8271 5114 8271 5100 8268 5098 8262 5097 8259 5096 8259 5083 8285 5079 8288 5081 8297 5070 8305 5067 8302 5062 8308 5063 8316 5056 8320 5048 8322 5045 8312 5044 8304 5036 8297 5032 8290 5029 8290 5026 8298 5020 8302 5014 8299 5012 8292 5014 8284 5008 8281 5007 8275 5008 8271 5005 8265 4997 8264 4989 8268 4984 8273 4978 8270 4961 8287 4958 8286 4957 8284 4954 8280 4954 8275 4957 8268 4961 8264 4965 8257 4965 8254 4963 8247 4959 8238 4948 8237 4942 8233 4940 8222 4934 8217 4930 8210 4932 8203 4927 8201 4930 8194 4929 8180 4927 8173 4923 8170 4922 8164 4919 8159 4918 8155 4925 8147 4937 8150 4937 8145 4934 8141 4934 8124 4938 8122 4940 8111 4945 8110 4948 8108 4951 8116 4958 8116 4964 8112 4964 8105 4965 8102 4971 8100 4990 8102 4995 8107 5001 8106 5005 8110 5012 8107 5022 8113 5029 8109 5042 8111 5040 8099 5041 8093 5035 8086 5039 8083 5041 8079 5046 8077 5048 8070 5050 8066 5054 8063 5055 8059 5058 8057 5066 8045 5070 8037 5070 8031 5071 8029 5074 8031 5073 8025 5084 8024 5088 8026)
+        (5324 8292 5326 8297 5337 8293 5338 8295 5336 8296 5333 8304 5332 8305 5326 8310 5316 8307 5315 8304 5313 8296 5305 8281 5304 8277 5306 8276 5311 8281 5315 8286)
+        (5356 8281 5347 8293 5342 8292 5342 8289 5348 8284 5348 8281 5348 8279 5348 8277 5350 8273 5354 8269 5355 8264 5357 8262 5358 8258 5361 8255 5361 8257 5360 8259 5364 8260 5365 8261 5364 8264 5357 8276)
+        (5292 8285 5291 8288 5290 8286 5288 8288 5286 8288 5284 8292 5283 8293 5284 8296 5282 8296 5281 8293 5278 8294 5277 8293 5275 8291 5273 8292 5272 8289 5277 8284 5281 8282 5281 8281 5281 8278 5282 8278 5283 8276 5287 8276 5289 8279 5291 8281)
+        (5380 8235 5380 8239 5382 8238 5383 8240 5383 8246 5383 8249 5381 8252 5379 8254 5376 8251 5377 8249 5378 8248 5377 8246 5375 8247 5374 8246 5376 8239 5378 8236)
+        (5366 8282 5365 8287 5363 8286 5361 8287 5359 8283 5359 8282 5362 8281 5364 8278 5363 8273 5364 8269 5366 8275 5365 8281)
+        (5394 8233 5393 8237 5390 8234 5392 8231 5392 8229 5393 8224 5395 8222 5396 8222 5396 8226 5397 8226 5396 8232)
+        (5388 8313 5386 8314 5386 8312 5384 8310 5384 8305 5385 8304 5386 8302 5387 8304 5387 8305 5386 8309)
+        (5420 8239 5419 8244 5417 8243 5418 8239 5418 8237 5418 8235 5420 8235)
+        (5366 8301 5364 8303 5363 8300 5365 8299 5365 8297 5365 8295 5367 8295 5367 8298 5366 8300)
+        (5225 8289 5223 8290 5222 8289 5223 8287 5225 8286)
+        (5291 8296 5291 8300 5289 8299 5288 8296)
+        (5398 8201 5396 8204 5395 8202 5396 8199)
+        (5391 8241 5391 8243 5389 8243 5388 8240)
+        (5370 8272 5367 8273 5367 8270 5368 8268)
+      )
+    )
+    (province-form
+      #:key 'ionian_islands
+      #:name "Ionian Islands"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Ιόνια Νησιά") (de . "Ionische Inseln") (fr . "Îles Ioniennes"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 200000)
+        '(property nuts2021 EL62)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Κέρκυρα"
+          #:inhabitants 40000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Ζάκυνθος"
+          #:inhabitants 16000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Αργοστόλι"
+          #:inhabitants 10000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Λευκάδα"
+          #:inhabitants 8000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 1000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'republic_of_venice
+          #:culture 'greek
+          #:religion 'catholic
+          #:inhabitants 4000
+          #:division-kind 'province
+          #:local-kind 'provincia
+          #:name "Venetian Ionian Islands"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'republic_of_venice
+          #:culture 'greek
+          #:religion 'catholic
+          #:inhabitants 20000
+          #:division-kind 'province
+          #:local-kind 'provincia
+          #:name "Venetian Ionian Islands"
+        )
+      )
+      #:polygons '(
+        (4840 8500 4837 8507 4842 8519 4844 8519 4847 8514 4851 8517 4854 8527 4868 8553 4869 8556 4865 8567 4853 8566 4839 8555 4830 8560 4821 8555 4819 8552 4817 8539 4817 8537 4820 8538 4820 8537 4814 8521 4811 8513 4809 8515 4811 8541 4802 8544 4799 8541 4796 8536 4798 8519 4799 8517 4802 8513 4803 8507 4805 8496 4811 8494 4813 8500 4814 8501 4817 8504 4826 8496 4827 8490 4824 8485 4827 8484 4827 8466 4829 8463 4833 8466 4838 8485)
+        (4719 8120 4732 8129 4733 8128 4735 8131 4735 8132 4732 8140 4722 8146 4718 8151 4719 8158 4719 8162 4731 8170 4730 8177 4727 8176 4732 8206 4736 8210 4742 8212 4745 8218 4753 8213 4761 8233 4759 8236 4755 8235 4732 8219 4728 8218 4722 8212 4719 8203 4718 8189 4716 8184 4702 8169 4699 8157 4692 8155 4692 8147 4689 8145 4686 8137 4691 8126 4711 8126)
+        (4860 8621 4863 8624 4866 8623 4871 8625 4874 8628 4877 8628 4878 8630 4881 8631 4883 8634 4883 8639 4883 8641 4889 8645 4891 8649 4897 8653 4897 8656 4897 8660 4895 8658 4893 8655 4889 8654 4886 8651 4883 8651 4878 8654 4877 8657 4874 8661 4873 8664 4876 8669 4876 8672 4873 8674 4868 8672 4868 8668 4865 8667 4863 8664 4861 8660 4861 8658 4857 8655 4854 8654 4851 8649 4851 8645 4848 8643 4847 8641 4848 8638 4844 8636 4844 8635 4841 8632 4840 8629 4841 8626 4839 8622 4840 8620 4844 8610 4851 8602 4858 8620)
+        (4852 8423 4848 8429 4844 8430 4843 8435 4835 8424 4829 8437 4828 8434 4829 8410 4837 8383 4840 8381 4844 8372 4852 8371 4855 8374 4855 8378 4855 8383 4855 8391 4856 8396 4854 8403 4855 8408 4854 8414 4855 8423)
+        (4847 8464 4847 8466 4849 8468 4850 8467 4851 8470 4853 8472 4852 8475 4851 8478 4848 8486 4848 8490 4853 8489 4852 8486 4854 8486 4855 8485 4858 8487 4859 8490 4858 8491 4859 8493 4858 8497 4859 8498 4859 8500 4861 8502 4861 8503 4855 8507 4854 8506 4851 8503 4849 8495 4847 8492 4846 8486 4844 8483 4843 8477 4842 8472 4841 8471 4839 8465 4839 8463 4840 8462 4843 8464 4844 8463 4844 8461 4844 8457 4844 8456 4846 8456 4848 8459)
+        (4891 8417 4893 8419 4892 8422 4889 8424 4887 8427 4883 8428 4881 8431 4882 8432 4880 8435 4878 8436 4878 8431 4880 8429 4882 8421 4885 8418 4888 8418)
+        (4772 8277 4772 8279 4774 8280 4775 8283 4771 8283 4768 8282 4768 8280 4765 8277 4764 8277 4764 8275 4762 8272 4762 8268 4764 8268 4767 8270 4769 8274)
+        (4868 8414 4867 8418 4865 8420 4862 8420 4860 8425 4858 8423 4857 8420 4858 8414 4861 8415 4862 8414 4866 8412)
+        (4645 8107 4648 8109 4652 8108 4653 8109 4651 8110 4650 8115 4646 8115 4645 8114 4644 8112)
+        (4885 8441 4883 8444 4882 8444 4882 8440 4884 8438 4887 8432 4888 8432 4887 8437 4885 8439)
+        (4915 8481 4915 8483 4912 8480 4911 8474 4912 8473 4913 8476 4915 8477)
+        (4871 8462 4868 8463 4867 8461 4870 8455 4871 8456)
+        (4914 8509 4915 8512 4913 8511 4913 8507 4916 8503 4917 8504 4917 8507 4915 8507)
+        (4679 8101 4678 8106 4676 8105 4675 8102 4675 8099)
+        (4854 8446 4853 8446 4852 8444 4852 8440 4854 8439 4855 8441)
+        (4781 8293 4780 8294 4776 8290 4777 8287 4779 8289)
+        (4869 8436 4868 8436 4865 8434 4866 8432 4865 8430 4866 8429 4868 8431 4868 8433)
+        (4907 8466 4911 8468 4910 8469 4908 8469 4907 8467 4905 8468 4906 8464 4907 8463)
+        (4670 8135 4668 8136 4665 8130 4665 8128 4669 8133)
+        (4903 8463 4901 8464 4900 8461 4901 8459 4903 8461)
+        (4851 8367 4851 8370 4848 8369 4849 8365)
+        (4859 8407 4858 8410 4857 8409 4857 8406 4858 8405)
+        (4899 8488 4899 8492 4897 8491 4897 8486)
+        (4732 8165 4731 8167 4729 8165 4731 8163)
+        (4902 8777 4900 8778 4899 8776 4902 8774)
+        (4680 8133 4678 8135 4677 8133 4679 8130)
+      )
+    )
+    (province-form
+      #:key 'western_greece
+      #:name "Western Greece"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Δυτική Ελλάδα") (de . "Westgriechenland") (fr . "Grèce-Occidentale"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 650000)
+        '(property nuts2021 EL63)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Πάτρα"
+          #:inhabitants 170000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Αγρίνιο"
+          #:inhabitants 90000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Πύργος"
+          #:inhabitants 47000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Μεσολόγγι"
+          #:inhabitants 13000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 13000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 65000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5032 8498 5037 8500 5047 8500 5048 8501 5057 8504 5058 8507 5060 8512 5066 8517 5067 8518 5073 8517 5079 8529 5086 8533 5089 8537 5097 8540 5107 8539 5113 8547 5114 8562 5111 8579 5106 8586 5103 8587 5101 8593 5093 8597 5093 8606 5090 8613 5094 8620 5096 8625 5087 8628 5082 8635 5077 8634 5074 8629 5072 8629 5066 8636 5063 8639 5048 8631 5040 8626 5038 8624 5038 8620 5038 8618 5036 8620 5026 8629 5023 8636 5023 8649 5026 8663 5023 8684 5024 8689 5030 8685 5036 8685 5041 8696 5047 8700 5048 8702 5054 8710 5050 8715 5048 8716 5045 8717 5037 8724 5038 8731 5038 8736 5031 8739 5009 8738 5005 8742 5001 8731 4995 8716 4984 8696 4960 8673 4952 8670 4947 8675 4947 8668 4948 8658 4946 8647 4944 8641 4931 8631 4918 8625 4915 8620 4919 8600 4921 8599 4924 8602 4929 8601 4939 8590 4947 8576 4954 8558 4956 8551 4956 8539 4958 8530 4963 8534 4970 8534 4981 8543 4994 8546 5005 8538 5010 8529 5015 8513 5019 8507 5020 8505 5028 8502)
+        (4961 8295 4966 8303 4963 8315 4959 8318 4958 8324 4978 8337 4977 8342 4976 8346 4978 8356 4993 8359 4998 8362 4996 8368 4988 8368 4987 8376 4985 8380 4986 8383 4988 8395 4991 8398 5008 8404 5018 8402 5020 8411 5026 8407 5029 8396 5035 8396 5039 8398 5045 8395 5047 8384 5048 8385 5050 8387 5053 8387 5054 8386 5054 8387 5055 8388 5059 8398 5055 8402 5053 8407 5053 8418 5055 8423 5051 8429 5056 8434 5055 8446 5054 8453 5048 8457 5037 8465 5036 8479 5032 8488 5029 8486 5025 8487 5017 8498 4998 8494 4977 8506 4971 8493 4963 8494 4956 8480 4953 8466 4949 8460 4948 8464 4952 8473 4951 8482 4933 8505 4923 8506 4917 8498 4915 8491 4918 8483 4918 8476 4912 8461 4912 8451 4906 8453 4902 8450 4901 8430 4897 8417 4885 8408 4877 8384 4874 8383 4864 8388 4859 8381 4858 8377 4859 8368 4864 8361 4861 8351 4863 8343 4869 8348 4877 8344 4882 8347 4894 8344 4900 8348 4904 8356 4909 8360 4911 8359 4915 8353 4924 8358 4921 8345 4922 8332 4916 8317 4913 8309 4915 8306 4914 8302 4918 8298 4928 8295 4942 8298 4948 8292 4950 8287 4957 8284 4958 8286 4961 8287)
+      )
+    )
+    (province-form
+      #:key 'central_greece
+      #:name "Central Greece"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Στερεά Ελλάδα") (de . "Mittelgriechenland") (fr . "Grèce-Centrale"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 550000)
+        '(property nuts2021 EL64)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Λαμία"
+          #:inhabitants 50000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Χαλκίδα"
+          #:inhabitants 60000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Λιβαδειά"
+          #:inhabitants 20000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Θήβα"
+          #:inhabitants 25000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 11000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 55000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5100 8268 5114 8271 5116 8271 5119 8273 5118 8276 5119 8278 5123 8280 5124 8281 5126 8286 5125 8291 5125 8293 5127 8294 5129 8293 5134 8295 5132 8299 5133 8304 5133 8316 5145 8319 5151 8318 5152 8317 5160 8315 5162 8317 5165 8323 5172 8325 5174 8328 5190 8328 5195 8335 5202 8336 5207 8334 5214 8328 5210 8342 5206 8342 5198 8349 5190 8348 5185 8356 5175 8361 5161 8359 5156 8354 5152 8352 5151 8352 5142 8358 5141 8362 5143 8364 5143 8370 5146 8372 5149 8371 5151 8373 5152 8373 5164 8368 5175 8383 5176 8384 5184 8384 5190 8390 5197 8387 5206 8393 5217 8393 5221 8400 5222 8409 5225 8416 5230 8421 5232 8421 5240 8418 5239 8413 5241 8411 5250 8418 5251 8419 5260 8421 5262 8422 5264 8425 5264 8429 5261 8434 5259 8439 5265 8446 5268 8450 5265 8452 5263 8456 5274 8455 5290 8459 5297 8457 5306 8462 5309 8458 5310 8452 5307 8442 5293 8434 5288 8423 5282 8417 5279 8410 5271 8404 5262 8390 5255 8386 5242 8371 5233 8367 5223 8368 5216 8360 5208 8358 5205 8360 5209 8365 5206 8369 5187 8371 5187 8366 5190 8362 5211 8352 5218 8345 5224 8342 5227 8333 5232 8328 5243 8327 5256 8320 5260 8320 5269 8327 5272 8337 5278 8342 5279 8353 5284 8367 5306 8388 5315 8391 5322 8391 5331 8404 5345 8411 5360 8414 5375 8410 5389 8417 5390 8419 5388 8425 5389 8432 5402 8450 5398 8463 5398 8483 5407 8511 5409 8527 5424 8542 5442 8547 5458 8547 5458 8577 5454 8589 5448 8594 5445 8593 5440 8586 5435 8583 5431 8584 5427 8590 5423 8588 5418 8579 5415 8567 5409 8562 5403 8559 5400 8554 5399 8536 5395 8530 5390 8526 5390 8517 5386 8515 5384 8505 5376 8499 5376 8492 5372 8484 5367 8482 5353 8485 5342 8482 5334 8483 5322 8480 5316 8480 5308 8471 5305 8470 5314 8494 5316 8495 5318 8497 5320 8497 5318 8501 5315 8503 5315 8507 5313 8508 5313 8511 5311 8513 5311 8517 5311 8519 5311 8530 5309 8540 5295 8551 5291 8551 5291 8545 5284 8541 5283 8531 5270 8529 5270 8526 5273 8519 5273 8516 5272 8516 5263 8517 5261 8519 5257 8524 5257 8534 5256 8537 5250 8536 5231 8541 5232 8537 5230 8534 5220 8538 5215 8531 5206 8528 5202 8530 5203 8535 5200 8535 5194 8525 5178 8523 5177 8521 5178 8513 5164 8502 5160 8488 5156 8488 5155 8493 5152 8493 5150 8492 5148 8496 5149 8503 5148 8507 5147 8510 5143 8511 5141 8507 5137 8501 5139 8496 5134 8487 5129 8479 5127 8476 5119 8470 5118 8473 5119 8478 5114 8484 5117 8490 5115 8492 5116 8496 5113 8498 5110 8495 5103 8494 5100 8497 5094 8492 5090 8493 5084 8501 5075 8491 5067 8488 5067 8491 5066 8491 5065 8486 5063 8484 5056 8484 5048 8481 5044 8482 5038 8489 5032 8488 5036 8479 5037 8465 5048 8457 5054 8453 5055 8446 5056 8434 5051 8429 5055 8423 5053 8418 5053 8407 5055 8402 5059 8398 5055 8388 5054 8387 5054 8386 5053 8387 5050 8387 5048 8385 5047 8384 5045 8395 5039 8398 5035 8396 5029 8396 5026 8407 5020 8411 5018 8402 5008 8404 4991 8398 4988 8395 4986 8383 4985 8380 4987 8376 4988 8368 4996 8368 4998 8362 4993 8359 4978 8356 4976 8346 4977 8342 4978 8337 4958 8324 4959 8318 4963 8315 4966 8303 4961 8295 4961 8287 4978 8270 4984 8273 4989 8268 4997 8264 5005 8265 5008 8271 5007 8275 5008 8281 5014 8284 5012 8292 5014 8299 5020 8302 5026 8298 5029 8290 5032 8290 5036 8297 5044 8304 5045 8312 5048 8322 5056 8320 5063 8316 5062 8308 5067 8302 5070 8305 5081 8297 5079 8288 5083 8285 5096 8259 5097 8259 5098 8262)
+        (5474 8378 5474 8386 5465 8388 5460 8383 5458 8384 5457 8388 5455 8388 5452 8382 5456 8377 5456 8371 5448 8368 5443 8362 5436 8359 5441 8349 5439 8342 5440 8338 5442 8335 5445 8335 5447 8337 5448 8339 5452 8342 5458 8348 5458 8361 5470 8371)
+        (5412 8585 5412 8589 5410 8589 5407 8588 5407 8590 5405 8589 5404 8587 5406 8579 5408 8578 5412 8581)
+        (5445 8376 5445 8380 5443 8378 5443 8376 5445 8374 5446 8370 5448 8370 5447 8374)
+        (5426 8371 5424 8373 5422 8371 5423 8367 5426 8370)
+        (5414 8576 5414 8581 5412 8579 5412 8577 5412 8575 5413 8574)
+        (5466 8391 5465 8393 5462 8393 5461 8392 5462 8389)
+        (5394 8540 5393 8543 5391 8538 5396 8537 5395 8540)
+        (5385 8528 5384 8529 5383 8526 5385 8523)
+        (5451 8599 5450 8601 5449 8601 5448 8598 5449 8597)
+        (5228 8411 5227 8414 5225 8413 5226 8409)
+        (5437 8371 5436 8375 5434 8373 5436 8370)
+        (5213 8538 5211 8540 5209 8538 5212 8536)
+      )
+    )
+    (province-form
+      #:key 'peloponnese
+      #:name "Peloponnese"
+      #:kind 'land
+      #:own-languages '(el)
+      #:names '((el . "Πελοπόννησος") (de . "Peloponnes") (fr . "Péloponnèse"))
+      #:data
+      (list
+        '(country greece)
+        '(culture greek)
+        '(religion secular)
+        '(inhabitants 570000)
+        '(property nuts2021 EL65)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Τρίπολη"
+          #:inhabitants 45000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Καλαμάτα"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Κόρινθος"
+          #:inhabitants 38000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'dimos
+          #:name "Σπάρτη"
+          #:inhabitants 18000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'ancient_greece
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'polis
+          #:local-kind 'polis
+          #:name "Ancient Greece"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'greek
+          #:religion 'orthodox
+          #:inhabitants 11000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'greek
+          #:religion 'muslim
+          #:inhabitants 57000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5113 8547 5120 8550 5129 8550 5133 8550 5140 8556 5151 8562 5152 8562 5156 8565 5168 8574 5174 8582 5181 8593 5190 8600 5196 8601 5204 8598 5207 8590 5198 8580 5190 8577 5193 8571 5205 8564 5215 8569 5230 8568 5230 8571 5230 8576 5232 8578 5230 8580 5228 8584 5228 8585 5229 8588 5233 8590 5236 8591 5237 8591 5238 8591 5240 8596 5232 8604 5222 8606 5214 8604 5213 8610 5211 8614 5213 8623 5222 8624 5229 8623 5237 8632 5239 8634 5239 8641 5235 8645 5231 8645 5230 8651 5230 8653 5239 8657 5236 8666 5238 8674 5237 8680 5243 8687 5239 8696 5238 8702 5240 8705 5250 8709 5259 8713 5261 8719 5274 8722 5278 8720 5282 8721 5282 8725 5279 8731 5278 8734 5266 8734 5259 8737 5253 8737 5248 8743 5252 8750 5242 8754 5241 8762 5237 8763 5223 8745 5224 8740 5232 8732 5229 8726 5222 8723 5217 8719 5213 8718 5208 8709 5202 8705 5194 8704 5188 8707 5177 8691 5174 8690 5170 8693 5168 8697 5170 8715 5174 8731 5174 8739 5180 8749 5196 8787 5196 8807 5198 8810 5205 8812 5207 8817 5209 8827 5210 8828 5212 8833 5211 8835 5212 8837 5212 8839 5212 8842 5211 8843 5211 8846 5211 8847 5213 8847 5213 8849 5214 8852 5214 8855 5216 8862 5217 8865 5218 8870 5219 8876 5225 8885 5226 8893 5228 8897 5225 8900 5225 8907 5220 8904 5216 8909 5217 8919 5216 8927 5217 8932 5223 8945 5231 8952 5234 8957 5232 8966 5242 8977 5242 8982 5232 8984 5226 8982 5222 8974 5222 8966 5216 8960 5207 8960 5201 8945 5193 8936 5193 8929 5191 8925 5187 8920 5184 8924 5182 8923 5182 8919 5183 8910 5177 8891 5172 8889 5155 8888 5152 8890 5145 8896 5144 8906 5138 8915 5138 8919 5140 8925 5135 8926 5136 8936 5131 8937 5130 8940 5130 8958 5133 8973 5132 8990 5131 8991 5129 8986 5126 8979 5114 8972 5111 8965 5111 8960 5115 8953 5113 8935 5114 8917 5109 8912 5101 8887 5091 8868 5087 8864 5081 8865 5077 8861 5079 8841 5077 8835 5061 8833 5053 8836 5046 8843 5044 8870 5045 8883 5047 8892 5043 8901 5038 8907 5031 8900 5026 8891 5017 8891 5010 8885 5006 8870 5008 8854 5005 8852 5002 8854 4999 8840 4990 8825 4988 8802 4991 8787 4999 8777 5002 8773 5006 8764 5007 8755 5005 8742 5009 8738 5031 8739 5038 8736 5038 8731 5037 8724 5045 8717 5048 8716 5050 8715 5054 8710 5048 8702 5047 8700 5041 8696 5036 8685 5030 8685 5024 8689 5023 8684 5026 8663 5023 8649 5023 8636 5026 8629 5036 8620 5038 8618 5038 8620 5038 8624 5040 8626 5048 8631 5063 8639 5066 8636 5072 8629 5074 8629 5077 8634 5082 8635 5087 8628 5096 8625 5094 8620 5090 8613 5093 8606 5093 8597 5101 8593 5103 8587 5106 8586 5111 8579 5114 8562)
+        (5209 8972 5210 8974 5210 8976 5207 8972 5204 8973 5201 8976 5200 8974 5200 8971 5203 8968 5203 8966 5204 8966 5208 8964 5209 8966 5210 8971)
+        (5020 8910 5020 8914 5018 8913 5018 8912 5016 8912 5016 8909 5016 8908 5017 8901 5018 8900 5022 8905)
+        (5008 8901 5009 8905 5007 8905 5007 8902 5008 8901 5007 8896 5009 8891 5010 8893 5011 8893 5011 8895 5011 8899)
+        (4987 8824 4986 8827 4983 8824 4986 8821)
+        (5211 8728 5206 8728 5207 8726 5211 8727)
+        (5201 8713 5199 8714 5197 8712 5197 8711 5200 8711)
+        (5212 8553 5211 8556 5209 8555 5209 8552)
+        (5221 8919 5219 8921 5218 8918 5220 8916)
+        (5016 8902 5015 8904 5014 8903 5014 8900 5015 8899)
+        (5038 8918 5036 8918 5036 8917 5037 8913 5038 8915)
+      )
+    )
+    (province-form
+      #:key 'liechtenstein
+      #:name "Liechtenstein"
+      #:kind 'land
+      #:own-languages '(de)
+      #:names '((de . "Liechtenstein") (fr . "Liechtenstein"))
+      #:data
+      (list
+        '(country liechtenstein)
+        '(culture liechtensteiner)
+        '(religion secular)
+        '(inhabitants 40000)
+        '(property nuts2021 LI00)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'gemeinde
+          #:name "Vaduz"
+          #:inhabitants 5700
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'gemeinde
+          #:name "Schaan"
+          #:inhabitants 6000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'gemeinde
+          #:name "Triesen"
+          #:inhabitants 5000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'gemeinde
+          #:name "Balzers"
+          #:inhabitants 4600
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'raetia
+          #:culture 'raetian
+          #:religion 'pagan
+          #:inhabitants 1000
+          #:division-kind 'tribe
+          #:local-kind 'stamm
+          #:name "Raetians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'holy_roman_empire
+          #:culture 'german
+          #:religion 'catholic
+          #:inhabitants 1000
+          #:division-kind 'county
+          #:local-kind 'grafschaft
+          #:name "County of Vaduz"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'holy_roman_empire
+          #:culture 'german
+          #:religion 'catholic
+          #:inhabitants 4000
+          #:division-kind 'principality
+          #:local-kind 'fuerstentum
+          #:name "Principality of Liechtenstein"
+        )
+      )
+      #:polygons '(
+        (3104 6220 3109 6226 3108 6232 3112 6236 3111 6245 3116 6250 3118 6250 3120 6265 3117 6269 3116 6273 3109 6276 3105 6273 3096 6276 3096 6272 3101 6267 3102 6263 3097 6242)
+      )
+    )
+    (province-form
+      #:key 'malta
+      #:name "Malta"
+      #:kind 'land
+      #:own-languages '(mt)
+      #:names '((mt . "Malta") (de . "Malta") (fr . "Malte") (it . "Malta"))
+      #:data
+      (list
+        '(country malta)
+        '(culture maltese)
+        '(religion secular)
+        '(inhabitants 520000)
+        '(property nuts2021 MT00)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'kunsill
+          #:name "Valletta"
+          #:inhabitants 6000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'kunsill
+          #:name "Birkirkara"
+          #:inhabitants 24000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'kunsill
+          #:name "Mosta"
+          #:inhabitants 20000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'kunsill
+          #:name "Sliema"
+          #:inhabitants 22000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'rome
+          #:culture 'latin
+          #:religion 'roman-pagan
+          #:inhabitants 3000
+          #:division-kind 'civitas
+          #:local-kind 'civitas
+          #:name "Melita"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_sicily
+          #:culture 'maltese
+          #:religion 'catholic
+          #:inhabitants 10000
+          #:division-kind 'county
+          #:local-kind 'county
+          #:name "County of Malta"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'order_of_saint_john
+          #:culture 'maltese
+          #:religion 'catholic
+          #:inhabitants 52000
+          #:division-kind 'sovereignty
+          #:local-kind 'signoria
+          #:name "Hospitaller Malta"
+        )
+      )
+      #:polygons '(
+        (3858 9100 3859 9102 3863 9101 3865 9102 3864 9107 3867 9107 3870 9104 3870 9107 3871 9105 3873 9106 3876 9110 3878 9110 3880 9112 3881 9115 3883 9116 3882 9120 3884 9124 3885 9123 3886 9120 3889 9122 3893 9127 3893 9129 3892 9131 3892 9134 3891 9135 3890 9138 3889 9135 3888 9137 3887 9137 3887 9139 3888 9140 3887 9143 3884 9143 3882 9142 3877 9141 3875 9139 3874 9140 3869 9137 3868 9136 3866 9135 3863 9132 3856 9125 3855 9120 3855 9118 3857 9118 3855 9115 3857 9114 3857 9111 3855 9109 3857 9106 3856 9102 3853 9101 3855 9097 3858 9097 3861 9094 3862 9097)
+        (3843 9073 3848 9078 3849 9077 3850 9079 3852 9079 3856 9085 3855 9086 3850 9087 3850 9088 3844 9091 3843 9089 3838 9088 3837 9086 3833 9084 3833 9082 3833 9078 3832 9077 3832 9075 3837 9073 3840 9073)
+        (3858 9091 3855 9093 3854 9090 3856 9089)
+      )
+    )
+    (province-form
+      #:key 'montenegro
+      #:name "Montenegro"
+      #:kind 'land
+      #:own-languages '(cnr)
+      #:names '((cnr . "Crna Gora") (de . "Montenegro") (fr . "Monténégro") (sr . "Црна Гора"))
+      #:data
+      (list
+        '(country montenegro)
+        '(culture montenegrin)
+        '(religion secular)
+        '(inhabitants 620000)
+        '(property nuts2021 ME00)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Podgorica"
+          #:inhabitants 180000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Nikšić"
+          #:inhabitants 70000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Pljevlja"
+          #:inhabitants 30000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Cetinje"
+          #:inhabitants 15000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 3000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'duchy_of_zeta
+          #:culture 'montenegrin
+          #:religion 'orthodox
+          #:inhabitants 12000
+          #:division-kind 'duchy
+          #:local-kind 'vojvodstvo
+          #:name "Duchy of Zeta"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'prince_bishopric_of_montenegro
+          #:culture 'montenegrin
+          #:religion 'orthodox
+          #:inhabitants 62000
+          #:division-kind 'prince-bishopric
+          #:local-kind 'vladika
+          #:name "Prince-Bishopric of Montenegro"
+        )
+      )
+      #:polygons '(
+        (4644 7603 4633 7593 4611 7577 4609 7570 4607 7554 4599 7543 4598 7535 4594 7530 4587 7527 4580 7515 4573 7508 4567 7494 4561 7492 4550 7493 4541 7482 4536 7468 4526 7469 4517 7458 4520 7455 4533 7460 4538 7460 4539 7457 4538 7446 4543 7446 4547 7450 4547 7440 4540 7439 4535 7435 4533 7438 4535 7443 4532 7448 4524 7452 4511 7449 4510 7451 4511 7457 4507 7452 4503 7445 4501 7444 4500 7443 4497 7440 4499 7434 4498 7431 4498 7424 4498 7422 4508 7415 4514 7416 4515 7412 4512 7404 4519 7398 4515 7390 4518 7381 4508 7376 4504 7371 4503 7369 4500 7357 4503 7353 4503 7346 4506 7343 4508 7337 4505 7327 4505 7315 4513 7302 4526 7302 4532 7299 4532 7287 4531 7271 4534 7257 4540 7250 4538 7243 4545 7236 4561 7227 4562 7220 4573 7218 4579 7225 4579 7234 4587 7244 4589 7242 4592 7234 4598 7228 4598 7227 4598 7224 4597 7222 4592 7215 4592 7208 4589 7204 4589 7202 4588 7198 4580 7193 4579 7184 4574 7182 4574 7179 4582 7174 4586 7167 4592 7174 4594 7180 4598 7178 4610 7172 4621 7174 4621 7186 4631 7195 4637 7197 4641 7202 4655 7210 4659 7221 4668 7230 4669 7238 4671 7245 4682 7250 4687 7261 4694 7265 4706 7267 4709 7275 4716 7280 4717 7283 4722 7281 4729 7285 4737 7282 4741 7294 4752 7307 4760 7317 4765 7313 4779 7323 4796 7332 4797 7351 4790 7351 4784 7355 4782 7367 4776 7373 4763 7370 4755 7366 4747 7369 4745 7376 4747 7384 4759 7397 4754 7407 4755 7416 4754 7422 4751 7421 4750 7423 4745 7425 4744 7429 4743 7434 4739 7433 4737 7434 4735 7433 4733 7432 4732 7432 4728 7435 4726 7439 4723 7438 4717 7442 4716 7445 4706 7436 4703 7427 4703 7418 4707 7412 4704 7406 4703 7401 4699 7396 4697 7397 4692 7403 4689 7405 4684 7412 4682 7415 4682 7426 4674 7433 4669 7446 4660 7463 4653 7469 4651 7475 4651 7481 4640 7503 4631 7517 4631 7519 4648 7537 4645 7545 4644 7556 4646 7573 4641 7575 4641 7578 4643 7583 4640 7587 4645 7593)
+      )
+    )
+    (province-form
+      #:key 'north_macedonia
+      #:name "North Macedonia"
+      #:kind 'land
+      #:own-languages '(mk)
+      #:names '((mk . "Северна Македонија") (de . "Nordmazedonien") (fr . "Macédoine du Nord"))
+      #:data
+      (list
+        '(country north_macedonia)
+        '(culture macedonian)
+        '(religion secular)
+        '(inhabitants 1800000)
+        '(property nuts2021 MK00)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Скопје"
+          #:inhabitants 550000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Битола"
+          #:inhabitants 75000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Куманово"
+          #:inhabitants 100000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Охрид"
+          #:inhabitants 42000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'macedon
+          #:culture 'greek
+          #:religion 'pagan
+          #:inhabitants 9000
+          #:division-kind 'kingdom
+          #:local-kind 'basileion
+          #:name "Kingdom of Macedon"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'byzantine_empire
+          #:culture 'macedonian
+          #:religion 'orthodox
+          #:inhabitants 36000
+          #:division-kind 'theme
+          #:local-kind 'thema
+          #:name "Byzantine Macedonia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'macedonian
+          #:religion 'muslim
+          #:inhabitants 180000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Rumelia"
+        )
+      )
+      #:polygons '(
+        (5102 7476 5111 7484 5115 7486 5123 7499 5129 7511 5133 7514 5135 7524 5149 7538 5151 7539 5152 7540 5161 7547 5167 7547 5169 7549 5171 7551 5177 7554 5180 7553 5185 7558 5191 7558 5192 7580 5195 7586 5196 7594 5200 7599 5202 7604 5206 7621 5213 7623 5217 7634 5216 7638 5209 7653 5204 7656 5204 7667 5206 7673 5207 7676 5205 7682 5207 7686 5205 7694 5208 7705 5205 7712 5206 7718 5206 7728 5200 7732 5193 7732 5181 7732 5175 7737 5172 7774 5169 7781 5166 7781 5158 7772 5152 7784 5151 7785 5147 7788 5141 7786 5129 7787 5123 7788 5118 7785 5117 7784 5114 7784 5109 7785 5107 7788 5106 7787 5106 7785 5105 7781 5089 7775 5082 7779 5078 7785 5077 7787 5073 7785 5069 7783 5065 7778 5059 7785 5058 7785 5051 7786 5048 7789 5044 7793 5043 7795 5041 7796 5041 7798 5040 7801 5041 7803 5041 7806 5041 7808 5039 7809 5037 7809 5037 7812 5036 7812 5035 7813 5033 7814 5032 7815 5031 7817 5031 7820 5026 7822 5024 7825 5024 7829 5025 7831 5024 7833 5022 7834 5022 7836 5017 7837 5006 7834 5003 7839 5003 7844 4999 7845 4991 7853 4988 7852 4981 7842 4971 7842 4965 7840 4955 7850 4946 7853 4939 7854 4931 7849 4922 7855 4896 7856 4895 7845 4893 7841 4875 7835 4873 7837 4872 7841 4871 7843 4870 7844 4868 7845 4863 7843 4861 7844 4857 7841 4857 7840 4852 7821 4847 7796 4841 7797 4836 7795 4834 7790 4835 7785 4834 7780 4829 7770 4826 7768 4823 7760 4821 7738 4820 7733 4825 7729 4829 7715 4826 7709 4822 7706 4820 7695 4815 7688 4815 7678 4829 7670 4823 7650 4825 7642 4823 7633 4826 7621 4830 7618 4832 7617 4830 7609 4830 7604 4830 7603 4830 7597 4832 7596 4835 7595 4839 7599 4845 7596 4850 7599 4856 7598 4863 7584 4861 7578 4862 7574 4860 7567 4860 7558 4862 7550 4866 7543 4872 7542 4875 7539 4881 7539 4890 7529 4903 7524 4915 7512 4924 7515 4932 7530 4932 7536 4934 7539 4938 7540 4948 7536 4946 7528 4951 7512 4960 7501 4968 7504 4967 7498 4969 7493 4978 7495 4981 7502 4990 7497 5008 7504 5012 7497 5019 7497 5023 7489 5027 7488 5031 7481 5040 7486 5043 7485 5045 7478 5047 7476 5048 7478 5060 7487 5066 7487 5078 7483 5081 7483 5085 7478 5091 7478 5096 7471 5101 7469)
+      )
+    )
+    (province-form
+      #:key 'northwest_romania
+      #:name "Northwest Romania"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Nord-Vest") (de . "Nordwestrumänien") (fr . "Roumanie du Nord-Ouest"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 2600000)
+        '(property nuts2021 RO11)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Cluj-Napoca"
+          #:inhabitants 320000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Oradea"
+          #:inhabitants 200000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Baia Mare"
+          #:inhabitants 120000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Satu Mare"
+          #:inhabitants 100000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dacia
+          #:culture 'dacian
+          #:religion 'pagan
+          #:inhabitants 13000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Dacian Kingdom"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_hungary
+          #:culture 'romanian
+          #:religion 'catholic
+          #:inhabitants 52000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Kingdom of Hungary"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'habsburg_monarchy
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 260000
+          #:division-kind 'grand_principality
+          #:local-kind 'principat
+          #:name "Grand Principality of Transylvania"
+        )
+      )
+      #:polygons '(
+        (5243 6009 5249 6010 5253 6009 5257 6015 5255 6019 5257 6022 5262 6024 5263 6024 5264 6028 5276 6036 5289 6042 5295 6030 5300 6033 5304 6032 5308 6032 5316 6037 5331 6035 5339 6039 5346 6050 5358 6047 5361 6043 5369 6043 5373 6046 5378 6046 5384 6052 5386 6055 5398 6055 5403 6060 5418 6053 5422 6055 5426 6054 5426 6052 5430 6046 5436 6042 5447 6046 5458 6042 5462 6047 5466 6047 5468 6052 5472 6059 5473 6066 5475 6070 5478 6073 5480 6074 5489 6076 5496 6080 5499 6089 5505 6097 5507 6103 5516 6103 5516 6105 5517 6107 5517 6109 5518 6109 5521 6111 5526 6116 5527 6117 5528 6119 5530 6119 5531 6120 5533 6121 5533 6123 5533 6125 5530 6126 5528 6127 5526 6127 5524 6129 5523 6130 5522 6131 5521 6132 5518 6132 5518 6137 5532 6147 5539 6158 5533 6167 5537 6176 5533 6180 5528 6179 5524 6182 5534 6194 5536 6208 5530 6215 5536 6224 5534 6229 5532 6233 5534 6245 5534 6254 5527 6260 5518 6259 5514 6264 5511 6263 5504 6263 5492 6277 5489 6287 5485 6293 5483 6301 5482 6305 5485 6310 5485 6312 5479 6313 5478 6313 5471 6311 5467 6302 5461 6303 5459 6310 5452 6313 5451 6325 5440 6334 5439 6342 5441 6344 5439 6348 5433 6347 5430 6352 5426 6353 5415 6351 5403 6345 5396 6339 5397 6341 5395 6344 5387 6347 5387 6353 5382 6352 5379 6356 5381 6361 5387 6366 5384 6375 5374 6379 5372 6384 5373 6387 5378 6390 5375 6402 5374 6405 5371 6408 5366 6406 5362 6412 5363 6425 5368 6431 5366 6434 5353 6426 5348 6428 5341 6425 5323 6427 5318 6430 5315 6435 5317 6439 5313 6441 5306 6436 5304 6430 5307 6422 5305 6420 5297 6416 5292 6418 5285 6415 5282 6410 5273 6407 5262 6412 5248 6418 5236 6415 5229 6419 5226 6424 5222 6424 5220 6423 5219 6418 5214 6414 5210 6403 5201 6403 5193 6406 5183 6402 5182 6399 5174 6398 5173 6402 5169 6406 5161 6412 5161 6422 5166 6434 5161 6440 5155 6444 5146 6442 5127 6445 5122 6444 5110 6430 5106 6420 5106 6413 5098 6416 5093 6415 5089 6412 5086 6412 5083 6407 5082 6402 5081 6398 5082 6391 5074 6390 5069 6386 5068 6382 5064 6382 5059 6378 5055 6384 5047 6386 5037 6382 5040 6375 5036 6371 5027 6375 5023 6377 5000 6375 4995 6379 4988 6379 4986 6390 4984 6390 4983 6383 4977 6376 4971 6375 4968 6378 4969 6374 4966 6371 4966 6367 4976 6368 4981 6360 4980 6355 4975 6349 4979 6340 4980 6331 4992 6323 4994 6317 4993 6307 4998 6305 5004 6299 5004 6295 5006 6288 5004 6284 5002 6283 5001 6279 5008 6273 5012 6264 5022 6261 5026 6246 5027 6245 5032 6241 5032 6228 5034 6224 5037 6220 5037 6216 5039 6210 5046 6194 5058 6190 5060 6181 5059 6174 5057 6166 5058 6160 5061 6153 5065 6152 5065 6149 5073 6141 5075 6136 5077 6136 5078 6137 5082 6138 5083 6136 5091 6113 5095 6110 5097 6103 5104 6099 5105 6094 5111 6097 5122 6100 5125 6085 5130 6082 5142 6092 5150 6092 5160 6088 5162 6086 5167 6076 5169 6075 5176 6074 5174 6061 5180 6061 5188 6056 5191 6052 5195 6045 5203 6042 5202 6035 5200 6032 5200 6029 5214 6036 5226 6032 5228 6025 5228 6022 5230 6011 5238 6004)
+      )
+    )
+    (province-form
+      #:key 'centre_romania
+      #:name "Centre Romania"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Centru") (de . "Zentrum") (fr . "Centre"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 2400000)
+        '(property nuts2021 RO12)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Brașov"
+          #:inhabitants 280000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Sibiu"
+          #:inhabitants 150000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Târgu Mureș"
+          #:inhabitants 135000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Alba Iulia"
+          #:inhabitants 65000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dacia
+          #:culture 'dacian
+          #:religion 'pagan
+          #:inhabitants 12000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Dacian Kingdom"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_hungary
+          #:culture 'romanian
+          #:religion 'catholic
+          #:inhabitants 48000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Kingdom of Hungary"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'habsburg_monarchy
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 240000
+          #:division-kind 'grand_principality
+          #:local-kind 'principat
+          #:name "Grand Principality of Transylvania"
+        )
+      )
+      #:polygons '(
+        (5607 6260 5609 6268 5618 6269 5623 6265 5628 6265 5640 6271 5645 6280 5649 6295 5654 6297 5657 6305 5657 6308 5650 6309 5645 6318 5646 6323 5645 6329 5649 6329 5647 6334 5650 6341 5650 6362 5662 6378 5666 6376 5664 6369 5665 6365 5677 6366 5677 6370 5681 6375 5683 6381 5680 6386 5680 6389 5685 6396 5687 6406 5692 6410 5693 6414 5692 6419 5688 6418 5683 6420 5683 6425 5680 6432 5681 6435 5681 6439 5688 6438 5691 6441 5701 6443 5706 6445 5707 6453 5705 6460 5707 6464 5714 6464 5720 6457 5726 6458 5724 6469 5721 6474 5722 6481 5729 6483 5733 6486 5734 6491 5733 6497 5735 6508 5741 6507 5741 6511 5739 6515 5744 6518 5748 6523 5750 6534 5749 6546 5742 6554 5742 6563 5740 6568 5741 6575 5739 6582 5740 6589 5742 6594 5741 6611 5737 6615 5733 6627 5732 6638 5729 6644 5725 6649 5721 6645 5720 6640 5714 6641 5710 6644 5708 6654 5704 6651 5696 6667 5692 6670 5691 6675 5688 6676 5684 6674 5680 6668 5669 6667 5665 6674 5663 6684 5660 6690 5654 6689 5652 6681 5648 6677 5639 6680 5631 6672 5623 6673 5618 6681 5608 6681 5604 6679 5595 6686 5593 6687 5591 6687 5589 6689 5589 6691 5588 6699 5587 6700 5586 6699 5581 6699 5575 6702 5572 6692 5567 6694 5565 6691 5567 6686 5562 6678 5562 6671 5560 6667 5554 6665 5541 6650 5530 6648 5518 6648 5515 6650 5511 6647 5500 6647 5495 6644 5478 6645 5475 6645 5473 6646 5466 6645 5457 6650 5450 6651 5444 6652 5438 6649 5420 6651 5394 6667 5382 6668 5371 6664 5356 6662 5349 6665 5345 6663 5337 6664 5332 6669 5322 6672 5318 6678 5313 6682 5309 6682 5305 6678 5304 6673 5300 6664 5289 6652 5279 6649 5277 6639 5270 6638 5270 6635 5277 6626 5269 6617 5270 6604 5263 6588 5263 6575 5262 6574 5260 6571 5262 6568 5263 6566 5262 6565 5253 6559 5249 6547 5249 6535 5247 6535 5240 6536 5236 6535 5228 6532 5225 6523 5225 6518 5222 6516 5221 6509 5224 6506 5227 6507 5226 6497 5221 6490 5211 6489 5206 6484 5204 6476 5206 6471 5201 6460 5192 6458 5183 6460 5176 6455 5172 6454 5171 6453 5169 6451 5167 6451 5165 6450 5164 6447 5162 6445 5161 6443 5161 6440 5166 6434 5161 6422 5161 6412 5169 6406 5173 6402 5174 6398 5182 6399 5183 6402 5193 6406 5201 6403 5210 6403 5214 6414 5219 6418 5220 6423 5222 6424 5226 6424 5229 6419 5236 6415 5248 6418 5262 6412 5273 6407 5282 6410 5285 6415 5292 6418 5297 6416 5305 6420 5307 6422 5304 6430 5306 6436 5313 6441 5317 6439 5315 6435 5318 6430 5323 6427 5341 6425 5348 6428 5353 6426 5366 6434 5368 6431 5363 6425 5362 6412 5366 6406 5371 6408 5374 6405 5375 6402 5378 6390 5373 6387 5372 6384 5374 6379 5384 6375 5387 6366 5381 6361 5379 6356 5382 6352 5387 6353 5387 6347 5395 6344 5397 6341 5396 6339 5403 6345 5415 6351 5426 6353 5430 6352 5433 6347 5439 6348 5441 6344 5439 6342 5440 6334 5451 6325 5452 6313 5459 6310 5461 6303 5467 6302 5471 6311 5478 6313 5479 6313 5485 6312 5485 6310 5482 6305 5483 6301 5485 6293 5489 6287 5492 6277 5504 6263 5511 6263 5514 6264 5518 6259 5527 6260 5534 6254 5536 6255 5537 6256 5539 6258 5541 6258 5544 6257 5545 6259 5546 6259 5547 6260 5550 6256 5552 6255 5553 6256 5556 6260 5560 6261 5561 6264 5563 6264 5570 6260 5570 6254 5572 6247 5581 6243 5590 6242 5595 6250)
+      )
+    )
+    (province-form
+      #:key 'northeast_romania
+      #:name "Northeast Romania"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Nord-Est") (de . "Nordostrumänien") (fr . "Roumanie du Nord-Est"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 3300000)
+        '(property nuts2021 RO21)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Iași"
+          #:inhabitants 320000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Bacău"
+          #:inhabitants 190000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Suceava"
+          #:inhabitants 100000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Piatra Neamț"
+          #:inhabitants 85000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dacia
+          #:culture 'dacian
+          #:religion 'pagan
+          #:inhabitants 16000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Dacian Kingdom"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_moldavia
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 66000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Moldavia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 330000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Moldavia"
+        )
+      )
+      #:polygons '(
+        (5808 5971 5823 5985 5828 5986 5829 5991 5832 5995 5833 5999 5841 6001 5844 6013 5852 6025 5853 6030 5861 6037 5861 6043 5864 6048 5863 6052 5862 6054 5868 6060 5871 6072 5875 6076 5873 6079 5874 6085 5882 6098 5882 6103 5878 6105 5881 6113 5888 6126 5899 6138 5903 6142 5912 6163 5921 6166 5925 6170 5928 6192 5931 6199 5931 6207 5945 6214 5951 6216 5955 6221 5956 6229 5962 6239 5964 6253 5969 6255 5970 6259 5974 6262 5978 6269 5989 6278 6002 6283 6001 6287 6007 6295 6010 6308 6009 6314 6011 6319 6012 6330 6014 6338 6021 6344 6022 6355 6026 6361 6027 6366 6027 6368 6031 6372 6033 6387 6029 6397 6030 6402 6028 6406 6029 6409 6027 6415 6029 6417 6030 6421 6032 6423 6032 6429 6034 6433 6033 6436 6030 6439 6031 6443 6029 6445 6024 6454 6025 6457 6023 6459 6026 6462 6025 6464 6022 6470 6016 6472 6015 6477 6016 6479 6011 6483 6013 6494 6016 6496 6016 6502 6014 6506 6014 6511 6012 6516 6007 6514 5996 6517 5992 6515 5988 6508 5985 6509 5980 6505 5975 6506 5972 6503 5970 6504 5968 6514 5965 6515 5963 6518 5956 6511 5947 6509 5932 6510 5931 6506 5929 6507 5932 6525 5935 6528 5932 6530 5931 6540 5926 6543 5923 6539 5919 6530 5920 6527 5919 6522 5921 6519 5916 6508 5914 6506 5915 6503 5910 6503 5907 6497 5900 6494 5897 6496 5896 6503 5893 6504 5887 6497 5886 6492 5881 6492 5879 6493 5878 6497 5872 6495 5864 6498 5858 6506 5858 6513 5857 6516 5854 6517 5853 6520 5848 6521 5834 6515 5830 6517 5829 6522 5826 6527 5817 6523 5807 6526 5802 6520 5791 6520 5782 6524 5779 6530 5773 6533 5771 6539 5762 6536 5758 6533 5750 6534 5748 6523 5744 6518 5739 6515 5741 6511 5741 6507 5735 6508 5733 6497 5734 6491 5733 6486 5729 6483 5722 6481 5721 6474 5724 6469 5726 6458 5720 6457 5714 6464 5707 6464 5705 6460 5707 6453 5706 6445 5701 6443 5691 6441 5688 6438 5681 6439 5681 6435 5680 6432 5683 6425 5683 6420 5688 6418 5692 6419 5693 6414 5692 6410 5687 6406 5685 6396 5680 6389 5680 6386 5683 6381 5681 6375 5677 6370 5677 6366 5665 6365 5664 6369 5666 6376 5662 6378 5650 6362 5650 6341 5647 6334 5649 6329 5645 6329 5646 6323 5645 6318 5650 6309 5657 6308 5657 6305 5654 6297 5649 6295 5645 6280 5640 6271 5628 6265 5623 6265 5618 6269 5609 6268 5607 6260 5595 6250 5590 6242 5581 6243 5572 6247 5570 6254 5570 6260 5563 6264 5561 6264 5560 6261 5556 6260 5553 6256 5552 6255 5550 6256 5547 6260 5546 6259 5545 6259 5544 6257 5541 6258 5539 6258 5537 6256 5536 6255 5534 6254 5534 6245 5532 6233 5534 6229 5536 6224 5530 6215 5536 6208 5534 6194 5524 6182 5528 6179 5533 6180 5537 6176 5533 6167 5539 6158 5532 6147 5518 6137 5518 6132 5521 6132 5522 6131 5523 6130 5524 6129 5526 6127 5528 6127 5530 6126 5533 6125 5533 6123 5533 6121 5531 6120 5530 6119 5528 6119 5527 6117 5526 6116 5521 6111 5518 6109 5517 6109 5517 6107 5516 6105 5516 6103 5530 6103 5533 6100 5542 6096 5544 6091 5551 6086 5553 6078 5559 6069 5561 6062 5567 6061 5573 6056 5592 6052 5623 6047 5646 6049 5655 6043 5665 6043 5669 6040 5674 6041 5690 6037 5696 6039 5711 6034 5715 6021 5723 6013 5727 6001 5732 5993 5734 5987 5748 5984 5755 5978 5766 5979 5770 5977 5772 5972 5777 5972 5780 5968)
+      )
+    )
+    (province-form
+      #:key 'southeast_romania
+      #:name "Southeast Romania"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Sud-Est") (de . "Südostrumänien") (fr . "Roumanie du Sud-Est"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 2500000)
+        '(property nuts2021 RO22)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Constanța"
+          #:inhabitants 280000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Galați"
+          #:inhabitants 250000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Brăila"
+          #:inhabitants 180000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Tulcea"
+          #:inhabitants 75000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dacia
+          #:culture 'dacian
+          #:religion 'pagan
+          #:inhabitants 12000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Dacian Kingdom"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_moldavia
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 50000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Moldavia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 250000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Moldavia"
+        )
+      )
+      #:polygons '(
+        (5887 6497 5893 6504 5896 6503 5897 6496 5900 6494 5907 6497 5910 6503 5915 6503 5914 6506 5916 6508 5921 6519 5919 6522 5920 6527 5919 6530 5923 6539 5926 6543 5931 6540 5932 6530 5935 6528 5932 6525 5929 6507 5931 6506 5932 6510 5947 6509 5956 6511 5963 6518 5965 6515 5968 6514 5970 6504 5972 6503 5975 6506 5980 6505 5985 6509 5988 6508 5992 6515 5996 6517 6007 6514 6012 6516 6011 6523 6008 6525 6010 6531 6008 6537 6008 6542 6013 6563 6012 6571 6014 6575 6011 6580 6011 6590 6013 6598 6018 6600 6017 6605 6019 6611 6020 6627 6020 6635 6016 6640 6011 6640 6008 6644 6013 6652 6018 6655 6020 6661 6019 6670 6023 6677 6027 6680 6035 6683 6038 6686 6039 6689 6039 6697 6046 6714 6048 6717 6062 6724 6069 6727 6082 6735 6093 6736 6103 6741 6106 6741 6111 6739 6116 6738 6118 6737 6118 6736 6118 6734 6114 6731 6112 6727 6113 6725 6118 6724 6119 6722 6120 6719 6116 6716 6117 6715 6118 6713 6122 6713 6126 6717 6131 6718 6137 6725 6140 6727 6141 6727 6143 6725 6143 6719 6145 6715 6149 6713 6157 6707 6160 6706 6164 6703 6167 6703 6177 6698 6178 6697 6180 6694 6184 6692 6188 6688 6189 6688 6194 6690 6196 6690 6198 6688 6200 6685 6202 6685 6206 6687 6212 6687 6217 6686 6220 6688 6225 6691 6237 6695 6244 6701 6253 6713 6255 6720 6256 6729 6256 6731 6254 6733 6254 6736 6255 6742 6257 6745 6250 6746 6252 6756 6260 6758 6255 6766 6253 6774 6248 6826 6246 6835 6243 6841 6190 6850 6178 6854 6164 6863 6149 6880 6141 6895 6124 6930 6106 6956 6102 6965 6094 6972 6092 6976 6092 6991 6096 7002 6097 7009 6096 7014 6096 7020 6094 7026 6095 7029 6097 7027 6098 7030 6094 7035 6095 7038 6098 7057 6094 7066 6093 7074 6089 7083 6089 7091 6087 7096 6085 7105 6084 7120 6064 7122 6048 7117 6031 7115 5994 7094 5987 7069 5985 7058 5981 7052 5969 7062 5953 7065 5949 7064 5946 7057 5943 7047 5938 7042 5933 7050 5911 7048 5900 7050 5893 7039 5890 7038 5883 7034 5880 7022 5886 7018 5908 7022 5921 7010 5932 7003 5938 7001 5950 7003 5963 6992 5983 6990 5988 6984 5995 6973 5997 6967 6000 6956 6010 6944 6011 6941 6008 6929 6002 6924 5997 6909 5996 6904 5999 6898 5998 6893 5988 6881 5983 6880 5975 6873 5974 6867 5975 6859 5974 6857 5967 6854 5966 6846 5965 6845 5952 6849 5952 6851 5953 6854 5949 6858 5920 6853 5919 6856 5912 6855 5906 6851 5901 6856 5897 6856 5891 6850 5886 6855 5882 6854 5877 6862 5869 6853 5863 6853 5862 6855 5861 6858 5866 6863 5865 6865 5858 6866 5853 6863 5854 6854 5839 6844 5833 6852 5819 6845 5807 6850 5802 6846 5795 6847 5792 6845 5787 6847 5782 6845 5780 6846 5776 6835 5775 6829 5765 6821 5765 6818 5766 6814 5773 6808 5764 6796 5758 6797 5754 6784 5751 6779 5752 6767 5754 6761 5753 6750 5739 6757 5736 6755 5735 6745 5720 6746 5716 6731 5712 6727 5716 6721 5716 6718 5706 6705 5703 6682 5692 6670 5696 6667 5704 6651 5708 6654 5710 6644 5714 6641 5720 6640 5721 6645 5725 6649 5729 6644 5732 6638 5733 6627 5737 6615 5741 6611 5742 6594 5740 6589 5739 6582 5741 6575 5740 6568 5742 6563 5742 6554 5749 6546 5750 6534 5758 6533 5762 6536 5771 6539 5773 6533 5779 6530 5782 6524 5791 6520 5802 6520 5807 6526 5817 6523 5826 6527 5829 6522 5830 6517 5834 6515 5848 6521 5853 6520 5854 6517 5857 6516 5858 6513 5858 6506 5864 6498 5872 6495 5878 6497 5879 6493 5881 6492 5886 6492)
+        (6235 6854 6232 6856 6231 6855 6232 6853 6235 6852)
+        (6230 6857 6227 6857 6226 6856 6226 6855 6230 6855)
+      )
+    )
+    (province-form
+      #:key 'south_muntenia
+      #:name "South Muntenia"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Sud-Muntenia") (de . "Südmuntenien") (fr . "Munténie du Sud"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 3000000)
+        '(property nuts2021 RO31)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Ploiești"
+          #:inhabitants 230000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Pitești"
+          #:inhabitants 170000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Târgoviște"
+          #:inhabitants 80000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Călărași"
+          #:inhabitants 65000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dacia
+          #:culture 'dacian
+          #:religion 'pagan
+          #:inhabitants 15000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Dacian Kingdom"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_wallachia
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 60000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Wallachia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 300000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Wallachia"
+        )
+      )
+      #:polygons '(
+        (5495 6644 5500 6647 5511 6647 5515 6650 5518 6648 5530 6648 5541 6650 5554 6665 5560 6667 5562 6671 5562 6678 5567 6686 5565 6691 5567 6694 5572 6692 5575 6702 5581 6699 5586 6699 5587 6700 5588 6699 5589 6691 5589 6689 5591 6687 5593 6687 5595 6686 5604 6679 5608 6681 5618 6681 5623 6673 5631 6672 5639 6680 5648 6677 5652 6681 5654 6689 5660 6690 5663 6684 5665 6674 5669 6667 5680 6668 5684 6674 5688 6676 5691 6675 5692 6670 5703 6682 5706 6705 5716 6718 5716 6721 5712 6727 5716 6731 5720 6746 5735 6745 5736 6755 5739 6757 5753 6750 5754 6761 5752 6767 5751 6779 5754 6784 5758 6797 5764 6796 5773 6808 5766 6814 5765 6818 5765 6821 5775 6829 5776 6835 5780 6846 5782 6845 5787 6847 5792 6845 5795 6847 5802 6846 5807 6850 5819 6845 5833 6852 5839 6844 5854 6854 5853 6863 5858 6866 5865 6865 5866 6863 5861 6858 5862 6855 5863 6853 5869 6853 5877 6862 5882 6854 5886 6855 5891 6850 5897 6856 5901 6856 5906 6851 5912 6855 5919 6856 5920 6853 5949 6858 5953 6854 5952 6851 5952 6849 5965 6845 5966 6846 5967 6854 5974 6857 5975 6859 5974 6867 5975 6873 5983 6880 5988 6881 5998 6893 5999 6898 5996 6904 5997 6909 6002 6924 6008 6929 6011 6941 6010 6944 6000 6956 5997 6967 5995 6973 5988 6984 5983 6990 5963 6992 5950 7003 5938 7001 5932 7003 5921 7010 5908 7022 5886 7018 5880 7022 5872 7024 5859 7018 5850 7020 5842 7017 5834 7020 5825 7018 5801 7034 5791 7033 5781 7038 5776 7040 5770 7039 5757 7043 5741 7044 5737 7044 5729 7047 5714 7056 5705 7058 5697 7062 5690 7077 5674 7090 5661 7111 5651 7120 5646 7128 5638 7133 5630 7133 5610 7145 5601 7144 5589 7150 5585 7150 5571 7142 5567 7137 5553 7130 5545 7134 5537 7133 5523 7123 5511 7127 5496 7128 5483 7133 5478 7131 5477 7131 5470 7124 5472 7120 5471 7117 5475 7115 5477 7109 5478 7109 5484 7107 5484 7100 5481 7098 5478 7092 5476 7087 5472 7086 5474 7080 5467 7072 5468 7069 5467 7064 5463 7063 5463 7055 5465 7049 5478 7045 5480 7044 5480 7039 5483 7038 5502 7030 5500 7021 5495 7014 5493 7005 5498 6996 5497 6993 5497 6980 5500 6973 5496 6962 5505 6959 5506 6956 5505 6954 5485 6953 5486 6936 5483 6934 5482 6926 5484 6916 5479 6904 5480 6894 5478 6886 5476 6876 5478 6874 5480 6872 5480 6870 5478 6869 5474 6866 5467 6867 5461 6861 5460 6851 5455 6842 5452 6827 5450 6827 5447 6838 5442 6845 5438 6846 5435 6844 5435 6842 5437 6838 5440 6834 5443 6826 5441 6820 5446 6813 5443 6811 5443 6807 5447 6799 5445 6795 5449 6787 5444 6783 5447 6777 5445 6771 5449 6768 5449 6764 5446 6757 5449 6752 5445 6749 5446 6747 5443 6745 5441 6740 5445 6727 5444 6723 5445 6717 5442 6714 5442 6709 5443 6707 5447 6708 5447 6700 5444 6693 5443 6684 5444 6681 5448 6680 5450 6677 5450 6672 5449 6667 5452 6661 5450 6651 5457 6650 5466 6645 5473 6646 5475 6645 5478 6645)
+        (5479 7099 5476 7099 5476 7098 5477 7096 5479 7097)
+      )
+      #:holes '(
+        (5728 6858 5739 6870 5738 6877 5733 6881 5740 6894 5743 6897 5735 6914 5738 6919 5743 6917 5746 6921 5739 6930 5743 6936 5749 6937 5751 6940 5745 6942 5742 6946 5738 6948 5732 6954 5728 6949 5726 6949 5731 6960 5722 6969 5723 6973 5722 6979 5713 6986 5710 6991 5703 6993 5690 6985 5682 6977 5678 6971 5674 6973 5671 6969 5667 6969 5664 6966 5658 6956 5654 6953 5658 6948 5659 6941 5658 6932 5659 6932 5661 6936 5665 6938 5667 6934 5665 6930 5668 6922 5664 6916 5663 6912 5671 6907 5679 6897 5678 6894 5672 6889 5677 6883 5676 6880 5679 6876 5676 6873 5676 6867 5678 6865 5689 6865 5692 6863 5695 6864 5697 6859 5701 6862 5710 6861 5720 6865 5724 6858)
+      )
+    )
+    (province-form
+      #:key 'bucharest_ilfov
+      #:name "Bucharest-Ilfov"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "București-Ilfov") (de . "Bukarest-Ilfov") (fr . "Bucarest-Ilfov"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 2300000)
+        '(property nuts2021 RO32)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "București"
+          #:inhabitants 1800000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Voluntari"
+          #:inhabitants 40000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Buftea"
+          #:inhabitants 25000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Otopeni"
+          #:inhabitants 15000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dacia
+          #:culture 'dacian
+          #:religion 'pagan
+          #:inhabitants 12000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Dacian Kingdom"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_wallachia
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 46000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Wallachia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 230000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Wallachia"
+        )
+      )
+      #:polygons '(
+        (5728 6858 5739 6870 5738 6877 5733 6881 5740 6894 5743 6897 5735 6914 5738 6919 5743 6917 5746 6921 5739 6930 5743 6936 5749 6937 5751 6940 5745 6942 5742 6946 5738 6948 5732 6954 5728 6949 5726 6949 5731 6960 5722 6969 5723 6973 5722 6979 5713 6986 5710 6991 5703 6993 5690 6985 5682 6977 5678 6971 5674 6973 5671 6969 5667 6969 5664 6966 5658 6956 5654 6953 5658 6948 5659 6941 5658 6932 5659 6932 5661 6936 5665 6938 5667 6934 5665 6930 5668 6922 5664 6916 5663 6912 5671 6907 5679 6897 5678 6894 5672 6889 5677 6883 5676 6880 5679 6876 5676 6873 5676 6867 5678 6865 5689 6865 5692 6863 5695 6864 5697 6859 5701 6862 5710 6861 5720 6865 5724 6858)
+      )
+    )
+    (province-form
+      #:key 'southwest_oltenia
+      #:name "Southwest Oltenia"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Sud-Vest Oltenia") (de . "Südwest-Oltenien") (fr . "Olténie du Sud-Ouest"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 2000000)
+        '(property nuts2021 RO41)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Craiova"
+          #:inhabitants 270000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Râmnicu Vâlcea"
+          #:inhabitants 100000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Drobeta-Turnu Severin"
+          #:inhabitants 100000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Târgu Jiu"
+          #:inhabitants 80000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'rome
+          #:culture 'latin
+          #:religion 'roman-pagan
+          #:inhabitants 10000
+          #:division-kind 'civitas
+          #:local-kind 'civitas
+          #:name "Civitas Drobetae"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'principality_of_wallachia
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 40000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Wallachia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 200000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Wallachia"
+        )
+      )
+      #:polygons '(
+        (5438 6649 5444 6652 5450 6651 5452 6661 5449 6667 5450 6672 5450 6677 5448 6680 5444 6681 5443 6684 5444 6693 5447 6700 5447 6708 5443 6707 5442 6709 5442 6714 5445 6717 5444 6723 5445 6727 5441 6740 5443 6745 5446 6747 5445 6749 5449 6752 5446 6757 5449 6764 5449 6768 5445 6771 5447 6777 5444 6783 5449 6787 5445 6795 5447 6799 5443 6807 5443 6811 5446 6813 5441 6820 5443 6826 5440 6834 5437 6838 5435 6842 5435 6844 5438 6846 5442 6845 5447 6838 5450 6827 5452 6827 5455 6842 5460 6851 5461 6861 5467 6867 5474 6866 5478 6869 5480 6870 5480 6872 5478 6874 5476 6876 5478 6886 5480 6894 5479 6904 5484 6916 5482 6926 5483 6934 5486 6936 5485 6953 5505 6954 5506 6956 5505 6959 5496 6962 5500 6973 5497 6980 5497 6993 5498 6996 5493 7005 5495 7014 5500 7021 5502 7030 5483 7038 5480 7039 5480 7044 5478 7045 5465 7049 5463 7055 5463 7063 5467 7064 5468 7069 5467 7072 5474 7080 5472 7086 5476 7087 5478 7092 5481 7098 5484 7100 5484 7107 5478 7109 5477 7109 5475 7115 5471 7117 5472 7120 5470 7124 5459 7116 5445 7115 5432 7125 5419 7131 5398 7134 5386 7130 5381 7129 5366 7118 5346 7116 5333 7110 5327 7104 5321 7103 5310 7107 5304 7106 5299 7104 5297 7102 5292 7096 5278 7091 5262 7093 5253 7093 5236 7102 5231 7104 5220 7106 5211 7103 5208 7102 5192 7096 5188 7092 5187 7086 5188 7077 5194 7057 5213 7051 5218 7040 5218 7038 5219 7036 5216 7032 5206 7029 5199 7028 5191 7020 5179 7012 5174 7005 5169 7003 5161 6999 5162 6989 5161 6983 5158 6980 5142 6975 5137 6966 5134 6956 5133 6947 5129 6942 5127 6934 5129 6932 5136 6933 5141 6931 5143 6919 5144 6917 5148 6913 5154 6914 5161 6919 5164 6922 5168 6919 5169 6919 5174 6917 5173 6911 5169 6904 5166 6901 5160 6896 5151 6896 5145 6891 5130 6873 5123 6873 5116 6881 5107 6882 5104 6885 5098 6895 5088 6919 5084 6930 5078 6934 5069 6927 5066 6920 5065 6919 5061 6915 5058 6901 5068 6896 5073 6902 5079 6903 5083 6893 5082 6889 5077 6885 5079 6869 5081 6865 5084 6864 5086 6860 5086 6855 5088 6846 5093 6848 5097 6854 5108 6856 5111 6864 5115 6860 5120 6860 5122 6855 5122 6850 5131 6828 5132 6818 5132 6812 5135 6809 5133 6805 5158 6771 5156 6767 5146 6764 5143 6758 5148 6748 5155 6744 5162 6733 5169 6734 5185 6727 5191 6731 5201 6728 5208 6733 5214 6734 5221 6731 5227 6725 5243 6727 5250 6721 5260 6721 5265 6715 5271 6713 5274 6714 5276 6719 5282 6722 5304 6709 5304 6705 5304 6703 5305 6701 5304 6697 5302 6689 5304 6681 5305 6678 5309 6682 5313 6682 5318 6678 5322 6672 5332 6669 5337 6664 5345 6663 5349 6665 5356 6662 5371 6664 5382 6668 5394 6667 5420 6651)
+      )
+      #:holes '(
+        (5204 6733 5203 6738 5200 6737 5203 6731)
+        (5479 7099 5476 7099 5476 7098 5477 7096 5479 7097)
+      )
+    )
+    (province-form
+      #:key 'west_romania
+      #:name "West Romania"
+      #:kind 'land
+      #:own-languages '(ro)
+      #:names '((ro . "Vest") (de . "Westrumänien") (fr . "Roumanie de l'Ouest"))
+      #:data
+      (list
+        '(country romania)
+        '(culture romanian)
+        '(religion secular)
+        '(inhabitants 1800000)
+        '(property nuts2021 RO42)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Timișoara"
+          #:inhabitants 300000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Arad"
+          #:inhabitants 160000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Reșița"
+          #:inhabitants 75000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'municipiu
+          #:name "Deva"
+          #:inhabitants 65000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'rome
+          #:culture 'latin
+          #:religion 'roman-pagan
+          #:inhabitants 9000
+          #:division-kind 'civitas
+          #:local-kind 'civitas
+          #:name "Civitas Tibiscensis"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_hungary
+          #:culture 'romanian
+          #:religion 'catholic
+          #:inhabitants 36000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Kingdom of Hungary"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'habsburg_monarchy
+          #:culture 'romanian
+          #:religion 'orthodox
+          #:inhabitants 180000
+          #:division-kind 'grand_principality
+          #:local-kind 'principat
+          #:name "Grand Principality of Transylvania"
+        )
+      )
+      #:polygons '(
+        (5040 6375 5037 6382 5047 6386 5055 6384 5059 6378 5064 6382 5068 6382 5069 6386 5074 6390 5082 6391 5081 6398 5082 6402 5083 6407 5086 6412 5089 6412 5093 6415 5098 6416 5106 6413 5106 6420 5110 6430 5122 6444 5127 6445 5146 6442 5155 6444 5161 6440 5161 6443 5162 6445 5164 6447 5165 6450 5167 6451 5169 6451 5171 6453 5172 6454 5176 6455 5183 6460 5192 6458 5201 6460 5206 6471 5204 6476 5206 6484 5211 6489 5221 6490 5226 6497 5227 6507 5224 6506 5221 6509 5222 6516 5225 6518 5225 6523 5228 6532 5236 6535 5240 6536 5247 6535 5249 6535 5249 6547 5253 6559 5262 6565 5263 6566 5262 6568 5260 6571 5262 6574 5263 6575 5263 6588 5270 6604 5269 6617 5277 6626 5270 6635 5270 6638 5277 6639 5279 6649 5289 6652 5300 6664 5304 6673 5305 6678 5304 6681 5302 6689 5304 6697 5305 6701 5304 6703 5304 6705 5304 6709 5282 6722 5276 6719 5274 6714 5271 6713 5265 6715 5260 6721 5250 6721 5243 6727 5227 6725 5221 6731 5214 6734 5208 6733 5201 6728 5191 6731 5185 6727 5169 6734 5162 6733 5155 6744 5148 6748 5143 6758 5146 6764 5156 6767 5158 6771 5133 6805 5135 6809 5132 6812 5132 6818 5131 6828 5122 6850 5122 6855 5120 6860 5115 6860 5111 6864 5108 6856 5097 6854 5093 6848 5088 6846 5086 6855 5086 6860 5084 6864 5081 6865 5079 6869 5077 6885 5082 6889 5083 6893 5079 6903 5073 6902 5068 6896 5058 6901 5057 6900 5054 6893 5042 6889 5027 6888 5026 6887 5022 6885 5012 6887 5006 6884 4998 6885 4995 6881 4994 6870 4990 6860 4983 6857 4962 6856 4960 6854 4958 6847 4955 6844 4955 6837 4957 6833 4974 6832 4986 6826 4983 6816 4966 6808 4956 6794 4969 6788 4969 6784 4974 6776 4973 6769 4981 6763 4980 6757 4976 6754 4974 6750 4968 6747 4962 6741 4955 6742 4945 6737 4941 6739 4933 6734 4926 6717 4924 6717 4921 6721 4914 6723 4909 6718 4908 6715 4901 6716 4899 6712 4889 6700 4886 6694 4879 6689 4879 6684 4877 6680 4863 6675 4863 6671 4872 6662 4868 6652 4866 6649 4863 6649 4862 6645 4868 6631 4868 6620 4868 6611 4870 6606 4870 6601 4865 6599 4863 6606 4853 6607 4851 6605 4849 6597 4846 6596 4845 6586 4839 6580 4833 6576 4831 6568 4830 6568 4823 6570 4817 6555 4812 6552 4805 6552 4798 6545 4796 6535 4796 6531 4785 6518 4784 6512 4789 6505 4797 6501 4800 6504 4814 6507 4819 6501 4821 6496 4828 6499 4830 6500 4841 6511 4845 6506 4849 6506 4853 6503 4854 6501 4855 6496 4857 6495 4856 6493 4856 6491 4861 6491 4859 6480 4864 6473 4878 6471 4885 6476 4890 6473 4892 6476 4902 6476 4905 6480 4908 6481 4915 6476 4917 6467 4926 6467 4926 6459 4930 6454 4931 6442 4935 6439 4944 6440 4948 6430 4945 6423 4941 6421 4940 6415 4942 6406 4944 6402 4948 6396 4946 6392 4948 6386 4950 6383 4956 6382 4962 6385 4964 6380 4968 6378 4971 6375 4977 6376 4983 6383 4984 6390 4986 6390 4988 6379 4995 6379 5000 6375 5023 6377 5027 6375 5036 6371)
+        (5204 6733 5203 6738 5200 6737 5203 6731)
+      )
+    )
+    (province-form
+      #:key 'belgrade
+      #:name "Belgrade"
+      #:kind 'land
+      #:own-languages '(sr)
+      #:names '((sr . "Београд") (de . "Belgrad") (fr . "Belgrade"))
+      #:data
+      (list
+        '(country serbia)
+        '(culture serbian)
+        '(religion secular)
+        '(inhabitants 1700000)
+        '(property nuts2021 RS11)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Београд"
+          #:inhabitants 1200000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Нови Београд"
+          #:inhabitants 210000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Земун"
+          #:inhabitants 170000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Сурчин"
+          #:inhabitants 45000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 8000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'serbian_empire
+          #:culture 'serbian
+          #:religion 'orthodox
+          #:inhabitants 34000
+          #:division-kind 'tsardom
+          #:local-kind 'carstvo
+          #:name "Serbian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'serbian
+          #:religion 'muslim
+          #:inhabitants 170000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Smederevo"
+        )
+      )
+      #:polygons '(
+        (4863 6919 4864 6921 4868 6923 4875 6935 4873 6941 4866 6939 4862 6942 4860 6952 4863 6957 4867 6959 4864 6964 4865 6970 4854 6963 4845 6964 4842 6959 4840 6952 4830 6956 4829 6957 4827 6948 4820 6946 4814 6941 4807 6947 4808 6951 4813 6956 4808 6964 4805 6974 4800 6975 4795 6983 4790 6983 4789 6986 4783 6982 4773 6966 4777 6963 4775 6958 4776 6952 4781 6942 4779 6937 4780 6928 4776 6922 4776 6919 4776 6917 4775 6911 4773 6910 4770 6917 4768 6919 4765 6923 4763 6919 4762 6917 4760 6915 4756 6915 4754 6917 4752 6919 4750 6919 4746 6917 4744 6917 4741 6912 4741 6904 4741 6902 4739 6896 4740 6890 4747 6881 4761 6873 4759 6869 4762 6866 4760 6861 4763 6859 4757 6854 4757 6850 4764 6848 4765 6836 4768 6832 4769 6823 4777 6822 4778 6819 4789 6814 4787 6807 4788 6802 4797 6796 4799 6793 4798 6786 4794 6780 4801 6774 4805 6776 4807 6777 4808 6786 4809 6790 4817 6800 4823 6804 4825 6811 4830 6813 4835 6816 4839 6822 4839 6832 4833 6838 4835 6842 4838 6843 4840 6850 4840 6857 4842 6861 4847 6867 4856 6880 4864 6885 4870 6886 4868 6889 4867 6897 4870 6904 4864 6907 4859 6913)
+      )
+    )
+    (province-form
+      #:key 'vojvodina
+      #:name "Vojvodina"
+      #:kind 'land
+      #:own-languages '(sr)
+      #:names '((sr . "Војводина") (de . "Woiwodina") (fr . "Voïvodine"))
+      #:data
+      (list
+        '(country serbia)
+        '(culture serbian)
+        '(religion secular)
+        '(inhabitants 1800000)
+        '(property nuts2021 RS12)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Нови Сад"
+          #:inhabitants 300000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Зрењанин"
+          #:inhabitants 120000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Суботица"
+          #:inhabitants 105000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Панчево"
+          #:inhabitants 90000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'rome
+          #:culture 'latin
+          #:religion 'roman-pagan
+          #:inhabitants 9000
+          #:division-kind 'civitas
+          #:local-kind 'civitas
+          #:name "Sirmium"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kingdom_of_hungary
+          #:culture 'serbian
+          #:religion 'catholic
+          #:inhabitants 36000
+          #:division-kind 'kingdom
+          #:local-kind 'regat
+          #:name "Kingdom of Hungary"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'habsburg_monarchy
+          #:culture 'serbian
+          #:religion 'orthodox
+          #:inhabitants 180000
+          #:division-kind 'province
+          #:local-kind 'province
+          #:name "Vojvodina"
+        )
+      )
+      #:polygons '(
+        (4695 6496 4705 6506 4713 6510 4721 6505 4729 6501 4733 6499 4743 6499 4746 6500 4748 6506 4752 6506 4757 6499 4764 6506 4771 6504 4779 6511 4782 6513 4784 6512 4785 6518 4796 6531 4796 6535 4798 6545 4805 6552 4812 6552 4817 6555 4823 6570 4830 6568 4831 6568 4833 6576 4839 6580 4845 6586 4846 6596 4849 6597 4851 6605 4853 6607 4863 6606 4865 6599 4870 6601 4870 6606 4868 6611 4868 6620 4868 6631 4862 6645 4863 6649 4866 6649 4868 6652 4872 6662 4863 6671 4863 6675 4877 6680 4879 6684 4879 6689 4886 6694 4889 6700 4899 6712 4901 6716 4908 6715 4909 6718 4914 6723 4921 6721 4924 6717 4926 6717 4933 6734 4941 6739 4945 6737 4955 6742 4962 6741 4968 6747 4974 6750 4976 6754 4980 6757 4981 6763 4973 6769 4974 6776 4969 6784 4969 6788 4956 6794 4966 6808 4983 6816 4986 6826 4974 6832 4957 6833 4955 6837 4955 6844 4950 6845 4933 6854 4922 6865 4910 6870 4904 6871 4898 6871 4885 6884 4870 6886 4864 6885 4856 6880 4847 6867 4842 6861 4840 6857 4840 6850 4838 6843 4835 6842 4833 6838 4839 6832 4839 6822 4835 6816 4830 6813 4825 6811 4823 6804 4817 6800 4809 6790 4808 6786 4807 6777 4805 6776 4801 6774 4794 6780 4798 6786 4799 6793 4797 6796 4788 6802 4787 6807 4789 6814 4778 6819 4777 6822 4769 6823 4768 6832 4765 6836 4764 6848 4757 6850 4757 6854 4763 6859 4760 6861 4762 6866 4759 6869 4761 6873 4747 6881 4740 6890 4735 6892 4731 6889 4740 6882 4741 6880 4741 6878 4729 6876 4725 6876 4713 6865 4701 6863 4696 6858 4695 6851 4695 6844 4697 6837 4703 6826 4702 6821 4693 6818 4684 6819 4677 6822 4668 6819 4663 6823 4660 6817 4655 6815 4653 6819 4637 6820 4641 6828 4633 6822 4625 6821 4619 6825 4616 6820 4613 6819 4598 6832 4596 6834 4589 6836 4586 6827 4587 6822 4590 6820 4598 6821 4608 6810 4606 6805 4598 6803 4601 6791 4601 6780 4599 6769 4599 6765 4610 6762 4614 6755 4613 6750 4614 6749 4623 6754 4629 6754 4631 6748 4634 6747 4641 6756 4652 6756 4653 6754 4655 6748 4651 6740 4641 6740 4627 6737 4627 6735 4628 6729 4627 6728 4619 6731 4608 6727 4603 6723 4599 6713 4598 6712 4583 6705 4582 6702 4582 6699 4590 6694 4590 6691 4587 6688 4585 6686 4584 6685 4584 6683 4584 6676 4585 6675 4585 6673 4587 6672 4591 6675 4597 6673 4599 6669 4589 6659 4577 6661 4572 6652 4575 6643 4573 6641 4576 6639 4579 6632 4577 6622 4580 6619 4578 6614 4580 6608 4579 6606 4571 6606 4570 6602 4572 6596 4571 6592 4564 6589 4564 6582 4568 6576 4568 6564 4572 6561 4586 6562 4588 6555 4597 6552 4597 6543 4598 6542 4603 6534 4606 6535 4610 6545 4633 6546 4630 6540 4637 6535 4641 6532 4643 6531 4646 6534 4651 6532 4658 6523 4659 6519 4667 6514 4665 6509 4666 6506 4669 6505 4675 6499 4684 6500 4689 6496 4692 6497)
+      )
+    )
+    (province-form
+      #:key 'sumadija_and_western_serbia
+      #:name "Šumadija and Western Serbia"
+      #:kind 'land
+      #:own-languages '(sr)
+      #:names '((sr . "Шумадија и Западна Србија") (de . "Šumadija und Westserbien") (fr . "Šumadija et Serbie occidentale"))
+      #:data
+      (list
+        '(country serbia)
+        '(culture serbian)
+        '(religion secular)
+        '(inhabitants 1800000)
+        '(property nuts2021 RS21)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Крагујевац"
+          #:inhabitants 150000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Краљево"
+          #:inhabitants 125000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Чачак"
+          #:inhabitants 110000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Ужице"
+          #:inhabitants 60000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 9000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'serbian_empire
+          #:culture 'serbian
+          #:religion 'orthodox
+          #:inhabitants 36000
+          #:division-kind 'tsardom
+          #:local-kind 'carstvo
+          #:name "Serbian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'serbian
+          #:religion 'muslim
+          #:inhabitants 180000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Smederevo"
+        )
+      )
+      #:polygons '(
+        (4660 6817 4663 6823 4668 6819 4677 6822 4684 6819 4693 6818 4702 6821 4703 6826 4697 6837 4695 6844 4695 6851 4696 6858 4701 6863 4713 6865 4725 6876 4729 6876 4741 6878 4741 6880 4740 6882 4731 6889 4735 6892 4740 6890 4739 6896 4741 6902 4741 6904 4741 6912 4744 6917 4746 6917 4750 6919 4752 6919 4754 6917 4756 6915 4760 6915 4762 6917 4763 6919 4765 6923 4768 6919 4770 6917 4773 6910 4775 6911 4776 6917 4776 6919 4776 6922 4780 6928 4779 6937 4781 6942 4776 6952 4775 6958 4777 6963 4773 6966 4783 6982 4789 6986 4790 6983 4795 6983 4800 6975 4805 6974 4808 6964 4813 6956 4808 6951 4807 6947 4814 6941 4820 6946 4827 6948 4829 6957 4830 6956 4840 6952 4842 6959 4845 6964 4854 6963 4865 6970 4872 6973 4873 6981 4881 6985 4896 6984 4899 6990 4907 6996 4920 6999 4922 6999 4924 6991 4921 6985 4922 6982 4919 6977 4922 6973 4932 6977 4937 6986 4942 6985 4946 6979 4950 6981 4953 6990 4957 6993 4956 7001 4960 7001 4965 6999 4976 7002 4981 7006 4987 7017 5001 7019 5007 7026 5016 7025 5020 7029 5025 7029 5027 7033 5026 7038 5024 7039 5023 7045 5021 7046 5021 7047 5020 7056 5014 7066 5014 7073 5005 7078 5005 7083 5007 7089 5001 7100 5000 7101 4998 7102 4996 7102 4994 7102 4991 7101 4990 7102 4979 7107 4973 7113 4975 7119 4979 7122 4980 7126 4976 7132 4974 7132 4971 7138 4974 7143 4975 7149 4977 7150 4976 7153 4983 7153 4982 7159 4985 7168 4989 7173 4985 7189 4989 7197 4987 7201 4985 7202 4974 7212 4965 7207 4959 7208 4954 7206 4934 7213 4932 7217 4932 7222 4926 7229 4924 7236 4917 7244 4913 7245 4907 7239 4902 7241 4897 7240 4894 7249 4894 7260 4890 7264 4887 7271 4873 7264 4875 7260 4874 7257 4879 7256 4880 7254 4876 7246 4870 7239 4861 7246 4856 7246 4848 7255 4836 7256 4838 7265 4844 7269 4846 7274 4849 7278 4850 7287 4846 7290 4847 7299 4842 7306 4834 7305 4830 7314 4828 7317 4824 7316 4821 7320 4819 7326 4826 7339 4818 7343 4811 7351 4806 7348 4799 7350 4797 7351 4796 7332 4779 7323 4765 7313 4760 7317 4752 7307 4741 7294 4737 7282 4729 7285 4722 7281 4717 7283 4716 7280 4709 7275 4706 7267 4694 7265 4687 7261 4682 7250 4671 7245 4669 7238 4668 7230 4659 7221 4655 7210 4641 7202 4637 7197 4631 7195 4621 7186 4621 7174 4624 7172 4625 7160 4627 7153 4629 7156 4637 7158 4644 7155 4650 7162 4662 7162 4664 7159 4663 7149 4666 7147 4668 7139 4666 7127 4657 7112 4647 7103 4646 7102 4626 7066 4623 7054 4625 7051 4647 7063 4667 7065 4673 7059 4675 7054 4682 7049 4682 7042 4679 7038 4678 7038 4675 7040 4673 7038 4663 7028 4660 7022 4660 7016 4654 7019 4649 7010 4642 7006 4641 7000 4636 6985 4630 6984 4624 6986 4619 6981 4611 6980 4607 6973 4602 6957 4603 6952 4609 6945 4606 6923 4610 6919 4612 6917 4614 6916 4615 6908 4618 6905 4621 6896 4626 6891 4632 6878 4634 6867 4636 6863 4634 6858 4635 6855 4634 6853 4636 6845 4641 6842 4640 6837 4642 6831 4641 6828 4637 6820 4653 6819 4655 6815)
+      )
+    )
+    (province-form
+      #:key 'southern_and_eastern_serbia
+      #:name "Southern and Eastern Serbia"
+      #:kind 'land
+      #:own-languages '(sr)
+      #:names '((sr . "Јужна и Источна Србија") (de . "Süd- und Ostserbien") (fr . "Serbie du Sud et de l'Est"))
+      #:data
+      (list
+        '(country serbia)
+        '(culture serbian)
+        '(religion secular)
+        '(inhabitants 1600000)
+        '(property nuts2021 RS22)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Ниш"
+          #:inhabitants 250000
+          #:role 'regional-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Лесковац"
+          #:inhabitants 145000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Врање"
+          #:inhabitants 55000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Зајечар"
+          #:inhabitants 50000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 8000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'serbian_empire
+          #:culture 'serbian
+          #:religion 'orthodox
+          #:inhabitants 32000
+          #:division-kind 'tsardom
+          #:local-kind 'carstvo
+          #:name "Serbian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'serbian
+          #:religion 'muslim
+          #:inhabitants 160000
+          #:division-kind 'sanjak
+          #:local-kind 'sanxhak
+          #:name "Sanjak of Smederevo"
+        )
+      )
+      #:polygons '(
+        (4995 6881 4998 6885 5006 6884 5012 6887 5022 6885 5026 6887 5027 6888 5042 6889 5054 6893 5057 6900 5058 6901 5061 6915 5065 6919 5066 6920 5069 6927 5078 6934 5084 6930 5088 6919 5098 6895 5104 6885 5107 6882 5116 6881 5123 6873 5130 6873 5145 6891 5151 6896 5160 6896 5166 6901 5169 6904 5173 6911 5174 6917 5169 6919 5168 6919 5164 6922 5161 6919 5154 6914 5148 6913 5144 6917 5143 6919 5141 6931 5136 6933 5129 6932 5127 6934 5129 6942 5133 6947 5134 6956 5137 6966 5142 6975 5158 6980 5161 6983 5162 6989 5161 6999 5156 7002 5154 7009 5152 7011 5153 7014 5151 7026 5152 7037 5149 7038 5140 7040 5139 7042 5140 7046 5138 7048 5125 7050 5120 7053 5119 7067 5116 7073 5116 7085 5112 7102 5117 7116 5120 7132 5131 7145 5132 7166 5138 7187 5145 7192 5150 7198 5157 7200 5159 7206 5169 7208 5170 7210 5172 7210 5180 7221 5184 7225 5188 7237 5195 7251 5202 7256 5213 7260 5210 7266 5211 7273 5209 7279 5201 7287 5195 7300 5187 7308 5178 7314 5176 7323 5176 7328 5172 7337 5169 7338 5164 7339 5161 7342 5151 7336 5147 7337 5144 7342 5139 7340 5136 7342 5135 7345 5130 7350 5124 7353 5125 7358 5130 7369 5133 7376 5128 7388 5129 7392 5127 7398 5128 7402 5125 7412 5124 7419 5129 7421 5139 7432 5142 7441 5139 7456 5136 7462 5131 7464 5127 7471 5126 7478 5123 7481 5119 7479 5113 7482 5111 7484 5102 7476 5101 7469 5096 7471 5091 7478 5085 7478 5081 7483 5078 7483 5066 7487 5060 7487 5048 7478 5047 7476 5045 7478 5043 7485 5040 7486 5031 7481 5027 7488 5023 7489 5019 7497 5012 7497 5008 7504 4990 7497 4990 7493 4986 7484 4984 7484 4981 7480 4982 7471 4988 7471 4990 7467 4996 7466 4999 7459 4997 7448 5009 7432 5008 7425 5015 7421 5014 7412 5014 7411 5016 7408 5017 7403 5022 7397 5017 7385 5005 7388 5002 7393 4998 7386 4991 7384 4991 7379 4987 7377 4982 7379 4974 7374 4961 7373 4960 7371 4961 7369 4962 7367 4963 7360 4964 7357 4967 7341 4956 7341 4952 7335 4949 7334 4942 7335 4936 7321 4936 7313 4935 7306 4931 7303 4928 7307 4926 7307 4923 7299 4921 7287 4920 7281 4916 7279 4913 7275 4907 7281 4899 7274 4892 7277 4887 7271 4890 7264 4894 7260 4894 7249 4897 7240 4902 7241 4907 7239 4913 7245 4917 7244 4924 7236 4926 7229 4932 7222 4932 7217 4934 7213 4954 7206 4959 7208 4965 7207 4974 7212 4985 7202 4987 7201 4989 7197 4985 7189 4989 7173 4985 7168 4982 7159 4983 7153 4976 7153 4977 7150 4975 7149 4974 7143 4971 7138 4974 7132 4976 7132 4980 7126 4979 7122 4975 7119 4973 7113 4979 7107 4990 7102 4991 7101 4994 7102 4996 7102 4998 7102 5000 7101 5001 7100 5007 7089 5005 7083 5005 7078 5014 7073 5014 7066 5020 7056 5021 7047 5021 7046 5023 7045 5024 7039 5026 7038 5027 7033 5025 7029 5020 7029 5016 7025 5007 7026 5001 7019 4987 7017 4981 7006 4976 7002 4965 6999 4960 7001 4956 7001 4957 6993 4953 6990 4950 6981 4946 6979 4942 6985 4937 6986 4932 6977 4922 6973 4919 6977 4922 6982 4921 6985 4924 6991 4922 6999 4920 6999 4907 6996 4899 6990 4896 6984 4881 6985 4873 6981 4872 6973 4865 6970 4864 6964 4867 6959 4863 6957 4860 6952 4862 6942 4866 6939 4873 6941 4875 6935 4868 6923 4864 6921 4863 6919 4859 6913 4864 6907 4870 6904 4867 6897 4868 6889 4870 6886 4885 6884 4898 6871 4904 6871 4910 6870 4922 6865 4933 6854 4950 6845 4955 6844 4958 6847 4960 6854 4962 6856 4983 6857 4990 6860 4994 6870)
+      )
+    )
+    (province-form
+      #:key 'andorra
+      #:name "Andorra"
+      #:kind 'land
+      #:own-languages '(ca)
+      #:names '((ca . "Andorra") (es . "Andorra") (fr . "Andorre"))
+      #:data
+      (list
+        '(country andorra)
+        '(culture andorran)
+        '(religion secular)
+        '(inhabitants 80000)
+        '(property iso3166 AD)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'parroquia
+          #:name "Andorra la Vella"
+          #:inhabitants 23000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'parroquia
+          #:name "Escaldes-Engordany"
+          #:inhabitants 15000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'parroquia
+          #:name "Encamp"
+          #:inhabitants 12000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'parroquia
+          #:name "Sant Julià de Lòria"
+          #:inhabitants 8000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'iberia
+          #:culture 'iberian
+          #:religion 'pagan
+          #:inhabitants 1000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Iberians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'county_of_urgell
+          #:culture 'andorran
+          #:religion 'catholic
+          #:inhabitants 2000
+          #:division-kind 'lordship
+          #:local-kind 'senyoria
+          #:name "Lordship of Andorra"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'andorra
+          #:culture 'andorran
+          #:religion 'catholic
+          #:inhabitants 8000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Andorra"
+        )
+      )
+      #:polygons '(
+        (1892 7417 1890 7420 1887 7420 1885 7422 1884 7424 1884 7428 1882 7432 1883 7433 1883 7435 1879 7438 1874 7436 1872 7444 1863 7445 1860 7448 1857 7447 1855 7453 1840 7452 1838 7443 1835 7440 1842 7433 1839 7426 1835 7425 1838 7419 1837 7415 1837 7412 1839 7410 1843 7408 1843 7402 1845 7398 1850 7399 1855 7397 1863 7404 1884 7407 1884 7412)
+      )
+    )
+    (province-form
+      #:key 'bosnia_and_herzegovina
+      #:name "Bosnia and Herzegovina"
+      #:kind 'land
+      #:own-languages '(bs)
+      #:names '((bs . "Bosna i Hercegovina") (hr . "Bosna i Hercegovina") (sr . "Босна и Херцеговина"))
+      #:data
+      (list
+        '(country bosnia_and_herzegovina)
+        '(culture bosnian)
+        '(religion secular)
+        '(inhabitants 3200000)
+        '(property iso3166 BA)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Sarajevo"
+          #:inhabitants 275000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Banja Luka"
+          #:inhabitants 185000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Tuzla"
+          #:inhabitants 110000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'opstina
+          #:name "Mostar"
+          #:inhabitants 105000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'illyria
+          #:culture 'illyrian
+          #:religion 'pagan
+          #:inhabitants 16000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Illyrians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'banate_of_bosnia
+          #:culture 'bosnian
+          #:religion 'catholic
+          #:inhabitants 64000
+          #:division-kind 'banate
+          #:local-kind 'banovina
+          #:name "Banate of Bosnia"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'bosnian
+          #:religion 'muslim
+          #:inhabitants 320000
+          #:division-kind 'eyalet
+          #:local-kind 'eyalet
+          #:name "Eyalet of Bosnia"
+        )
+      )
+      #:polygons '(
+        (4663 7028 4673 7038 4675 7040 4678 7038 4679 7038 4682 7042 4682 7049 4675 7054 4673 7059 4667 7065 4647 7063 4625 7051 4623 7054 4626 7066 4646 7102 4647 7103 4657 7112 4666 7127 4668 7139 4666 7147 4663 7149 4664 7159 4662 7162 4650 7162 4644 7155 4637 7158 4629 7156 4627 7153 4625 7160 4624 7172 4621 7174 4610 7172 4598 7178 4594 7180 4592 7174 4586 7167 4582 7174 4574 7179 4574 7182 4579 7184 4580 7193 4588 7198 4589 7202 4589 7204 4592 7208 4592 7215 4597 7222 4598 7224 4598 7227 4598 7228 4592 7234 4589 7242 4587 7244 4579 7234 4579 7225 4573 7218 4562 7220 4561 7227 4545 7236 4538 7243 4540 7250 4534 7257 4531 7271 4532 7287 4532 7299 4526 7302 4513 7302 4505 7315 4505 7327 4508 7337 4506 7343 4503 7346 4503 7353 4500 7357 4503 7369 4504 7371 4508 7376 4518 7381 4515 7390 4519 7398 4512 7404 4515 7412 4514 7416 4508 7415 4498 7422 4490 7412 4486 7407 4474 7407 4468 7409 4459 7397 4454 7396 4451 7391 4446 7388 4445 7381 4436 7374 4431 7371 4430 7369 4428 7366 4421 7360 4412 7357 4413 7352 4409 7348 4406 7337 4403 7333 4399 7331 4396 7336 4391 7332 4381 7329 4374 7337 4366 7331 4367 7328 4366 7327 4364 7324 4366 7323 4383 7316 4373 7287 4366 7281 4343 7264 4340 7262 4340 7255 4338 7249 4326 7243 4315 7216 4313 7206 4315 7202 4317 7198 4317 7192 4316 7188 4307 7182 4297 7183 4283 7168 4275 7163 4252 7128 4246 7122 4243 7116 4235 7112 4233 7110 4229 7104 4229 7102 4227 7091 4215 7079 4209 7069 4203 7065 4201 7060 4194 7048 4185 7046 4184 7038 4183 7034 4178 7033 4175 7032 4166 7024 4165 7022 4163 7015 4152 7001 4148 6999 4143 7000 4150 6996 4147 6985 4146 6977 4150 6965 4141 6958 4137 6957 4137 6954 4143 6951 4139 6945 4137 6938 4138 6932 4135 6922 4131 6919 4128 6917 4125 6916 4120 6910 4120 6905 4123 6902 4125 6897 4121 6888 4113 6882 4109 6874 4105 6871 4101 6865 4090 6870 4082 6861 4075 6845 4083 6838 4079 6831 4075 6815 4077 6808 4082 6806 4082 6803 4078 6786 4076 6783 4080 6779 4083 6769 4080 6756 4081 6754 4082 6751 4091 6742 4098 6743 4103 6741 4106 6744 4114 6741 4119 6745 4120 6752 4124 6754 4129 6764 4130 6772 4142 6779 4144 6786 4147 6790 4154 6795 4158 6795 4162 6799 4171 6798 4172 6790 4175 6786 4178 6778 4179 6774 4178 6770 4189 6762 4191 6754 4193 6748 4198 6742 4204 6743 4210 6740 4224 6748 4231 6746 4235 6748 4245 6751 4248 6749 4248 6744 4251 6745 4252 6740 4254 6740 4254 6737 4262 6729 4265 6733 4263 6737 4264 6740 4268 6740 4268 6736 4269 6736 4271 6741 4275 6739 4275 6743 4278 6743 4285 6750 4291 6754 4295 6757 4301 6761 4311 6761 4314 6754 4315 6751 4321 6754 4326 6761 4330 6763 4337 6764 4342 6759 4344 6765 4348 6765 4349 6769 4351 6770 4355 6770 4358 6767 4361 6770 4366 6771 4378 6766 4406 6787 4416 6780 4420 6771 4430 6761 4435 6765 4440 6764 4442 6772 4449 6778 4460 6777 4463 6774 4464 6767 4469 6764 4480 6772 4495 6772 4503 6782 4511 6785 4514 6781 4512 6776 4518 6779 4520 6776 4526 6777 4526 6782 4530 6783 4533 6777 4535 6777 4535 6784 4543 6793 4544 6799 4553 6802 4554 6812 4549 6815 4549 6821 4561 6834 4576 6837 4589 6836 4596 6834 4598 6832 4613 6819 4616 6820 4619 6825 4625 6821 4633 6822 4641 6828 4642 6831 4640 6837 4641 6842 4636 6845 4634 6853 4635 6855 4634 6858 4636 6863 4634 6867 4632 6878 4626 6891 4621 6896 4618 6905 4615 6908 4614 6916 4612 6917 4610 6919 4606 6923 4609 6945 4603 6952 4602 6957 4607 6973 4611 6980 4619 6981 4624 6986 4630 6984 4636 6985 4641 7000 4642 7006 4649 7010 4654 7019 4660 7016 4660 7022)
+      )
+    )
+    (province-form
+      #:key 'kosovo
+      #:name "Kosovo"
+      #:kind 'land
+      #:own-languages '(sq sr)
+      #:names '((sq . "Kosova") (sr . "Косово"))
+      #:data
+      (list
+        '(country kosovo)
+        '(culture kosovar)
+        '(religion secular)
+        '(inhabitants 1800000)
+        '(property iso3166 XK)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'komuna
+          #:name "Pristina"
+          #:inhabitants 200000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'komuna
+          #:name "Prizren"
+          #:inhabitants 180000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'komuna
+          #:name "Peja"
+          #:inhabitants 95000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'komuna
+          #:name "Mitrovica"
+          #:inhabitants 70000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'dardania
+          #:culture 'dardanian
+          #:religion 'pagan
+          #:inhabitants 9000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Dardani"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'serbian_empire
+          #:culture 'serbian
+          #:religion 'orthodox
+          #:inhabitants 36000
+          #:division-kind 'tsardom
+          #:local-kind 'carstvo
+          #:name "Serbian Empire"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'ottoman_empire
+          #:culture 'albanian
+          #:religion 'muslim
+          #:inhabitants 180000
+          #:division-kind 'vilayet
+          #:local-kind 'vilajet
+          #:name "Vilayet of Kosovo"
+        )
+      )
+      #:polygons '(
+        (4755 7416 4754 7407 4759 7397 4747 7384 4745 7376 4747 7369 4755 7366 4763 7370 4776 7373 4782 7367 4784 7355 4790 7351 4797 7351 4799 7350 4806 7348 4811 7351 4818 7343 4826 7339 4819 7326 4821 7320 4824 7316 4828 7317 4830 7314 4834 7305 4842 7306 4847 7299 4846 7290 4850 7287 4849 7278 4846 7274 4844 7269 4838 7265 4836 7256 4848 7255 4856 7246 4861 7246 4870 7239 4876 7246 4880 7254 4879 7256 4874 7257 4875 7260 4873 7264 4887 7271 4892 7277 4899 7274 4907 7281 4913 7275 4916 7279 4920 7281 4921 7287 4923 7299 4926 7307 4928 7307 4931 7303 4935 7306 4936 7313 4936 7321 4942 7335 4949 7334 4952 7335 4956 7341 4967 7341 4964 7357 4963 7360 4962 7367 4961 7369 4960 7371 4961 7373 4974 7374 4982 7379 4987 7377 4991 7379 4991 7384 4998 7386 5002 7393 5005 7388 5017 7385 5022 7397 5017 7403 5016 7408 5014 7411 5014 7412 5015 7421 5008 7425 5009 7432 4997 7448 4999 7459 4996 7466 4990 7467 4988 7471 4982 7471 4981 7480 4984 7484 4986 7484 4990 7493 4990 7497 4981 7502 4978 7495 4969 7493 4967 7498 4968 7504 4960 7501 4951 7512 4946 7528 4948 7536 4938 7540 4934 7539 4932 7536 4932 7530 4924 7515 4915 7512 4903 7524 4890 7529 4881 7539 4875 7539 4872 7542 4866 7543 4862 7550 4860 7558 4860 7567 4862 7574 4861 7578 4863 7584 4856 7598 4850 7599 4845 7596 4839 7599 4835 7595 4833 7585 4839 7579 4840 7572 4835 7553 4830 7545 4830 7542 4831 7532 4830 7529 4823 7509 4814 7495 4806 7491 4799 7485 4796 7481 4790 7483 4781 7481 4780 7475 4780 7468 4775 7462 4777 7457 4777 7454 4773 7449 4768 7435 4759 7428 4754 7422)
+      )
+    )
+    (province-form
+      #:key 'monaco
+      #:name "Monaco"
+      #:kind 'land
+      #:own-languages '(fr)
+      #:names '((fr . "Monaco") (it . "Monaco"))
+      #:data
+      (list
+        '(country monaco)
+        '(culture monegasque)
+        '(religion secular)
+        '(inhabitants 39000)
+        '(property iso3166 MC)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'commune
+          #:name "Monaco"
+          #:inhabitants 3800
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'commune
+          #:name "Monte-Carlo"
+          #:inhabitants 9000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'commune
+          #:name "La Condamine"
+          #:inhabitants 12000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'commune
+          #:name "Fontvieille"
+          #:inhabitants 4000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'liguria
+          #:culture 'ligurian
+          #:religion 'pagan
+          #:inhabitants 1000
+          #:division-kind 'tribe
+          #:local-kind 'tribe
+          #:name "Ligurians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'republic_of_genoa
+          #:culture 'monegasque
+          #:religion 'catholic
+          #:inhabitants 1000
+          #:division-kind 'lordship
+          #:local-kind 'signoria
+          #:name "Lordship of Monaco"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'principality_of_monaco
+          #:culture 'monegasque
+          #:religion 'catholic
+          #:inhabitants 4000
+          #:division-kind 'principality
+          #:local-kind 'principat
+          #:name "Principality of Monaco"
+        )
+      )
+      #:polygons '(
+        (2777 7118 2775 7121 2774 7123 2773 7124 2773 7123 2773 7121 2776 7118)
+      )
+    )
+    (province-form
+      #:key 'san_marino
+      #:name "San Marino"
+      #:kind 'land
+      #:own-languages '(it)
+      #:names '((it . "San Marino"))
+      #:data
+      (list
+        '(country san_marino)
+        '(culture sammarinese)
+        '(religion secular)
+        '(inhabitants 34000)
+        '(property iso3166 SM)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'castello
+          #:name "San Marino"
+          #:inhabitants 4000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'castello
+          #:name "Serravalle"
+          #:inhabitants 11000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'castello
+          #:name "Borgo Maggiore"
+          #:inhabitants 7000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'castello
+          #:name "Domagnano"
+          #:inhabitants 3500
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'rome
+          #:culture 'latin
+          #:religion 'roman-pagan
+          #:inhabitants 1000
+          #:division-kind 'municipality
+          #:local-kind 'municipium
+          #:name "Municipium Sancti Marini"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'republic_of_san_marino
+          #:culture 'sammarinese
+          #:religion 'catholic
+          #:inhabitants 1000
+          #:division-kind 'commune
+          #:local-kind 'castello
+          #:name "Commune of San Marino"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'republic_of_san_marino
+          #:culture 'sammarinese
+          #:religion 'catholic
+          #:inhabitants 3000
+          #:division-kind 'republic
+          #:local-kind 'repubblica
+          #:name "Most Serene Republic of San Marino"
+        )
+      )
+      #:polygons '(
+        (3568 7075 3568 7077 3567 7080 3564 7080 3563 7081 3561 7080 3560 7078 3558 7079 3557 7078 3556 7079 3554 7066 3570 7057 3571 7069)
+      )
+    )
+    (province-form
+      #:key 'vatican_city
+      #:name "Vatican City"
+      #:kind 'land
+      #:own-languages '(it)
+      #:names '((it . "Città del Vaticano") (la . "Civitas Vaticana"))
+      #:data
+      (list
+        '(country vatican_city)
+        '(culture italian)
+        '(religion secular)
+        '(inhabitants 800)
+        '(property iso3166 VA)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'quartiere
+          #:name "Città del Vaticano"
+          #:inhabitants 800
+          #:role 'national-capital
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'rome
+          #:culture 'latin
+          #:religion 'roman-pagan
+          #:inhabitants 1000
+          #:division-kind 'civitas
+          #:local-kind 'civitas
+          #:name "Civitas Vaticana"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'papal_states
+          #:culture 'italian
+          #:religion 'catholic
+          #:inhabitants 1000
+          #:division-kind 'papacy
+          #:local-kind 'papato
+          #:name "Papal States"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'papal_states
+          #:culture 'italian
+          #:religion 'catholic
+          #:inhabitants 1000
+          #:division-kind 'papacy
+          #:local-kind 'papato
+          #:name "Papal States"
+        )
+      )
+      #:polygons '(
+        (3560 7589 3562 7586 3563 7590 3561 7590)
+      )
+    )
+    (province-form
+      #:key 'ukraine
+      #:name "Ukraine"
+      #:kind 'land
+      #:own-languages '(uk)
+      #:names '((uk . "Україна") (ru . "Украина"))
+      #:data
+      (list
+        '(country ukraine)
+        '(culture ukrainian)
+        '(religion secular)
+        '(inhabitants 37000000)
+        '(property iso3166 UA)
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'misto
+          #:name "Київ"
+          #:inhabitants 2900000
+          #:role 'national-capital
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'misto
+          #:name "Харків"
+          #:inhabitants 1400000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'misto
+          #:name "Одеса"
+          #:inhabitants 1000000
+          #:role 'city
+        )
+        (division-list
+          #:kind 'municipality
+          #:local-kind 'misto
+          #:name "Львів"
+          #:inhabitants 720000
+          #:role 'city
+        )
+      )
+      #:history
+      (list
+        (era
+          #:from -57
+          #:to 475
+          #:country 'scythia
+          #:culture 'scythian
+          #:religion 'pagan
+          #:inhabitants 185000
+          #:division-kind 'tribe
+          #:local-kind 'pleme
+          #:name "Scythians"
+        )
+        (era
+          #:from 476
+          #:to 1499
+          #:country 'kyivan_rus
+          #:culture 'ukrainian
+          #:religion 'orthodox
+          #:inhabitants 740000
+          #:division-kind 'principality
+          #:local-kind 'kniazivstvo
+          #:name "Kyivan Rus'"
+        )
+        (era
+          #:from 1500
+          #:to 1829
+          #:country 'cossack_hetmanate
+          #:culture 'ukrainian
+          #:religion 'orthodox
+          #:inhabitants 3700000
+          #:division-kind 'hetmanate
+          #:local-kind 'hetmanate
+          #:name "Cossack Hetmanate"
+        )
+      )
+      #:polygons '(
+        (6807 4919 6824 4923 6837 4920 6844 4924 6853 4923 6856 4927 6854 4933 6861 4935 6885 4923 6904 4922 6910 4932 6921 4938 6925 4951 6930 4956 6934 4960 6940 4963 6943 4972 6949 4978 6947 4989 6944 4995 6949 5011 6953 5014 6956 5021 6963 5025 6974 5043 6983 5045 6995 5058 7000 5076 6996 5084 6956 5093 6949 5098 6952 5103 6958 5106 6962 5115 6970 5122 6974 5131 6979 5137 6978 5144 6973 5152 6969 5163 6971 5167 6982 5175 6984 5178 6972 5193 6971 5201 6981 5207 6994 5201 7009 5206 7017 5205 7023 5207 7029 5206 7034 5207 7039 5219 7047 5224 7062 5224 7086 5210 7096 5214 7102 5211 7109 5212 7110 5213 7110 5228 7115 5239 7115 5248 7117 5252 7124 5255 7140 5250 7147 5252 7151 5256 7151 5262 7143 5269 7142 5282 7150 5291 7151 5301 7154 5309 7155 5318 7164 5327 7162 5344 7164 5353 7152 5359 7154 5369 7153 5377 7164 5399 7179 5409 7182 5424 7187 5432 7204 5432 7212 5425 7217 5416 7230 5413 7259 5410 7270 5415 7288 5436 7290 5445 7293 5448 7303 5449 7314 5441 7329 5450 7336 5452 7336 5461 7341 5465 7347 5467 7351 5464 7355 5455 7383 5438 7393 5435 7410 5435 7427 5432 7447 5422 7454 5414 7466 5413 7477 5408 7478 5411 7475 5419 7477 5431 7492 5443 7501 5446 7499 5468 7504 5479 7520 5502 7528 5504 7546 5515 7553 5528 7563 5538 7564 5547 7575 5540 7581 5541 7591 5530 7588 5517 7588 5505 7600 5505 7608 5502 7610 5505 7616 5523 7622 5527 7630 5525 7637 5533 7642 5533 7651 5530 7660 5533 7663 5530 7665 5525 7667 5524 7669 5528 7667 5534 7668 5538 7673 5546 7682 5554 7700 5559 7702 5569 7705 5574 7726 5569 7737 5558 7744 5554 7749 5563 7754 5578 7759 5585 7773 5590 7787 5586 7808 5591 7809 5599 7817 5619 7832 5627 7841 5635 7855 5636 7867 5626 7892 5624 7896 5633 7879 5646 7877 5662 7885 5676 7900 5690 7901 5703 7905 5711 7904 5715 7893 5719 7884 5730 7876 5735 7865 5752 7860 5763 7843 5764 7833 5768 7824 5767 7822 5769 7820 5775 7822 5780 7833 5785 7838 5798 7844 5805 7858 5806 7868 5811 7873 5805 7878 5802 7881 5804 7882 5809 7867 5830 7840 5822 7835 5835 7830 5841 7828 5847 7826 5865 7820 5877 7821 5881 7823 5883 7838 5884 7847 5890 7850 5901 7849 5912 7854 5920 7858 5933 7862 5940 7860 5944 7850 5949 7848 5952 7859 5963 7869 5955 7873 5967 7872 5975 7863 5978 7850 6012 7848 6016 7852 6022 7838 6025 7842 6035 7843 6042 7840 6055 7839 6065 7835 6067 7834 6073 7829 6077 7813 6075 7797 6077 7788 6070 7780 6076 7776 6068 7772 6067 7755 6068 7750 6071 7736 6074 7729 6071 7725 6067 7698 6066 7691 6068 7689 6073 7688 6080 7683 6083 7682 6098 7678 6113 7665 6111 7662 6117 7658 6119 7654 6124 7632 6125 7629 6131 7615 6132 7613 6140 7608 6143 7603 6153 7604 6165 7606 6171 7606 6188 7603 6193 7598 6196 7594 6208 7595 6211 7609 6212 7610 6220 7605 6224 7599 6229 7596 6231 7595 6258 7581 6271 7569 6262 7554 6265 7540 6262 7522 6267 7500 6266 7490 6268 7480 6276 7457 6312 7438 6304 7403 6323 7387 6338 7376 6359 7362 6348 7346 6346 7310 6360 7299 6369 7288 6381 7272 6374 7249 6374 7224 6378 7205 6394 7183 6418 7161 6433 7143 6453 7138 6455 7135 6454 7129 6442 7125 6441 7100 6471 7070 6487 7064 6493 7061 6502 7066 6543 7072 6567 7094 6628 7090 6621 7074 6585 7064 6584 7064 6549 7058 6536 7049 6534 7044 6524 7046 6520 7054 6521 7057 6518 7056 6511 7050 6502 7042 6499 7031 6503 7030 6508 7031 6520 7028 6530 7020 6543 7010 6548 7002 6537 7003 6526 7008 6516 7022 6515 7023 6506 7018 6499 7016 6499 7012 6505 7008 6506 6984 6491 6982 6495 6983 6505 6981 6510 6967 6482 6959 6474 6958 6475 6958 6480 6962 6499 6959 6501 6957 6496 6954 6495 6955 6506 6953 6510 6938 6506 6930 6495 6929 6494 6921 6487 6897 6482 6891 6485 6888 6489 6885 6490 6891 6503 6897 6509 6902 6508 6905 6502 6908 6503 6909 6508 6909 6517 6917 6531 6925 6528 6926 6523 6929 6520 6930 6520 6935 6520 6942 6524 6955 6540 6956 6545 6954 6551 6956 6555 6961 6554 6963 6550 6961 6542 6955 6534 6956 6531 6964 6534 6970 6538 6976 6538 6981 6541 6989 6540 6997 6553 6995 6563 6997 6566 7004 6561 7012 6570 7020 6563 7023 6553 7030 6556 7031 6561 7029 6569 7020 6581 7016 6594 7021 6592 7037 6578 7045 6576 7040 6585 7039 6589 7047 6591 7051 6598 7049 6604 7044 6611 7043 6615 7048 6616 7066 6612 7071 6624 7082 6627 7090 6636 7101 6659 7103 6670 7102 6676 7096 6685 7095 6691 7091 6692 7088 6697 7087 6704 7101 6705 7111 6712 7124 6715 7140 6726 7146 6734 7156 6732 7159 6727 7158 6722 7151 6715 7151 6712 7161 6720 7178 6723 7202 6711 7211 6695 7221 6682 7229 6694 7242 6702 7252 6699 7258 6688 7263 6683 7290 6677 7299 6678 7310 6683 7320 6684 7330 6688 7337 6689 7344 6701 7342 6705 7338 6709 7323 6710 7319 6719 7313 6727 7310 6750 7314 6773 7312 6777 7308 6780 7279 6790 7252 6787 7239 6794 7224 6796 7207 6780 7194 6771 7181 6767 7167 6770 7158 6776 7155 6781 7152 6788 7151 6796 7146 6805 7130 6811 7124 6819 7115 6828 7109 6841 7104 6847 7099 6848 7092 6843 7083 6841 7045 6849 7029 6856 7004 6875 6997 6885 6984 6912 6960 6929 6949 6944 6930 6952 6891 6952 6880 6944 6871 6931 6853 6924 6841 6911 6842 6906 6846 6902 6859 6894 6861 6877 6862 6850 6863 6843 6869 6834 6871 6822 6868 6790 6862 6776 6852 6760 6846 6755 6839 6751 6821 6759 6814 6758 6799 6745 6774 6717 6761 6708 6740 6707 6718 6716 6702 6710 6698 6700 6710 6679 6738 6659 6748 6656 6755 6644 6778 6625 6795 6615 6803 6604 6819 6604 6849 6585 6861 6582 6871 6576 6882 6576 6891 6560 6888 6557 6875 6552 6873 6535 6874 6520 6871 6511 6867 6508 6861 6513 6858 6523 6850 6533 6841 6531 6832 6520 6823 6513 6812 6510 6808 6498 6798 6508 6784 6507 6774 6515 6738 6514 6699 6524 6661 6511 6653 6497 6640 6490 6629 6481 6616 6476 6606 6470 6598 6473 6588 6471 6586 6467 6589 6463 6614 6454 6623 6449 6625 6444 6625 6437 6619 6430 6585 6422 6570 6425 6560 6408 6582 6406 6620 6418 6638 6416 6657 6421 6664 6417 6666 6414 6665 6404 6662 6397 6656 6395 6642 6397 6619 6377 6610 6347 6614 6329 6613 6327 6607 6331 6602 6340 6602 6350 6605 6364 6603 6376 6597 6383 6590 6385 6564 6380 6557 6382 6548 6388 6535 6385 6514 6389 6489 6385 6426 6406 6423 6413 6427 6428 6423 6446 6414 6461 6395 6501 6380 6525 6342 6577 6262 6653 6249 6672 6248 6677 6251 6680 6264 6678 6269 6684 6269 6714 6265 6729 6265 6738 6262 6742 6257 6745 6255 6742 6254 6736 6254 6733 6256 6731 6256 6729 6255 6720 6253 6713 6244 6701 6237 6695 6225 6691 6220 6688 6217 6686 6212 6687 6206 6687 6202 6685 6200 6685 6198 6688 6196 6690 6194 6690 6189 6688 6188 6688 6184 6692 6180 6694 6178 6697 6177 6698 6167 6703 6164 6703 6160 6706 6157 6707 6149 6713 6145 6715 6143 6719 6143 6725 6141 6727 6140 6727 6137 6725 6131 6718 6126 6717 6122 6713 6118 6713 6117 6715 6116 6716 6120 6719 6119 6722 6118 6724 6113 6725 6112 6727 6114 6731 6118 6734 6118 6736 6118 6737 6116 6738 6111 6739 6106 6741 6103 6741 6093 6736 6082 6735 6069 6727 6062 6724 6048 6717 6046 6714 6039 6697 6039 6689 6038 6686 6035 6683 6027 6680 6034 6667 6042 6661 6057 6667 6062 6674 6072 6671 6072 6655 6078 6648 6075 6632 6070 6627 6075 6615 6084 6612 6087 6603 6102 6600 6105 6591 6115 6586 6113 6561 6115 6553 6143 6544 6148 6539 6150 6531 6145 6518 6158 6495 6145 6477 6149 6460 6142 6431 6152 6424 6150 6419 6162 6413 6173 6412 6178 6405 6186 6403 6189 6418 6186 6426 6187 6437 6185 6444 6187 6446 6199 6437 6200 6426 6204 6418 6211 6427 6219 6420 6223 6420 6227 6425 6229 6433 6237 6438 6241 6449 6246 6452 6255 6450 6255 6435 6263 6432 6267 6426 6272 6431 6279 6446 6287 6451 6297 6443 6309 6445 6317 6444 6322 6446 6330 6439 6330 6437 6318 6435 6311 6430 6308 6427 6305 6417 6297 6416 6292 6408 6292 6405 6297 6401 6300 6390 6299 6379 6302 6367 6302 6356 6299 6341 6300 6333 6292 6331 6286 6320 6270 6322 6262 6309 6254 6308 6249 6302 6241 6300 6247 6276 6247 6269 6243 6265 6235 6267 6230 6259 6240 6251 6238 6229 6243 6216 6239 6199 6230 6199 6224 6209 6216 6211 6213 6208 6210 6196 6203 6190 6199 6179 6192 6179 6187 6176 6180 6175 6178 6161 6172 6151 6172 6149 6179 6141 6183 6133 6185 6116 6184 6105 6191 6088 6190 6084 6184 6080 6189 6065 6183 6059 6176 6038 6168 6038 6163 6046 6160 6047 6154 6046 6145 6041 6139 6041 6127 6025 6127 6009 6124 6003 6112 6000 6103 6000 6084 5991 6075 5996 6072 6003 6071 6013 6068 6014 6062 6006 6061 5996 6059 5991 6054 5991 6047 5997 6044 5996 6044 5991 6050 5981 6050 5977 6049 5973 6040 5973 6027 5979 6024 5977 6020 5969 6009 5972 6007 5968 6007 5958 6004 5953 5984 5947 5977 5940 5972 5930 5959 5920 5953 5918 5938 5920 5932 5917 5929 5911 5913 5918 5905 5928 5899 5928 5893 5922 5890 5922 5879 5938 5868 5935 5859 5936 5848 5925 5843 5927 5842 5936 5834 5940 5824 5938 5816 5928 5803 5928 5796 5933 5801 5942 5808 5947 5808 5956 5804 5957 5790 5946 5788 5951 5780 5961 5780 5968 5777 5972 5772 5972 5770 5977 5766 5979 5755 5978 5748 5984 5734 5987 5732 5993 5727 6001 5723 6013 5715 6021 5711 6034 5696 6039 5690 6037 5674 6041 5669 6040 5665 6043 5655 6043 5646 6049 5623 6047 5592 6052 5573 6056 5567 6061 5561 6062 5559 6069 5553 6078 5551 6086 5544 6091 5542 6096 5533 6100 5530 6103 5516 6103 5507 6103 5505 6097 5499 6089 5496 6080 5489 6076 5480 6074 5478 6073 5475 6070 5473 6066 5472 6059 5468 6052 5466 6047 5462 6047 5458 6042 5447 6046 5436 6042 5430 6046 5426 6052 5426 6054 5422 6055 5418 6053 5403 6060 5398 6055 5386 6055 5384 6052 5378 6046 5373 6046 5369 6043 5361 6043 5358 6047 5346 6050 5339 6039 5331 6035 5316 6037 5308 6032 5304 6032 5300 6033 5295 6030 5289 6042 5276 6036 5264 6028 5263 6024 5262 6024 5257 6022 5255 6019 5257 6015 5253 6009 5249 6010 5243 6009 5238 6004 5230 6011 5228 6022 5228 6025 5226 6032 5214 6036 5200 6029 5200 6032 5202 6035 5203 6042 5195 6045 5187 6036 5193 6022 5186 6011 5184 6005 5182 6006 5177 6003 5175 6005 5170 6003 5169 6004 5160 6010 5149 6007 5148 5996 5144 5991 5144 5986 5144 5984 5137 5979 5133 5970 5119 5970 5115 5973 5108 5960 5108 5956 5105 5951 5105 5944 5097 5942 5093 5936 5096 5930 5088 5926 5079 5931 5077 5930 5077 5925 5081 5888 5085 5879 5091 5875 5095 5868 5108 5858 5110 5853 5111 5846 5109 5842 5109 5839 5115 5830 5114 5821 5115 5814 5121 5808 5123 5796 5130 5781 5140 5777 5142 5760 5144 5756 5148 5755 5153 5759 5157 5765 5162 5768 5166 5766 5169 5766 5173 5767 5176 5766 5185 5773 5188 5778 5194 5776 5191 5768 5191 5762 5194 5755 5185 5750 5178 5739 5172 5739 5173 5733 5169 5735 5168 5736 5166 5734 5169 5729 5171 5724 5169 5721 5167 5720 5169 5718 5171 5714 5172 5698 5172 5685 5169 5676 5169 5672 5165 5654 5158 5650 5156 5645 5160 5639 5162 5633 5169 5624 5177 5612 5180 5604 5187 5599 5197 5582 5205 5574 5207 5566 5211 5563 5256 5499 5262 5492 5285 5468 5297 5460 5302 5456 5304 5453 5312 5442 5319 5439 5321 5429 5325 5425 5337 5421 5367 5418 5369 5413 5373 5410 5379 5396 5382 5382 5383 5362 5381 5354 5378 5350 5379 5342 5371 5339 5371 5328 5364 5326 5362 5320 5365 5312 5368 5310 5380 5311 5387 5308 5390 5303 5377 5296 5364 5281 5362 5273 5356 5267 5356 5260 5354 5250 5349 5248 5346 5243 5345 5237 5347 5234 5347 5230 5340 5227 5338 5222 5328 5214 5323 5198 5318 5195 5314 5195 5312 5188 5312 5184 5315 5177 5318 5174 5319 5168 5321 5165 5318 5156 5313 5154 5317 5148 5316 5146 5310 5144 5308 5139 5314 5141 5316 5139 5312 5129 5314 5120 5308 5112 5309 5109 5319 5103 5333 5100 5337 5105 5352 5107 5350 5114 5351 5117 5369 5119 5380 5110 5388 5099 5409 5087 5415 5081 5416 5061 5422 5049 5427 5045 5454 5042 5465 5039 5486 5043 5496 5037 5501 5039 5510 5037 5518 5039 5538 5027 5556 5022 5566 5023 5578 5030 5591 5034 5603 5033 5609 5030 5636 5035 5644 5033 5647 5028 5652 5029 5656 5033 5667 5035 5684 5032 5696 5037 5707 5047 5730 5049 5741 5047 5744 5056 5756 5064 5765 5065 5775 5058 5787 5059 5797 5064 5800 5071 5805 5075 5813 5074 5827 5080 5839 5073 5866 5072 5869 5078 5871 5096 5879 5102 5877 5110 5877 5114 5908 5112 5916 5118 5918 5115 5918 5109 5924 5108 5934 5113 5948 5115 5951 5118 5950 5122 5945 5131 5943 5137 5955 5147 5957 5145 5963 5134 5968 5130 5967 5118 5967 5112 5969 5110 5973 5109 5979 5112 5983 5120 5987 5119 5987 5125 6000 5124 6011 5120 6018 5113 6022 5104 6034 5097 6035 5099 6035 5109 6046 5120 6050 5129 6069 5118 6092 5124 6096 5131 6101 5153 6104 5155 6108 5152 6112 5160 6115 5153 6115 5142 6123 5127 6136 5119 6143 5119 6150 5121 6167 5104 6175 5103 6183 5121 6190 5127 6190 5144 6193 5150 6198 5155 6202 5171 6216 5164 6228 5166 6231 5162 6232 5153 6235 5148 6243 5150 6249 5141 6263 5135 6266 5138 6265 5145 6266 5149 6273 5154 6277 5152 6286 5154 6290 5147 6293 5145 6301 5147 6311 5141 6324 5143 6336 5140 6347 5147 6360 5161 6362 5170 6359 5177 6361 5180 6370 5189 6377 5191 6380 5197 6392 5201 6402 5195 6401 5188 6407 5182 6408 5173 6404 5162 6399 5157 6399 5154 6402 5149 6397 5139 6397 5131 6391 5126 6391 5121 6389 5117 6391 5113 6388 5107 6389 5099 6395 5098 6396 5089 6405 5084 6407 5077 6406 5073 6410 5067 6411 5058 6415 5054 6424 5040 6433 5037 6435 5034 6435 5026 6444 5021 6448 5015 6451 5013 6453 5000 6456 4993 6484 4989 6504 5002 6509 5000 6514 4988 6522 4983 6524 4980 6527 4978 6533 4978 6539 4983 6546 4982 6567 4984 6577 4988 6586 4985 6591 4988 6600 4986 6608 4990 6612 4995 6609 5000 6610 5002 6622 5001 6632 5005 6639 5002 6644 4996 6650 4996 6661 4990 6670 4979 6673 4978 6675 4976 6672 4973 6673 4966 6672 4957 6674 4953 6681 4949 6676 4934 6677 4931 6679 4929 6695 4932 6705 4931 6717 4938 6730 4949 6746 4947 6753 4944 6757 4945 6761 4949 6774 4944 6785 4933 6789 4934 6801 4926)
+        (7151 6810 7149 6813 7148 6811 7149 6809)
+        (7332 6731 7331 6732 7330 6730 7329 6729 7330 6728 7331 6728)
+        (6274 6684 6273 6685 6271 6684 6272 6681 6274 6681)
+        (7140 6698 7140 6699 7137 6699 7135 6695 7133 6692 7128 6683 7127 6680 7128 6679 7129 6683 7137 6694)
+        (7053 6564 7053 6566 7050 6561 7052 6560)
+        (7004 6548 7003 6551 7002 6550 7001 6547 7003 6546)
+        (7046 6545 7049 6545 7051 6543 7052 6544 7052 6549 7050 6550 7048 6548 7047 6549 7040 6542 7039 6541 7043 6541)
+        (6985 6537 6983 6539 6981 6537 6983 6535)
+        (6755 6529 6761 6534 6768 6533 6773 6536 6786 6539 6786 6541 6763 6541 6760 6540 6748 6536 6747 6535 6748 6535)
+        (6825 6519 6824 6524 6821 6524 6820 6520)
+        (6976 6518 6977 6522 6974 6522 6975 6518)
+        (6922 6520 6921 6523 6920 6522 6919 6519 6921 6518)
+        (6948 6523 6945 6524 6945 6519 6943 6517 6945 6515 6946 6519)
+        (6998 6521 6997 6526 6996 6524 6995 6520 7000 6514 7003 6514 7003 6515)
+        (6976 6511 6974 6513 6973 6508 6975 6506 6976 6507)
+        (6969 6512 6969 6515 6971 6517 6974 6515 6974 6518 6972 6521 6974 6524 6972 6525 6972 6527 6969 6527 6968 6525 6970 6523 6971 6520 6970 6518 6967 6516 6965 6518 6965 6523 6964 6525 6961 6524 6959 6519 6960 6514 6961 6514 6961 6509 6962 6511 6964 6512 6964 6515 6966 6515 6964 6506 6965 6504 6967 6504 6967 6502 6967 6498 6969 6496 6971 6498 6972 6502 6969 6503 6971 6509)
+        (7116 6508 7112 6513 7105 6517 7103 6517 7090 6524 7088 6524 7087 6523 7088 6521 7089 6520 7088 6518 7090 6516 7092 6516 7092 6514 7094 6512 7094 6509 7098 6510 7100 6508 7100 6505 7105 6505 7112 6502 7122 6496 7124 6493 7124 6489 7126 6485 7129 6482 7130 6483 7128 6486 7123 6496 7119 6505)
+        (6569 6480 6569 6482 6566 6483 6565 6485 6560 6483 6560 6482 6560 6481 6564 6481)
+        (7136 6470 7134 6475 7133 6474 7135 6470 7135 6465 7138 6463 7140 6461 7141 6462)
+        (6549 6472 6548 6472 6545 6467 6544 6462 6543 6458 6544 6453 6546 6450 6547 6450 6547 6458 6547 6463 6547 6466)
+        (6585 6448 6583 6450 6581 6445 6579 6440 6580 6440 6582 6442 6584 6446 6583 6447)
+        (7280 6405 7273 6414 7268 6417 7267 6416 7269 6412 7270 6409 7272 6412 7280 6404)
+        (7371 6375 7368 6381 7364 6383 7363 6382 7365 6379 7366 6380 7369 6376 7371 6374 7370 6372 7372 6371)
+      )
+    )
   ))
 
 (define links
@@ -19757,13 +23695,46 @@
     (link-form #:left 'corse #:right 'provence_alpes_cote_d_azur)
     (link-form #:left 'sicilia #:right 'calabria)
     (link-form #:left 'illes_balears #:right 'comunitat_valenciana)
+    (link-form #:left 'mediterranean_sea #:right 'northern_albania)
+    (link-form #:left 'mediterranean_sea #:right 'central_albania)
+    (link-form #:left 'mediterranean_sea #:right 'southern_albania)
+    (link-form #:left 'mediterranean_sea #:right 'bosnia_and_herzegovina)
+    (link-form #:left 'mediterranean_sea #:right 'epirus)
+    (link-form #:left 'mediterranean_sea #:right 'ionian_islands)
+    (link-form #:left 'mediterranean_sea #:right 'western_greece)
+    (link-form #:left 'mediterranean_sea #:right 'central_greece)
+    (link-form #:left 'mediterranean_sea #:right 'peloponnese)
+    (link-form #:left 'mediterranean_sea #:right 'crete)
+    (link-form #:left 'mediterranean_sea #:right 'malta)
+    (link-form #:left 'mediterranean_sea #:right 'monaco)
+    (link-form #:left 'mediterranean_sea #:right 'montenegro)
+    (link-form #:left 'aegean_sea #:right 'attica)
+    (link-form #:left 'aegean_sea #:right 'north_aegean)
+    (link-form #:left 'aegean_sea #:right 'south_aegean)
+    (link-form #:left 'aegean_sea #:right 'crete)
+    (link-form #:left 'aegean_sea #:right 'eastern_macedonia_and_thrace)
+    (link-form #:left 'aegean_sea #:right 'central_macedonia)
+    (link-form #:left 'aegean_sea #:right 'thessaly)
+    (link-form #:left 'aegean_sea #:right 'central_greece)
+    (link-form #:left 'black_sea #:right 'northeast_bulgaria)
+    (link-form #:left 'black_sea #:right 'southeast_bulgaria)
+    (link-form #:left 'black_sea #:right 'southeast_romania)
+    (link-form #:left 'black_sea #:right 'ukraine)
+    (link-form #:left 'north_aegean #:right 'attica)
+    (link-form #:left 'north_aegean #:right 'south_aegean)
+    (link-form #:left 'south_aegean #:right 'attica)
+    (link-form #:left 'south_aegean #:right 'crete)
+    (link-form #:left 'crete #:right 'attica)
+    (link-form #:left 'ionian_islands #:right 'epirus)
+    (link-form #:left 'ionian_islands #:right 'western_greece)
+    (link-form #:left 'malta #:right 'sicilia)
   ))
 
 (cons 'map
   (append
     (list '(name "Europe")
           '(language en)
-          '(size 6680 9340)
+          '(size 8000 9500)
           '(year 2024)
           '(names
              (nl "Europa")

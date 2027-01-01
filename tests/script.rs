@@ -58,9 +58,9 @@ fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
     let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
     check_eq(map.name(), "Europe", "map name")?;
-    check_eq(map.len(), 216, "province count")?;
-    check_eq(map.width(), 6680, "map width")?;
-    check_eq(map.height(), 9340, "map height")?;
+    check_eq(map.len(), 261, "province count")?;
+    check_eq(map.width(), 8000, "map width")?;
+    check_eq(map.height(), 9500, "map height")?;
     check_eq(map.primary_language(), Some("en"), "map primary language")?;
     check_eq(
         map.name_for(&Viewer::default()),
@@ -1135,6 +1135,153 @@ fn run() -> Result<(), String> {
         "early-modern Lisbon country",
     )?;
 
+    // The Balkans, Ukraine and the European microstates carry localised names,
+    // dated data and historical eras too.
+    for (key, endonym, exonym_language, exonym) in [
+        ("central_albania", "Qendër", "de", "Zentralalbanien"),
+        (
+            "southwest_bulgaria",
+            "Югозападен",
+            "fr",
+            "Bulgarie du Sud-Ouest",
+        ),
+        ("attica", "Αττική", "de", "Attika"),
+        ("liechtenstein", "Liechtenstein", "fr", "Liechtenstein"),
+        ("malta", "Malta", "fr", "Malte"),
+        ("montenegro", "Crna Gora", "fr", "Monténégro"),
+        (
+            "north_macedonia",
+            "Северна Македонија",
+            "fr",
+            "Macédoine du Nord",
+        ),
+        ("bucharest_ilfov", "București-Ilfov", "de", "Bukarest-Ilfov"),
+        ("belgrade", "Београд", "fr", "Belgrade"),
+        ("andorra", "Andorra", "fr", "Andorre"),
+        (
+            "bosnia_and_herzegovina",
+            "Bosna i Hercegovina",
+            "sr",
+            "Босна и Херцеговина",
+        ),
+        ("monaco", "Monaco", "it", "Monaco"),
+        (
+            "vatican_city",
+            "Città del Vaticano",
+            "la",
+            "Civitas Vaticana",
+        ),
+        ("ukraine", "Україна", "ru", "Украина"),
+    ] {
+        check_eq(
+            map.province_endonym(key),
+            Some(endonym),
+            &format!("{key} endonym"),
+        )?;
+        check_eq(
+            map.province_exonym(key, exonym_language),
+            Some(exonym),
+            &format!("{key} exonym"),
+        )?;
+    }
+    check_eq(
+        map.province_name_in("kosovo", "sr"),
+        Some("Косово"),
+        "Kosovo Serbian name",
+    )?;
+    check_eq(
+        map.province_name_in("san_marino", "it"),
+        Some("San Marino"),
+        "San Marino Italian name",
+    )?;
+    for (key, property, value) in [
+        ("central_albania", "nuts2021", "AL02"),
+        ("belgrade", "nuts2021", "RS11"),
+        ("attica", "nuts2021", "EL30"),
+        ("bucharest_ilfov", "nuts2021", "RO32"),
+        ("andorra", "iso3166", "AD"),
+        ("bosnia_and_herzegovina", "iso3166", "BA"),
+        ("kosovo", "iso3166", "XK"),
+        ("monaco", "iso3166", "MC"),
+        ("san_marino", "iso3166", "SM"),
+        ("vatican_city", "iso3166", "VA"),
+        ("ukraine", "iso3166", "UA"),
+    ] {
+        let data = map
+            .province_data(key)
+            .ok_or_else(|| format!("{key} has no province data"))?;
+        check_eq(
+            data.property(property),
+            Some(value),
+            &format!("{key} {property} property"),
+        )?;
+    }
+    let modern_andorra = map
+        .province_data("andorra")
+        .ok_or_else(|| "andorra has no data".to_owned())?;
+    check_eq(
+        modern_andorra.country.as_deref(),
+        Some("andorra"),
+        "modern Andorra country",
+    )?;
+    check_eq(
+        modern_andorra.divisions[0].local_kind.as_deref(),
+        Some("parroquia"),
+        "Andorra parish local kind",
+    )?;
+    check_eq(
+        modern_andorra.divisions[0].role.as_deref(),
+        Some("national-capital"),
+        "Andorra la Vella role",
+    )?;
+    let modern_ukraine = map
+        .province_data("ukraine")
+        .ok_or_else(|| "ukraine has no data".to_owned())?;
+    check_eq(
+        modern_ukraine.inhabitants,
+        Some(37_000_000),
+        "modern Ukraine inhabitants",
+    )?;
+    check_eq(
+        modern_ukraine.divisions[0].name.as_str(),
+        "Київ",
+        "modern Kyiv division",
+    )?;
+    check_eq(
+        modern_ukraine.divisions[0].local_kind.as_deref(),
+        Some("misto"),
+        "Ukrainian city local kind",
+    )?;
+    for (key, year, country) in [
+        ("andorra", 100, "iberia"),
+        ("andorra", 1200, "county_of_urgell"),
+        ("belgrade", 1200, "serbian_empire"),
+        ("belgrade", 1700, "ottoman_empire"),
+        ("attica", 100, "ancient_greece"),
+        ("attica", 1200, "byzantine_empire"),
+        ("attica", 1700, "ottoman_empire"),
+        ("southwest_bulgaria", 1200, "second_bulgarian_empire"),
+        ("bucharest_ilfov", 100, "dacia"),
+        ("bucharest_ilfov", 1200, "principality_of_wallachia"),
+        ("kosovo", 1200, "serbian_empire"),
+        ("kosovo", 1700, "ottoman_empire"),
+        ("malta", 1700, "order_of_saint_john"),
+        ("san_marino", 1700, "republic_of_san_marino"),
+        ("vatican_city", 1200, "papal_states"),
+        ("ukraine", 100, "scythia"),
+        ("ukraine", 1200, "kyivan_rus"),
+        ("ukraine", 1700, "cossack_hetmanate"),
+    ] {
+        let era = map
+            .province_data_at(key, year)
+            .ok_or_else(|| format!("{key} has no data at year {year}"))?;
+        check_eq(
+            era.country.as_deref(),
+            Some(country),
+            &format!("{key} country at year {year}"),
+        )?;
+    }
+
     let neighbours = |key: &str| -> Result<Vec<String>, String> {
         let id = province(&map, key)?;
         let province = map
@@ -1148,11 +1295,12 @@ fn run() -> Result<(), String> {
     };
 
     // Lock the whole neighbour graph: shared-edge land borders between all
-    // 208 land provinces, links across straits and sea zones (including the
-    // island crossings to Corsica, Sardinia, Sicily, the Balearic Islands and
-    // Zealand's crossing to Scania), enclave holes (Brussels, Antwerp, Berlin,
-    // Bremen, Budapest and the Polish NUTS holes) and the shared seams of the
-    // eight sea zones.
+    // 253 land provinces, links across straits and sea zones (including the
+    // island crossings to Corsica, Sardinia, Sicily, the Balearic Islands,
+    // Malta, Crete and the Aegean and Ionian islands, and Zealand's crossing
+    // to Scania), enclave holes (Brussels, Antwerp, Berlin, Bremen, Budapest,
+    // San Marino, the Vatican and the Polish NUTS holes) and the shared seams
+    // of the eight sea zones.
     let topology: &[(&str, &[&str])] = &[
         (
             "atlantic_sea",
@@ -1251,7 +1399,17 @@ fn run() -> Result<(), String> {
                 "pohjois_ja_ita_suomi",
             ],
         ),
-        ("black_sea", &["aegean_sea", "barents_sea"]),
+        (
+            "black_sea",
+            &[
+                "aegean_sea",
+                "barents_sea",
+                "northeast_bulgaria",
+                "southeast_bulgaria",
+                "southeast_romania",
+                "ukraine",
+            ],
+        ),
         (
             "mediterranean_sea",
             &[
@@ -1260,31 +1418,58 @@ fn run() -> Result<(), String> {
                 "andalucia",
                 "atlantic_sea",
                 "basilicata",
+                "bosnia_and_herzegovina",
                 "calabria",
                 "campania",
                 "cataluna",
+                "central_albania",
+                "central_greece",
                 "comunitat_valenciana",
                 "corse",
+                "crete",
                 "emilia_romagna",
+                "epirus",
                 "friuli_venezia_giulia",
                 "illes_balears",
+                "ionian_islands",
                 "jadranska_hrvatska",
                 "languedoc_roussillon",
                 "lazio",
                 "liguria",
+                "malta",
                 "marche",
                 "molise",
+                "monaco",
+                "montenegro",
+                "northern_albania",
+                "peloponnese",
                 "provence_alpes_cote_d_azur",
                 "puglia",
                 "region_de_murcia",
                 "sardegna",
                 "sicilia",
+                "southern_albania",
                 "toscana",
                 "veneto",
+                "western_greece",
                 "zahodna_slovenija",
             ],
         ),
-        ("aegean_sea", &["black_sea", "mediterranean_sea"]),
+        (
+            "aegean_sea",
+            &[
+                "attica",
+                "black_sea",
+                "central_greece",
+                "central_macedonia",
+                "crete",
+                "eastern_macedonia_and_thrace",
+                "mediterranean_sea",
+                "north_aegean",
+                "south_aegean",
+                "thessaly",
+            ],
+        ),
         (
             "groningen",
             &["drenthe", "friesland", "north_sea", "weser_ems"],
@@ -1973,7 +2158,13 @@ fn run() -> Result<(), String> {
         ),
         (
             "lublin",
-            &["holy_cross", "mazovia", "podlasie", "subcarpathia"],
+            &[
+                "holy_cross",
+                "mazovia",
+                "podlasie",
+                "subcarpathia",
+                "ukraine",
+            ],
         ),
         (
             "lower_silesia",
@@ -2035,6 +2226,7 @@ fn run() -> Result<(), String> {
                 "holy_cross",
                 "lesser_poland",
                 "lublin",
+                "ukraine",
                 "vychodne_slovensko",
             ],
         ),
@@ -2206,6 +2398,7 @@ fn run() -> Result<(), String> {
         (
             "languedoc_roussillon",
             &[
+                "andorra",
                 "auvergne",
                 "cataluna",
                 "mediterranean_sea",
@@ -2217,6 +2410,7 @@ fn run() -> Result<(), String> {
         (
             "midi_pyrenees",
             &[
+                "andorra",
                 "aquitaine",
                 "aragon",
                 "auvergne",
@@ -2256,6 +2450,7 @@ fn run() -> Result<(), String> {
                 "languedoc_roussillon",
                 "liguria",
                 "mediterranean_sea",
+                "monaco",
                 "piemonte",
                 "rhone_alpes",
             ],
@@ -2314,6 +2509,7 @@ fn run() -> Result<(), String> {
             &[
                 "bolzano",
                 "freiburg",
+                "liechtenstein",
                 "lombardia",
                 "ticino",
                 "tirol",
@@ -2426,7 +2622,10 @@ fn run() -> Result<(), String> {
                 "vorarlberg",
             ],
         ),
-        ("vorarlberg", &["ostschweiz", "swabia", "tirol"]),
+        (
+            "vorarlberg",
+            &["liechtenstein", "ostschweiz", "swabia", "tirol"],
+        ),
         ("praha", &["stredni_cechy"]),
         (
             "stredni_cechy",
@@ -2543,6 +2742,7 @@ fn run() -> Result<(), String> {
                 "lesser_poland",
                 "stredne_slovensko",
                 "subcarpathia",
+                "ukraine",
             ],
         ),
         ("budapest", &["pest"]),
@@ -2604,7 +2804,9 @@ fn run() -> Result<(), String> {
             &[
                 "del_alfold",
                 "eszak_magyarorszag",
+                "northwest_romania",
                 "pest",
+                "ukraine",
                 "vychodne_slovensko",
             ],
         ),
@@ -2614,8 +2816,11 @@ fn run() -> Result<(), String> {
                 "del_dunantul",
                 "eszak_alfold",
                 "kozep_dunantul",
+                "northwest_romania",
                 "panonska_hrvatska",
                 "pest",
+                "vojvodina",
+                "west_romania",
             ],
         ),
         (
@@ -2655,17 +2860,21 @@ fn run() -> Result<(), String> {
         (
             "panonska_hrvatska",
             &[
+                "bosnia_and_herzegovina",
                 "del_alfold",
                 "del_dunantul",
                 "jadranska_hrvatska",
                 "sjeverna_hrvatska",
+                "vojvodina",
                 "vzhodna_slovenija",
             ],
         ),
         (
             "jadranska_hrvatska",
             &[
+                "bosnia_and_herzegovina",
                 "mediterranean_sea",
+                "montenegro",
                 "panonska_hrvatska",
                 "vzhodna_slovenija",
                 "zahodna_slovenija",
@@ -2752,6 +2961,7 @@ fn run() -> Result<(), String> {
                 "marche",
                 "mediterranean_sea",
                 "piemonte",
+                "san_marino",
                 "toscana",
                 "veneto",
             ],
@@ -2775,6 +2985,7 @@ fn run() -> Result<(), String> {
                 "emilia_romagna",
                 "lazio",
                 "mediterranean_sea",
+                "san_marino",
                 "toscana",
                 "umbria",
             ],
@@ -2789,6 +3000,7 @@ fn run() -> Result<(), String> {
                 "molise",
                 "toscana",
                 "umbria",
+                "vatican_city",
             ],
         ),
         (
@@ -2824,7 +3036,7 @@ fn run() -> Result<(), String> {
             &["calabria", "campania", "mediterranean_sea", "puglia"],
         ),
         ("calabria", &["basilicata", "mediterranean_sea", "sicilia"]),
-        ("sicilia", &["calabria", "mediterranean_sea"]),
+        ("sicilia", &["calabria", "malta", "mediterranean_sea"]),
         ("sardegna", &["corse", "mediterranean_sea"]),
         (
             "galicia",
@@ -2912,6 +3124,7 @@ fn run() -> Result<(), String> {
         (
             "cataluna",
             &[
+                "andorra",
                 "aragon",
                 "comunitat_valenciana",
                 "languedoc_roussillon",
@@ -3128,6 +3341,388 @@ fn run() -> Result<(), String> {
                 "lansi_suomi",
                 "nord_norge",
                 "ovre_norrland",
+            ],
+        ),
+        (
+            "northern_albania",
+            &[
+                "central_albania",
+                "kosovo",
+                "mediterranean_sea",
+                "montenegro",
+                "north_macedonia",
+            ],
+        ),
+        (
+            "central_albania",
+            &[
+                "mediterranean_sea",
+                "north_macedonia",
+                "northern_albania",
+                "southern_albania",
+            ],
+        ),
+        (
+            "southern_albania",
+            &[
+                "central_albania",
+                "epirus",
+                "mediterranean_sea",
+                "north_macedonia",
+                "western_macedonia",
+            ],
+        ),
+        (
+            "northwest_bulgaria",
+            &[
+                "north_central_bulgaria",
+                "south_central_bulgaria",
+                "south_muntenia",
+                "southeast_bulgaria",
+                "southern_and_eastern_serbia",
+                "southwest_bulgaria",
+                "southwest_oltenia",
+            ],
+        ),
+        (
+            "north_central_bulgaria",
+            &[
+                "northeast_bulgaria",
+                "northwest_bulgaria",
+                "south_muntenia",
+                "southeast_bulgaria",
+                "southeast_romania",
+            ],
+        ),
+        (
+            "northeast_bulgaria",
+            &[
+                "black_sea",
+                "north_central_bulgaria",
+                "southeast_bulgaria",
+                "southeast_romania",
+            ],
+        ),
+        (
+            "southeast_bulgaria",
+            &[
+                "black_sea",
+                "north_central_bulgaria",
+                "northeast_bulgaria",
+                "northwest_bulgaria",
+                "south_central_bulgaria",
+            ],
+        ),
+        (
+            "southwest_bulgaria",
+            &[
+                "central_macedonia",
+                "eastern_macedonia_and_thrace",
+                "north_macedonia",
+                "northwest_bulgaria",
+                "south_central_bulgaria",
+                "southern_and_eastern_serbia",
+            ],
+        ),
+        (
+            "south_central_bulgaria",
+            &[
+                "eastern_macedonia_and_thrace",
+                "northwest_bulgaria",
+                "southeast_bulgaria",
+                "southwest_bulgaria",
+            ],
+        ),
+        (
+            "attica",
+            &[
+                "aegean_sea",
+                "central_greece",
+                "crete",
+                "north_aegean",
+                "peloponnese",
+                "south_aegean",
+            ],
+        ),
+        ("north_aegean", &["aegean_sea", "attica", "south_aegean"]),
+        (
+            "south_aegean",
+            &["aegean_sea", "attica", "crete", "north_aegean"],
+        ),
+        (
+            "crete",
+            &["aegean_sea", "attica", "mediterranean_sea", "south_aegean"],
+        ),
+        (
+            "eastern_macedonia_and_thrace",
+            &[
+                "aegean_sea",
+                "central_macedonia",
+                "south_central_bulgaria",
+                "southwest_bulgaria",
+            ],
+        ),
+        (
+            "central_macedonia",
+            &[
+                "aegean_sea",
+                "eastern_macedonia_and_thrace",
+                "north_macedonia",
+                "southwest_bulgaria",
+                "thessaly",
+                "western_macedonia",
+            ],
+        ),
+        (
+            "western_macedonia",
+            &[
+                "central_macedonia",
+                "epirus",
+                "north_macedonia",
+                "southern_albania",
+                "thessaly",
+            ],
+        ),
+        (
+            "epirus",
+            &[
+                "ionian_islands",
+                "mediterranean_sea",
+                "southern_albania",
+                "thessaly",
+                "western_greece",
+                "western_macedonia",
+            ],
+        ),
+        (
+            "thessaly",
+            &[
+                "aegean_sea",
+                "central_greece",
+                "central_macedonia",
+                "epirus",
+                "western_greece",
+                "western_macedonia",
+            ],
+        ),
+        (
+            "ionian_islands",
+            &["epirus", "mediterranean_sea", "western_greece"],
+        ),
+        (
+            "western_greece",
+            &[
+                "central_greece",
+                "epirus",
+                "ionian_islands",
+                "mediterranean_sea",
+                "peloponnese",
+                "thessaly",
+            ],
+        ),
+        (
+            "central_greece",
+            &[
+                "aegean_sea",
+                "attica",
+                "mediterranean_sea",
+                "thessaly",
+                "western_greece",
+            ],
+        ),
+        (
+            "peloponnese",
+            &["attica", "mediterranean_sea", "western_greece"],
+        ),
+        ("liechtenstein", &["ostschweiz", "vorarlberg"]),
+        ("malta", &["mediterranean_sea", "sicilia"]),
+        (
+            "montenegro",
+            &[
+                "bosnia_and_herzegovina",
+                "jadranska_hrvatska",
+                "kosovo",
+                "mediterranean_sea",
+                "northern_albania",
+                "sumadija_and_western_serbia",
+            ],
+        ),
+        (
+            "north_macedonia",
+            &[
+                "central_albania",
+                "central_macedonia",
+                "kosovo",
+                "northern_albania",
+                "southern_albania",
+                "southern_and_eastern_serbia",
+                "southwest_bulgaria",
+                "western_macedonia",
+            ],
+        ),
+        (
+            "northwest_romania",
+            &[
+                "centre_romania",
+                "del_alfold",
+                "eszak_alfold",
+                "northeast_romania",
+                "ukraine",
+                "west_romania",
+            ],
+        ),
+        (
+            "centre_romania",
+            &[
+                "northeast_romania",
+                "northwest_romania",
+                "south_muntenia",
+                "southeast_romania",
+                "southwest_oltenia",
+                "west_romania",
+            ],
+        ),
+        (
+            "northeast_romania",
+            &[
+                "centre_romania",
+                "northwest_romania",
+                "southeast_romania",
+                "ukraine",
+            ],
+        ),
+        (
+            "southeast_romania",
+            &[
+                "black_sea",
+                "centre_romania",
+                "north_central_bulgaria",
+                "northeast_bulgaria",
+                "northeast_romania",
+                "south_muntenia",
+                "ukraine",
+            ],
+        ),
+        (
+            "south_muntenia",
+            &[
+                "bucharest_ilfov",
+                "centre_romania",
+                "north_central_bulgaria",
+                "northwest_bulgaria",
+                "southeast_romania",
+                "southwest_oltenia",
+            ],
+        ),
+        ("bucharest_ilfov", &["south_muntenia"]),
+        (
+            "southwest_oltenia",
+            &[
+                "centre_romania",
+                "northwest_bulgaria",
+                "south_muntenia",
+                "southern_and_eastern_serbia",
+                "west_romania",
+            ],
+        ),
+        (
+            "west_romania",
+            &[
+                "centre_romania",
+                "del_alfold",
+                "northwest_romania",
+                "southern_and_eastern_serbia",
+                "southwest_oltenia",
+                "vojvodina",
+            ],
+        ),
+        (
+            "belgrade",
+            &[
+                "southern_and_eastern_serbia",
+                "sumadija_and_western_serbia",
+                "vojvodina",
+            ],
+        ),
+        (
+            "vojvodina",
+            &[
+                "belgrade",
+                "bosnia_and_herzegovina",
+                "del_alfold",
+                "panonska_hrvatska",
+                "southern_and_eastern_serbia",
+                "sumadija_and_western_serbia",
+                "west_romania",
+            ],
+        ),
+        (
+            "sumadija_and_western_serbia",
+            &[
+                "belgrade",
+                "bosnia_and_herzegovina",
+                "kosovo",
+                "montenegro",
+                "southern_and_eastern_serbia",
+                "vojvodina",
+            ],
+        ),
+        (
+            "southern_and_eastern_serbia",
+            &[
+                "belgrade",
+                "kosovo",
+                "north_macedonia",
+                "northwest_bulgaria",
+                "southwest_bulgaria",
+                "southwest_oltenia",
+                "sumadija_and_western_serbia",
+                "vojvodina",
+                "west_romania",
+            ],
+        ),
+        (
+            "andorra",
+            &["cataluna", "languedoc_roussillon", "midi_pyrenees"],
+        ),
+        (
+            "bosnia_and_herzegovina",
+            &[
+                "jadranska_hrvatska",
+                "mediterranean_sea",
+                "montenegro",
+                "panonska_hrvatska",
+                "sumadija_and_western_serbia",
+                "vojvodina",
+            ],
+        ),
+        (
+            "kosovo",
+            &[
+                "montenegro",
+                "north_macedonia",
+                "northern_albania",
+                "southern_and_eastern_serbia",
+                "sumadija_and_western_serbia",
+            ],
+        ),
+        (
+            "monaco",
+            &["mediterranean_sea", "provence_alpes_cote_d_azur"],
+        ),
+        ("san_marino", &["emilia_romagna", "marche"]),
+        ("vatican_city", &["lazio"]),
+        (
+            "ukraine",
+            &[
+                "black_sea",
+                "eszak_alfold",
+                "lublin",
+                "northeast_romania",
+                "northwest_romania",
+                "southeast_romania",
+                "subcarpathia",
+                "vychodne_slovensko",
             ],
         ),
     ];
@@ -3364,6 +3959,51 @@ fn run() -> Result<(), String> {
         ("lansi_suomi", 91),
         ("etela_suomi", 216),
         ("pohjois_ja_ita_suomi", 60),
+        ("northern_albania", 1),
+        ("central_albania", 1),
+        ("southern_albania", 2),
+        ("northwest_bulgaria", 1),
+        ("north_central_bulgaria", 1),
+        ("northeast_bulgaria", 2),
+        ("southeast_bulgaria", 3),
+        ("southwest_bulgaria", 1),
+        ("south_central_bulgaria", 1),
+        ("attica", 22),
+        ("north_aegean", 17),
+        ("south_aegean", 97),
+        ("crete", 14),
+        ("eastern_macedonia_and_thrace", 4),
+        ("central_macedonia", 3),
+        ("western_macedonia", 1),
+        ("epirus", 2),
+        ("thessaly", 15),
+        ("ionian_islands", 26),
+        ("western_greece", 2),
+        ("central_greece", 13),
+        ("peloponnese", 11),
+        ("liechtenstein", 1),
+        ("malta", 3),
+        ("montenegro", 1),
+        ("north_macedonia", 1),
+        ("northwest_romania", 1),
+        ("centre_romania", 1),
+        ("northeast_romania", 1),
+        ("southeast_romania", 3),
+        ("south_muntenia", 2),
+        ("bucharest_ilfov", 1),
+        ("southwest_oltenia", 1),
+        ("west_romania", 2),
+        ("belgrade", 1),
+        ("vojvodina", 1),
+        ("sumadija_and_western_serbia", 1),
+        ("southern_and_eastern_serbia", 1),
+        ("andorra", 1),
+        ("bosnia_and_herzegovina", 1),
+        ("kosovo", 1),
+        ("monaco", 1),
+        ("san_marino", 1),
+        ("vatican_city", 1),
+        ("ukraine", 24),
     ] {
         check_eq(
             ring_count(key),
@@ -3462,6 +4102,10 @@ fn run() -> Result<(), String> {
         ("warsaw_capital", 1),
         ("mazovia", 2),
         ("lesser_poland", 1),
+        ("northwest_bulgaria", 1),
+        ("north_central_bulgaria", 1),
+        ("south_muntenia", 1),
+        ("southwest_oltenia", 2),
     ] {
         check_eq(
             hole_count(key),
@@ -3632,7 +4276,7 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 216 (province-count))
+  (unless (= 261 (province-count))
     (error "wrong province count"))
   (unless (string=? "en" (map-language))
     (error "wrong map language"))
@@ -4070,15 +4714,16 @@ fn run() -> Result<(), String> {
 
     // Later ticks fill the spaces between the fifteen realms: the Dutch and
     // German lands, Luxembourg, France, the Alps, Italy, the Balkans,
-    // Scandinavia, Iberia and Finland.  The full twenty-six tick run claims
-    // every land province and leaves the sea alone.
+    // Scandinavia, Iberia, Finland, the Balkans, Ukraine and the microstates.
+    // The full thirty-two tick run claims every land province and leaves the
+    // sea alone.
     let mut finished = expanded.clone();
-    for tick in 5..=26 {
+    for tick in 5..=32 {
         engine
             .run_tick(&mut finished, tick)
             .map_err(|error| format!("tick {tick} failed: {error}"))?;
     }
-    check_eq(finished.owned_count(), 208, "owned provinces after tick 26")?;
+    check_eq(finished.owned_count(), 253, "owned provinces after tick 32")?;
     check_eq(finished.owner_key(north_sea_id), None, "sea stays unowned")?;
     // Each realm ends where its neighbours left room: Denmark keeps its
     // islands, Prussia holds Berlin, Bavaria keeps Upper Bavaria, Poland holds
@@ -4161,7 +4806,7 @@ fn run() -> Result<(), String> {
 
     let save = save_text(&campaign);
     check(
-        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 6680 9340\nprovinces 216\ntick 2\n"),
+        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8000 9500\nprovinces 261\ntick 2\n"),
         "unexpected save header",
     )?;
     check(
@@ -4236,8 +4881,8 @@ fn run() -> Result<(), String> {
         "limburg owner after the resumed tick",
     )?;
 
-    // Render at 480x270: the 6680x9340 map is letterboxed left and right at
-    // scale 270/9340.
+    // Render at 480x270: the 8000x9500 map is letterboxed left and right at
+    // scale 270/9500.
     let frame = render_software(&campaign, 480, 270, MapMode::Political)
         .map_err(|error| error.to_string())?;
     let pixel_of = |id: ProvinceId| -> Result<(u32, u32), String> {
@@ -4284,9 +4929,9 @@ fn run() -> Result<(), String> {
         Some(Rgb::new(0x3f, 0x7f, 0xd1)),
         "groningen colour",
     )?;
-    // Texel's ring shifts with the map: pixel (211,137) samples the island.
+    // Texel's ring shifts with the map: pixel (193,134) samples the island.
     check_eq(
-        frame.province_at(211, 137),
+        frame.province_at(193, 134),
         Some(noord_holland_id),
         "picking Texel as part of Noord-Holland",
     )?;
@@ -4403,12 +5048,12 @@ fn run() -> Result<(), String> {
     let water_frame = render_software(&campaign, 1336, 1868, MapMode::Political)
         .map_err(|error| error.to_string())?;
     for (label, x, y) in [
-        ("the Markermeer", 485, 974),
-        ("the IJsselmeer", 490, 959),
-        ("Vänern", 734, 650),
-        ("Lake Balaton", 887, 1257),
-        ("Lake Geneva", 525, 1287),
-        ("Lake Saimaa", 1214, 528),
+        ("the Markermeer", 405, 954),
+        ("the IJsselmeer", 409, 942),
+        ("Vänern", 613, 684),
+        ("Lake Balaton", 741, 1190),
+        ("Lake Geneva", 438, 1215),
+        ("Lake Saimaa", 1014, 582),
     ] {
         let picked = water_frame.province_at(x, y).map(|id| {
             let province = campaign.map().province(id).unwrap();

@@ -1,10 +1,12 @@
 ;;; build_demo_map.scm -- build examples/demo/map.scm, the Europe demo map.
 ;;;
-;;; Reads tools/nuts2-2021-level2.geojson, the bundled six-country subset of the
+;;; Reads tools/nuts2-2021-level2.geojson, the bundled 29-country subset of the
 ;;; Eurostat GISCO NUTS 2021 level-2 regions (1:3 million, EPSG:4326), and
-;;; combines it with the Dutch, Belgian, Luxembourg, Danish, German and Polish
-;;; metadata defined below.  The output is deterministic: running this script
-;;; rewrites examples/demo/map.scm with the same bytes.
+;;; tools/extra-regions.geojson, the GISCO Countries 2020 outlines for Andorra,
+;;; Bosnia and Herzegovina, Monaco, San Marino, Ukraine and Vatican City, and
+;;; combines them with the province metadata defined below.  Kosovo's ring is
+;;; derived from its NUTS 2021 neighbours.  The output is deterministic:
+;;; running this script rewrites examples/demo/map.scm with the same bytes.
 ;;;
 ;;; Only GNU Guile 3 and its bundled modules are needed.  See
 ;;; docs/contributing.org for the rebuild recipe and the data source.
@@ -21,8 +23,8 @@
 ;;; --- metadata constructors ---
 ;;;
 ;;; Province metadata is an association list, so every field keeps its name:
-;;; key, nuts, name, kind, own-languages, names, country, culture, religion,
-;;; inhabitants, divisions, history, polygons and holes.  Sea zones carry only
+;;; key, nuts, region, name, kind, own-languages, names, country, culture,
+;;; religion, inhabitants, divisions, history, polygons and holes.  Sea zones carry only
 ;;; the map-level fields.  Divisions and eras are association lists too.
 
 (define (ref meta key)
@@ -69,13 +71,14 @@
         (cons 'inhabitants inhabitants)
         (cons 'division division)))
 
-(define* (make-province #:key key (nuts #f) (name #f) (kind 'land)
+(define* (make-province #:key key (nuts #f) (region #f) (name #f) (kind 'land)
                         (own-languages '()) (names '())
                         (country #f) (culture #f) (religion #f) (inhabitants #f)
                         (divisions '()) (history '())
                         (polygons '()) (holes '()))
   (list (cons 'key key)
         (cons 'nuts nuts)
+        (cons 'region region)
         (cons 'name name)
         (cons 'kind kind)
         (cons 'own-languages own-languages)
@@ -91,12 +94,13 @@
 
 ;; The 0.7.0 map used raw projection coordinates with
 ;; x = lon*255*cos(52.15)-107.174, y = 13703.745 - lat*255, rounded.
-;; Shift for the Europe canvas (6680 x 9340), which spans longitude -10.3 to
-;; 32.6 and latitude 35.0 to 71.7.
+;; Shift for the Europe canvas (8000 x 9500), which spans longitude -10.3 to
+;; 40.6 and latitude 34.4 to 71.7 so it reaches Ukraine in the east and
+;; Crete in the south.
 (define dx 1720)
 (define dy 4570)
-(define map-width 6680)
-(define map-height 9340)
+(define map-width 8000)
+(define map-height 9500)
 
 ;; --- Dutch and Belgian metadata carried over from the 0.7.0 map ---
 ;;
@@ -3456,6 +3460,503 @@
                  (list 'kingdom_of_sweden 'finnish 'catholic 'duchy 'hertigdome "Duchy of Finland")
                  (list 'kingdom_of_sweden 'finnish 'lutheran 'duchy 'hertigdome "Duchy of Finland")))
 
+;; --- the Balkans, Ukraine and the European microstates ---
+;;
+;; The Balkan countries that NUTS 2021 covers use their level-2 regions
+;; (Albania, Bulgaria, Greece, Montenegro, North Macedonia, Romania and
+;; Serbia); each keeps a country-wide antiquity, medieval and early-modern
+;; tuple with region refinements where the history differs.  Bosnia and
+;; Herzegovina, Kosovo, Ukraine and the microstates are single provinces.
+
+(define (region-history nuts-id pop antiquity medieval early)
+  (build-history pop
+                 (table-ref-or antiquity nuts-id (cdr (assq 'default antiquity)))
+                 (table-ref-or medieval nuts-id (cdr (assq 'default medieval)))
+                 (table-ref-or early nuts-id (cdr (assq 'default early)))))
+
+;; --- Albania ---
+
+(define al-provinces
+  (list
+    (list "AL01" 'northern_albania "Northern Albania" 700000 '(sq) "Veri"
+          '((de . "Nordalbanien") (fr . "Albanie du Nord")))
+    (list "AL02" 'central_albania "Central Albania" 1200000 '(sq) "Qendër"
+          '((de . "Zentralalbanien") (fr . "Albanie centrale")))
+    (list "AL03" 'southern_albania "Southern Albania" 900000 '(sq) "Jug"
+          '((de . "Südalbanien") (fr . "Albanie du Sud")))))
+
+(define al-cities
+  (list
+    (cons "AL01"
+      (list (city 'bashki "Shkodër" 135000 'regional-capital)
+            (city 'bashki "Kukës" 16000 'city)
+            (city 'bashki "Lezhë" 15000 'city)
+            (city 'bashki "Pukë" 3000 'city)))
+    (cons "AL02"
+      (list (city 'bashki "Tiranë" 420000 'national-capital)
+            (city 'bashki "Durrës" 175000 'city)
+            (city 'bashki "Elbasan" 78000 'city)
+            (city 'bashki "Berat" 36000 'city)))
+    (cons "AL03"
+      (list (city 'bashki "Vlorë" 90000 'regional-capital)
+            (city 'bashki "Korçë" 75000 'city)
+            (city 'bashki "Gjirokastër" 35000 'city)
+            (city 'bashki "Sarandë" 17000 'city)))))
+
+(define al-antiquity
+  (list (cons 'default (list 'illyria 'illyrian 'pagan 'tribe 'fis "Illyrians"))))
+
+(define al-medieval
+  (list (cons 'default (list 'principality_of_arbanon 'albanian 'catholic 'principality 'principata "Principality of Arbanon"))))
+
+(define al-early
+  (list (cons 'default (list 'ottoman_empire 'albanian 'muslim 'sanjak 'sanxhak "Sanjak of Albania"))))
+
+(define (albanian-history nuts-id pop)
+  (region-history nuts-id pop al-antiquity al-medieval al-early))
+
+;; --- Bulgaria ---
+
+(define bg-provinces
+  (list
+    (list "BG31" 'northwest_bulgaria "Northwest Bulgaria" 720000 '(bg) "Северозападен"
+          '((de . "Nordwestbulgarien") (fr . "Bulgarie du Nord-Ouest")))
+    (list "BG32" 'north_central_bulgaria "North Central Bulgaria" 780000 '(bg) "Северен централен"
+          '((de . "Nordmittelbulgarien") (fr . "Bulgarie du Centre-Nord")))
+    (list "BG33" 'northeast_bulgaria "Northeast Bulgaria" 980000 '(bg) "Североизточен"
+          '((de . "Nordostbulgarien") (fr . "Bulgarie du Nord-Est")))
+    (list "BG34" 'southeast_bulgaria "Southeast Bulgaria" 1050000 '(bg) "Югоизточен"
+          '((de . "Südostbulgarien") (fr . "Bulgarie du Sud-Est")))
+    (list "BG41" 'southwest_bulgaria "Southwest Bulgaria" 1950000 '(bg) "Югозападен"
+          '((de . "Südwestbulgarien") (fr . "Bulgarie du Sud-Ouest")))
+    (list "BG42" 'south_central_bulgaria "South Central Bulgaria" 1400000 '(bg) "Южен централен"
+          '((de . "Südzentralbulgarien") (fr . "Bulgarie du Centre-Sud")))))
+
+(define bg-cities
+  (list
+    (cons "BG31"
+      (list (city 'obshtina "Vratsa" 60000 'regional-capital)
+            (city 'obshtina "Pleven" 100000 'city)
+            (city 'obshtina "Montana" 40000 'city)
+            (city 'obshtina "Vidin" 35000 'city)))
+    (cons "BG32"
+      (list (city 'obshtina "Ruse" 145000 'regional-capital)
+            (city 'obshtina "Veliko Tarnovo" 70000 'city)
+            (city 'obshtina "Gabrovo" 55000 'city)
+            (city 'obshtina "Razgrad" 35000 'city)))
+    (cons "BG33"
+      (list (city 'obshtina "Varna" 335000 'regional-capital)
+            (city 'obshtina "Dobrich" 85000 'city)
+            (city 'obshtina "Shumen" 75000 'city)
+            (city 'obshtina "Targovishte" 35000 'city)))
+    (cons "BG34"
+      (list (city 'obshtina "Burgas" 200000 'regional-capital)
+            (city 'obshtina "Sliven" 90000 'city)
+            (city 'obshtina "Yambol" 70000 'city)
+            (city 'obshtina "Stara Zagora" 150000 'city)))
+    (cons "BG41"
+      (list (city 'obshtina "Sofia" 1250000 'national-capital)
+            (city 'obshtina "Pernik" 70000 'city)
+            (city 'obshtina "Blagoevgrad" 70000 'city)
+            (city 'obshtina "Bansko" 9000 'city)))
+    (cons "BG42"
+      (list (city 'obshtina "Plovdiv" 340000 'regional-capital)
+            (city 'obshtina "Haskovo" 75000 'city)
+            (city 'obshtina "Kardzhali" 60000 'city)
+            (city 'obshtina "Smolyan" 30000 'city)))))
+
+(define bg-antiquity
+  (list (cons 'default (list 'thrace 'thracian 'pagan 'tribe 'tribe "Thracians"))))
+
+(define bg-medieval
+  (list (cons 'default (list 'second_bulgarian_empire 'bulgarian 'orthodox 'tsardom 'tsarstvo "Second Bulgarian Empire"))))
+
+(define bg-early
+  (list (cons 'default (list 'ottoman_empire 'bulgarian 'muslim 'sanjak 'sanxhak "Sanjak of Sofia"))))
+
+(define (bulgarian-history nuts-id pop)
+  (region-history nuts-id pop bg-antiquity bg-medieval bg-early))
+
+;; --- Greece ---
+
+(define el-provinces
+  (list
+    (list "EL30" 'attica "Attica" 3700000 '(el) "Αττική"
+          '((de . "Attika") (fr . "Attique")))
+    (list "EL41" 'north_aegean "North Aegean" 500000 '(el) "Βόρειο Αιγαίο"
+          '((de . "Nordägäis") (fr . "Égée-Septentrionale")))
+    (list "EL42" 'south_aegean "South Aegean" 600000 '(el) "Νότιο Αιγαίο"
+          '((de . "Südägäis") (fr . "Égée-Méridionale")))
+    (list "EL43" 'crete "Crete" 620000 '(el) "Κρήτη"
+          '((de . "Kreta") (fr . "Crète")))
+    (list "EL51" 'eastern_macedonia_and_thrace "Eastern Macedonia and Thrace" 560000 '(el)
+          "Ανατολική Μακεδονία και Θράκη"
+          '((de . "Ostmakedonien und Thrakien") (fr . "Macédoine-Orientale-et-Thrace")))
+    (list "EL52" 'central_macedonia "Central Macedonia" 1800000 '(el) "Κεντρική Μακεδονία"
+          '((de . "Zentralmakedonien") (fr . "Macédoine centrale")))
+    (list "EL53" 'western_macedonia "Western Macedonia" 250000 '(el) "Δυτική Μακεδονία"
+          '((de . "Westmakedonien") (fr . "Macédoine-Occidentale")))
+    (list "EL54" 'epirus "Epirus" 320000 '(el) "Ήπειρος"
+          '((de . "Epirus") (fr . "Épire")))
+    (list "EL61" 'thessaly "Thessaly" 690000 '(el) "Θεσσαλία"
+          '((de . "Thessalien") (fr . "Thessalie")))
+    (list "EL62" 'ionian_islands "Ionian Islands" 200000 '(el) "Ιόνια Νησιά"
+          '((de . "Ionische Inseln") (fr . "Îles Ioniennes")))
+    (list "EL63" 'western_greece "Western Greece" 650000 '(el) "Δυτική Ελλάδα"
+          '((de . "Westgriechenland") (fr . "Grèce-Occidentale")))
+    (list "EL64" 'central_greece "Central Greece" 550000 '(el) "Στερεά Ελλάδα"
+          '((de . "Mittelgriechenland") (fr . "Grèce-Centrale")))
+    (list "EL65" 'peloponnese "Peloponnese" 570000 '(el) "Πελοπόννησος"
+          '((de . "Peloponnes") (fr . "Péloponnèse")))))
+
+(define el-cities
+  (list
+    (cons "EL30"
+      (list (city 'dimos "Αθήνα" 640000 'national-capital)
+            (city 'dimos "Πειραιάς" 165000 'city)
+            (city 'dimos "Περιστέρι" 140000 'city)
+            (city 'dimos "Καλλιθέα" 100000 'city)))
+    (cons "EL41"
+      (list (city 'dimos "Μυτιλήνη" 36000 'regional-capital)
+            (city 'dimos "Χίος" 27000 'city)
+            (city 'dimos "Σάμος" 26000 'city)
+            (city 'dimos "Ερμούπολη" 13000 'city)))
+    (cons "EL42"
+      (list (city 'dimos "Ερμούπολη" 13000 'regional-capital)
+            (city 'dimos "Ρόδος" 50000 'city)
+            (city 'dimos "Νάξος" 7000 'city)
+            (city 'dimos "Πάρος" 6000 'city)))
+    (cons "EL43"
+      (list (city 'dimos "Ηράκλειο" 145000 'regional-capital)
+            (city 'dimos "Χανιά" 110000 'city)
+            (city 'dimos "Ρέθυμνο" 35000 'city)
+            (city 'dimos "Άγιος Νικόλαος" 20000 'city)))
+    (cons "EL51"
+      (list (city 'dimos "Κομοτηνή" 65000 'regional-capital)
+            (city 'dimos "Καβάλα" 70000 'city)
+            (city 'dimos "Αλεξανδρούπολη" 60000 'city)
+            (city 'dimos "Δράμα" 55000 'city)))
+    (cons "EL52"
+      (list (city 'dimos "Θεσσαλονίκη" 320000 'regional-capital)
+            (city 'dimos "Κατερίνη" 60000 'city)
+            (city 'dimos "Σέρρες" 75000 'city)
+            (city 'dimos "Βέροια" 45000 'city)))
+    (cons "EL53"
+      (list (city 'dimos "Κοζάνη" 70000 'regional-capital)
+            (city 'dimos "Πτολεμαΐδα" 32000 'city)
+            (city 'dimos "Καστοριά" 35000 'city)
+            (city 'dimos "Φλώρινα" 17000 'city)))
+    (cons "EL54"
+      (list (city 'dimos "Ιωάννινα" 110000 'regional-capital)
+            (city 'dimos "Άρτα" 43000 'city)
+            (city 'dimos "Πρέβεζα" 20000 'city)
+            (city 'dimos "Ηγουμενίτσα" 25000 'city)))
+    (cons "EL61"
+      (list (city 'dimos "Λάρισα" 145000 'regional-capital)
+            (city 'dimos "Βόλος" 145000 'city)
+            (city 'dimos "Τρίκαλα" 80000 'city)
+            (city 'dimos "Καρδίτσα" 55000 'city)))
+    (cons "EL62"
+      (list (city 'dimos "Κέρκυρα" 40000 'regional-capital)
+            (city 'dimos "Ζάκυνθος" 16000 'city)
+            (city 'dimos "Αργοστόλι" 10000 'city)
+            (city 'dimos "Λευκάδα" 8000 'city)))
+    (cons "EL63"
+      (list (city 'dimos "Πάτρα" 170000 'regional-capital)
+            (city 'dimos "Αγρίνιο" 90000 'city)
+            (city 'dimos "Πύργος" 47000 'city)
+            (city 'dimos "Μεσολόγγι" 13000 'city)))
+    (cons "EL64"
+      (list (city 'dimos "Λαμία" 50000 'regional-capital)
+            (city 'dimos "Χαλκίδα" 60000 'city)
+            (city 'dimos "Λιβαδειά" 20000 'city)
+            (city 'dimos "Θήβα" 25000 'city)))
+    (cons "EL65"
+      (list (city 'dimos "Τρίπολη" 45000 'regional-capital)
+            (city 'dimos "Καλαμάτα" 70000 'city)
+            (city 'dimos "Κόρινθος" 38000 'city)
+            (city 'dimos "Σπάρτη" 18000 'city)))))
+
+(define el-antiquity
+  (list (cons 'default (list 'ancient_greece 'greek 'pagan 'polis 'polis "Ancient Greece"))
+        (cons "EL52" (list 'macedon 'greek 'pagan 'kingdom 'basileion "Kingdom of Macedon"))
+        (cons "EL51" (list 'macedon 'greek 'pagan 'kingdom 'basileion "Kingdom of Macedon"))
+        (cons "EL53" (list 'macedon 'greek 'pagan 'kingdom 'basileion "Kingdom of Macedon"))))
+
+(define el-medieval
+  (list (cons 'default (list 'byzantine_empire 'greek 'orthodox 'theme 'thema "Byzantine Empire"))
+        (cons "EL62" (list 'republic_of_venice 'greek 'catholic 'province 'provincia "Venetian Ionian Islands"))
+        (cons "EL43" (list 'kingdom_of_candia 'greek 'catholic 'kingdom 'regno "Kingdom of Candia"))))
+
+(define el-early
+  (list (cons 'default (list 'ottoman_empire 'greek 'muslim 'eyalet 'eyalet "Eyalet of Rumelia"))
+        (cons "EL62" (list 'republic_of_venice 'greek 'catholic 'province 'provincia "Venetian Ionian Islands"))))
+
+(define (greek-history nuts-id pop)
+  (region-history nuts-id pop el-antiquity el-medieval el-early))
+
+;; --- Liechtenstein ---
+
+(define li-provinces
+  (list
+    (list "LI00" 'liechtenstein "Liechtenstein" 40000 '(de) "Liechtenstein"
+          '((fr . "Liechtenstein")))))
+
+(define li-cities
+  (list
+    (cons "LI00"
+      (list (city 'gemeinde "Vaduz" 5700 'national-capital)
+            (city 'gemeinde "Schaan" 6000 'city)
+            (city 'gemeinde "Triesen" 5000 'city)
+            (city 'gemeinde "Balzers" 4600 'city)))))
+
+(define li-antiquity
+  (list (cons 'default (list 'raetia 'raetian 'pagan 'tribe 'stamm "Raetians"))))
+
+(define li-medieval
+  (list (cons 'default (list 'holy_roman_empire 'german 'catholic 'county 'grafschaft "County of Vaduz"))))
+
+(define li-early
+  (list (cons 'default (list 'holy_roman_empire 'german 'catholic 'principality 'fuerstentum "Principality of Liechtenstein"))))
+
+(define (liechtenstein-history nuts-id pop)
+  (region-history nuts-id pop li-antiquity li-medieval li-early))
+
+;; --- Malta ---
+
+(define mt-provinces
+  (list
+    (list "MT00" 'malta "Malta" 520000 '(mt) "Malta"
+          '((de . "Malta") (fr . "Malte") (it . "Malta")))))
+
+(define mt-cities
+  (list
+    (cons "MT00"
+      (list (city 'kunsill "Valletta" 6000 'national-capital)
+            (city 'kunsill "Birkirkara" 24000 'city)
+            (city 'kunsill "Mosta" 20000 'city)
+            (city 'kunsill "Sliema" 22000 'city)))))
+
+(define mt-antiquity
+  (list (cons 'default (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Melita"))))
+
+(define mt-medieval
+  (list (cons 'default (list 'kingdom_of_sicily 'maltese 'catholic 'county 'county "County of Malta"))))
+
+(define mt-early
+  (list (cons 'default (list 'order_of_saint_john 'maltese 'catholic 'sovereignty 'signoria "Hospitaller Malta"))))
+
+(define (maltese-history nuts-id pop)
+  (region-history nuts-id pop mt-antiquity mt-medieval mt-early))
+
+;; --- Montenegro ---
+
+(define me-provinces
+  (list
+    (list "ME00" 'montenegro "Montenegro" 620000 '(cnr) "Crna Gora"
+          '((de . "Montenegro") (fr . "Monténégro") (sr . "Црна Гора")))))
+
+(define me-cities
+  (list
+    (cons "ME00"
+      (list (city 'opstina "Podgorica" 180000 'national-capital)
+            (city 'opstina "Nikšić" 70000 'city)
+            (city 'opstina "Pljevlja" 30000 'city)
+            (city 'opstina "Cetinje" 15000 'city)))))
+
+(define me-antiquity
+  (list (cons 'default (list 'illyria 'illyrian 'pagan 'tribe 'pleme "Illyrians"))))
+
+(define me-medieval
+  (list (cons 'default (list 'duchy_of_zeta 'montenegrin 'orthodox 'duchy 'vojvodstvo "Duchy of Zeta"))))
+
+(define me-early
+  (list (cons 'default (list 'prince_bishopric_of_montenegro 'montenegrin 'orthodox 'prince-bishopric 'vladika "Prince-Bishopric of Montenegro"))))
+
+(define (montenegrin-history nuts-id pop)
+  (region-history nuts-id pop me-antiquity me-medieval me-early))
+
+;; --- North Macedonia ---
+
+(define mk-provinces
+  (list
+    (list "MK00" 'north_macedonia "North Macedonia" 1800000 '(mk) "Северна Македонија"
+          '((de . "Nordmazedonien") (fr . "Macédoine du Nord")))))
+
+(define mk-cities
+  (list
+    (cons "MK00"
+      (list (city 'opstina "Скопје" 550000 'national-capital)
+            (city 'opstina "Битола" 75000 'city)
+            (city 'opstina "Куманово" 100000 'city)
+            (city 'opstina "Охрид" 42000 'city)))))
+
+(define mk-antiquity
+  (list (cons 'default (list 'macedon 'greek 'pagan 'kingdom 'basileion "Kingdom of Macedon"))))
+
+(define mk-medieval
+  (list (cons 'default (list 'byzantine_empire 'macedonian 'orthodox 'theme 'thema "Byzantine Macedonia"))))
+
+(define mk-early
+  (list (cons 'default (list 'ottoman_empire 'macedonian 'muslim 'eyalet 'eyalet "Eyalet of Rumelia"))))
+
+(define (macedonian-history nuts-id pop)
+  (region-history nuts-id pop mk-antiquity mk-medieval mk-early))
+
+;; --- Romania ---
+
+(define ro-provinces
+  (list
+    (list "RO11" 'northwest_romania "Northwest Romania" 2600000 '(ro) "Nord-Vest"
+          '((de . "Nordwestrumänien") (fr . "Roumanie du Nord-Ouest")))
+    (list "RO12" 'centre_romania "Centre Romania" 2400000 '(ro) "Centru"
+          '((de . "Zentrum") (fr . "Centre")))
+    (list "RO21" 'northeast_romania "Northeast Romania" 3300000 '(ro) "Nord-Est"
+          '((de . "Nordostrumänien") (fr . "Roumanie du Nord-Est")))
+    (list "RO22" 'southeast_romania "Southeast Romania" 2500000 '(ro) "Sud-Est"
+          '((de . "Südostrumänien") (fr . "Roumanie du Sud-Est")))
+    (list "RO31" 'south_muntenia "South Muntenia" 3000000 '(ro) "Sud-Muntenia"
+          '((de . "Südmuntenien") (fr . "Munténie du Sud")))
+    (list "RO32" 'bucharest_ilfov "Bucharest-Ilfov" 2300000 '(ro) "București-Ilfov"
+          '((de . "Bukarest-Ilfov") (fr . "Bucarest-Ilfov")))
+    (list "RO41" 'southwest_oltenia "Southwest Oltenia" 2000000 '(ro) "Sud-Vest Oltenia"
+          '((de . "Südwest-Oltenien") (fr . "Olténie du Sud-Ouest")))
+    (list "RO42" 'west_romania "West Romania" 1800000 '(ro) "Vest"
+          '((de . "Westrumänien") (fr . "Roumanie de l'Ouest")))))
+
+(define ro-cities
+  (list
+    (cons "RO11"
+      (list (city 'municipiu "Cluj-Napoca" 320000 'regional-capital)
+            (city 'municipiu "Oradea" 200000 'city)
+            (city 'municipiu "Baia Mare" 120000 'city)
+            (city 'municipiu "Satu Mare" 100000 'city)))
+    (cons "RO12"
+      (list (city 'municipiu "Brașov" 280000 'regional-capital)
+            (city 'municipiu "Sibiu" 150000 'city)
+            (city 'municipiu "Târgu Mureș" 135000 'city)
+            (city 'municipiu "Alba Iulia" 65000 'city)))
+    (cons "RO21"
+      (list (city 'municipiu "Iași" 320000 'regional-capital)
+            (city 'municipiu "Bacău" 190000 'city)
+            (city 'municipiu "Suceava" 100000 'city)
+            (city 'municipiu "Piatra Neamț" 85000 'city)))
+    (cons "RO22"
+      (list (city 'municipiu "Constanța" 280000 'regional-capital)
+            (city 'municipiu "Galați" 250000 'city)
+            (city 'municipiu "Brăila" 180000 'city)
+            (city 'municipiu "Tulcea" 75000 'city)))
+    (cons "RO31"
+      (list (city 'municipiu "Ploiești" 230000 'regional-capital)
+            (city 'municipiu "Pitești" 170000 'city)
+            (city 'municipiu "Târgoviște" 80000 'city)
+            (city 'municipiu "Călărași" 65000 'city)))
+    (cons "RO32"
+      (list (city 'municipiu "București" 1800000 'national-capital)
+            (city 'municipiu "Voluntari" 40000 'city)
+            (city 'municipiu "Buftea" 25000 'city)
+            (city 'municipiu "Otopeni" 15000 'city)))
+    (cons "RO41"
+      (list (city 'municipiu "Craiova" 270000 'regional-capital)
+            (city 'municipiu "Râmnicu Vâlcea" 100000 'city)
+            (city 'municipiu "Drobeta-Turnu Severin" 100000 'city)
+            (city 'municipiu "Târgu Jiu" 80000 'city)))
+    (cons "RO42"
+      (list (city 'municipiu "Timișoara" 300000 'regional-capital)
+            (city 'municipiu "Arad" 160000 'city)
+            (city 'municipiu "Reșița" 75000 'city)
+            (city 'municipiu "Deva" 65000 'city)))))
+
+(define ro-antiquity
+  (list (cons 'default (list 'dacia 'dacian 'pagan 'kingdom 'regat "Dacian Kingdom"))
+        (cons "RO41" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Drobetae"))
+        (cons "RO42" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Tibiscensis"))))
+
+(define ro-medieval
+  (list (cons 'default (list 'principality_of_wallachia 'romanian 'orthodox 'principality 'principat "Principality of Wallachia"))
+        (cons "RO11" (list 'kingdom_of_hungary 'romanian 'catholic 'kingdom 'regat "Kingdom of Hungary"))
+        (cons "RO12" (list 'kingdom_of_hungary 'romanian 'catholic 'kingdom 'regat "Kingdom of Hungary"))
+        (cons "RO42" (list 'kingdom_of_hungary 'romanian 'catholic 'kingdom 'regat "Kingdom of Hungary"))
+        (cons "RO21" (list 'principality_of_moldavia 'romanian 'orthodox 'principality 'principat "Principality of Moldavia"))
+        (cons "RO22" (list 'principality_of_moldavia 'romanian 'orthodox 'principality 'principat "Principality of Moldavia"))))
+
+(define ro-early
+  (list (cons 'default (list 'ottoman_empire 'romanian 'orthodox 'principality 'principat "Wallachia"))
+        (cons "RO11" (list 'habsburg_monarchy 'romanian 'orthodox 'grand_principality 'principat "Grand Principality of Transylvania"))
+        (cons "RO12" (list 'habsburg_monarchy 'romanian 'orthodox 'grand_principality 'principat "Grand Principality of Transylvania"))
+        (cons "RO42" (list 'habsburg_monarchy 'romanian 'orthodox 'grand_principality 'principat "Grand Principality of Transylvania"))
+        (cons "RO21" (list 'ottoman_empire 'romanian 'orthodox 'principality 'principat "Principality of Moldavia"))
+        (cons "RO22" (list 'ottoman_empire 'romanian 'orthodox 'principality 'principat "Principality of Moldavia"))))
+
+(define (romanian-history nuts-id pop)
+  (region-history nuts-id pop ro-antiquity ro-medieval ro-early))
+
+;; --- Serbia ---
+
+(define rs-provinces
+  (list
+    (list "RS11" 'belgrade "Belgrade" 1700000 '(sr) "Београд"
+          '((de . "Belgrad") (fr . "Belgrade")))
+    (list "RS12" 'vojvodina "Vojvodina" 1800000 '(sr) "Војводина"
+          '((de . "Woiwodina") (fr . "Voïvodine")))
+    (list "RS21" 'sumadija_and_western_serbia "Šumadija and Western Serbia" 1800000 '(sr)
+          "Шумадија и Западна Србија"
+          '((de . "Šumadija und Westserbien") (fr . "Šumadija et Serbie occidentale")))
+    (list "RS22" 'southern_and_eastern_serbia "Southern and Eastern Serbia" 1600000 '(sr)
+          "Јужна и Источна Србија"
+          '((de . "Süd- und Ostserbien") (fr . "Serbie du Sud et de l'Est")))))
+
+(define rs-cities
+  (list
+    (cons "RS11"
+      (list (city 'opstina "Београд" 1200000 'national-capital)
+            (city 'opstina "Нови Београд" 210000 'city)
+            (city 'opstina "Земун" 170000 'city)
+            (city 'opstina "Сурчин" 45000 'city)))
+    (cons "RS12"
+      (list (city 'opstina "Нови Сад" 300000 'regional-capital)
+            (city 'opstina "Зрењанин" 120000 'city)
+            (city 'opstina "Суботица" 105000 'city)
+            (city 'opstina "Панчево" 90000 'city)))
+    (cons "RS21"
+      (list (city 'opstina "Крагујевац" 150000 'regional-capital)
+            (city 'opstina "Краљево" 125000 'city)
+            (city 'opstina "Чачак" 110000 'city)
+            (city 'opstina "Ужице" 60000 'city)))
+    (cons "RS22"
+      (list (city 'opstina "Ниш" 250000 'regional-capital)
+            (city 'opstina "Лесковац" 145000 'city)
+            (city 'opstina "Врање" 55000 'city)
+            (city 'opstina "Зајечар" 50000 'city)))))
+
+(define rs-antiquity
+  (list (cons 'default (list 'illyria 'illyrian 'pagan 'tribe 'pleme "Illyrians"))
+        (cons "RS12" (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Sirmium"))))
+
+(define rs-medieval
+  (list (cons 'default (list 'serbian_empire 'serbian 'orthodox 'tsardom 'carstvo "Serbian Empire"))
+        (cons "RS12" (list 'kingdom_of_hungary 'serbian 'catholic 'kingdom 'regat "Kingdom of Hungary"))))
+
+(define rs-early
+  (list (cons 'default (list 'ottoman_empire 'serbian 'muslim 'sanjak 'sanxhak "Sanjak of Smederevo"))
+        (cons "RS12" (list 'habsburg_monarchy 'serbian 'orthodox 'province 'province "Vojvodina"))))
+
+(define (serbian-history nuts-id pop)
+  (region-history nuts-id pop rs-antiquity rs-medieval rs-early))
+
+;; --- Bosnia and Herzegovina, Kosovo, Ukraine and the microstates ---
+
+(define (extra-divisions local-kind entries)
+  "Municipality divisions from (name inhabitants role) triples."
+  (map (lambda (entry)
+         (match entry
+           ((name inhabitants role)
+            (city local-kind name inhabitants role))))
+       entries))
+
+(define (extra-history pop antiquity medieval early)
+  (build-history pop antiquity medieval early))
+
 ;; --- helpers written into the generated map program ---
 ;; Helpers use keyword arguments (#:name style) so each map definition reads
 ;; as named fields instead of a long line of positional values; every helper
@@ -3576,6 +4077,8 @@
 
 (define nuts-file-name "nuts2-2021-level2.geojson")
 (define nuts-path (string-append tools-dir "/" nuts-file-name))
+(define extra-file-name "extra-regions.geojson")
+(define extra-path (string-append tools-dir "/" extra-file-name))
 (define out-path (string-append (dirname tools-dir) "/examples/demo/map.scm"))
 (define out-name "examples/demo/map.scm")
 
@@ -3800,9 +4303,18 @@
          (backward (rotate-ring reversed (min-index reversed))))
     (if (ring<? backward forward) backward forward)))
 
+(define (feature-id feature)
+  ;; A NUTS feature carries NUTS_ID; a supplementary country feature carries id.
+  (let ((properties (table-ref feature 'properties 'feature)))
+    (or (table-ref-or properties 'NUTS_ID #f)
+        (table-ref-or properties 'id #f))))
+
 (define (read-features)
-  (table-ref (json-parse (call-with-input-file nuts-path get-string-all))
-             'features 'geojson))
+  (append
+   (table-ref (json-parse (call-with-input-file nuts-path get-string-all))
+              'features 'geojson)
+   (table-ref (json-parse (call-with-input-file extra-path get-string-all))
+              'features 'geojson)))
 
 
 ;;; --- water cut-outs ---
@@ -4452,28 +4964,223 @@
    (country-provinces no-provinces no-cities norwegian-history
                       #:country 'norway #:culture 'norwegian #:religion 'secular)
    (country-provinces fi-provinces fi-cities finnish-history
-                      #:country 'finland #:culture 'finnish #:religion 'secular)))
+                      #:country 'finland #:culture 'finnish #:religion 'secular)
+   ;; The Balkans, Ukraine and the European microstates, eastward and then
+   ;; south from the existing map.
+   (country-provinces al-provinces al-cities albanian-history
+                      #:country 'albania #:culture 'albanian #:religion 'secular)
+   (country-provinces bg-provinces bg-cities bulgarian-history
+                      #:country 'bulgaria #:culture 'bulgarian #:religion 'secular)
+   (country-provinces el-provinces el-cities greek-history
+                      #:country 'greece #:culture 'greek #:religion 'secular)
+   (country-provinces li-provinces li-cities liechtenstein-history
+                      #:country 'liechtenstein #:culture 'liechtensteiner #:religion 'secular)
+   (country-provinces mt-provinces mt-cities maltese-history
+                      #:country 'malta #:culture 'maltese #:religion 'secular)
+   (country-provinces me-provinces me-cities montenegrin-history
+                      #:country 'montenegro #:culture 'montenegrin #:religion 'secular)
+   (country-provinces mk-provinces mk-cities macedonian-history
+                      #:country 'north_macedonia #:culture 'macedonian #:religion 'secular)
+   (country-provinces ro-provinces ro-cities romanian-history
+                      #:country 'romania #:culture 'romanian #:religion 'secular)
+   (country-provinces rs-provinces rs-cities serbian-history
+                      #:country 'serbia #:culture 'serbian #:religion 'secular)
+   (list
+    (make-province
+     #:key 'andorra #:region "AD" #:name "Andorra" #:kind 'land
+     #:own-languages '(ca)
+     #:names '((ca . "Andorra") (es . "Andorra") (fr . "Andorre"))
+     #:country 'andorra #:culture 'andorran #:religion 'secular #:inhabitants 80000
+     #:divisions
+     (extra-divisions 'parroquia
+                      '(("Andorra la Vella" 23000 national-capital)
+                        ("Escaldes-Engordany" 15000 city)
+                        ("Encamp" 12000 city)
+                        ("Sant Julià de Lòria" 8000 city)))
+     #:history
+     (extra-history 80000
+                    (list 'iberia 'iberian 'pagan 'tribe 'tribe "Iberians")
+                    (list 'county_of_urgell 'andorran 'catholic 'lordship 'senyoria
+                          "Lordship of Andorra")
+                    (list 'andorra 'andorran 'catholic 'principality 'principat
+                          "Principality of Andorra")))
+    (make-province
+     #:key 'bosnia_and_herzegovina #:region "BA"
+     #:name "Bosnia and Herzegovina" #:kind 'land
+     #:own-languages '(bs)
+     #:names '((bs . "Bosna i Hercegovina") (hr . "Bosna i Hercegovina")
+               (sr . "Босна и Херцеговина"))
+     #:country 'bosnia_and_herzegovina #:culture 'bosnian #:religion 'secular
+     #:inhabitants 3200000
+     #:divisions
+     (extra-divisions 'opstina
+                      '(("Sarajevo" 275000 national-capital)
+                        ("Banja Luka" 185000 city)
+                        ("Tuzla" 110000 city)
+                        ("Mostar" 105000 city)))
+     #:history
+     (extra-history 3200000
+                    (list 'illyria 'illyrian 'pagan 'tribe 'pleme "Illyrians")
+                    (list 'banate_of_bosnia 'bosnian 'catholic 'banate 'banovina
+                          "Banate of Bosnia")
+                    (list 'ottoman_empire 'bosnian 'muslim 'eyalet 'eyalet
+                          "Eyalet of Bosnia")))
+    (make-province
+     #:key 'kosovo #:region "XK" #:name "Kosovo" #:kind 'land
+     #:own-languages '(sq sr)
+     #:names '((sq . "Kosova") (sr . "Косово"))
+     #:country 'kosovo #:culture 'kosovar #:religion 'secular #:inhabitants 1800000
+     #:divisions
+     (extra-divisions 'komuna
+                      '(("Pristina" 200000 national-capital)
+                        ("Prizren" 180000 city)
+                        ("Peja" 95000 city)
+                        ("Mitrovica" 70000 city)))
+     #:history
+     (extra-history 1800000
+                    (list 'dardania 'dardanian 'pagan 'tribe 'pleme "Dardani")
+                    (list 'serbian_empire 'serbian 'orthodox 'tsardom 'carstvo
+                          "Serbian Empire")
+                    (list 'ottoman_empire 'albanian 'muslim 'vilayet 'vilajet
+                          "Vilayet of Kosovo")))
+    (make-province
+     #:key 'monaco #:region "MC" #:name "Monaco" #:kind 'land
+     #:own-languages '(fr) #:names '((fr . "Monaco") (it . "Monaco"))
+     #:country 'monaco #:culture 'monegasque #:religion 'secular #:inhabitants 39000
+     #:divisions
+     (extra-divisions 'commune
+                      '(("Monaco" 3800 national-capital)
+                        ("Monte-Carlo" 9000 city)
+                        ("La Condamine" 12000 city)
+                        ("Fontvieille" 4000 city)))
+     #:history
+     (extra-history 39000
+                    (list 'liguria 'ligurian 'pagan 'tribe 'tribe "Ligurians")
+                    (list 'republic_of_genoa 'monegasque 'catholic 'lordship 'signoria
+                          "Lordship of Monaco")
+                    (list 'principality_of_monaco 'monegasque 'catholic 'principality
+                          'principat "Principality of Monaco")))
+    (make-province
+     #:key 'san_marino #:region "SM" #:name "San Marino" #:kind 'land
+     #:own-languages '(it) #:names '((it . "San Marino"))
+     #:country 'san_marino #:culture 'sammarinese #:religion 'secular
+     #:inhabitants 34000
+     #:divisions
+     (extra-divisions 'castello
+                      '(("San Marino" 4000 national-capital)
+                        ("Serravalle" 11000 city)
+                        ("Borgo Maggiore" 7000 city)
+                        ("Domagnano" 3500 city)))
+     #:history
+     (extra-history 34000
+                    (list 'rome 'latin 'roman-pagan 'municipality 'municipium
+                          "Municipium Sancti Marini")
+                    (list 'republic_of_san_marino 'sammarinese 'catholic 'commune
+                          'castello "Commune of San Marino")
+                    (list 'republic_of_san_marino 'sammarinese 'catholic 'republic
+                          'repubblica "Most Serene Republic of San Marino")))
+    (make-province
+     #:key 'vatican_city #:region "VA" #:name "Vatican City" #:kind 'land
+     #:own-languages '(it)
+     #:names '((it . "Città del Vaticano") (la . "Civitas Vaticana"))
+     #:country 'vatican_city #:culture 'italian #:religion 'secular
+     #:inhabitants 800
+     #:divisions
+     (list (city 'quartiere "Città del Vaticano" 800 'national-capital))
+     #:history
+     (extra-history 800
+                    (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Vaticana")
+                    (list 'papal_states 'italian 'catholic 'papacy 'papato "Papal States")
+                    (list 'papal_states 'italian 'catholic 'papacy 'papato "Papal States")))
+    (make-province
+     #:key 'ukraine #:region "UA" #:name "Ukraine" #:kind 'land
+     #:own-languages '(uk)
+     #:names '((uk . "Україна") (ru . "Украина"))
+     #:country 'ukraine #:culture 'ukrainian #:religion 'secular #:inhabitants 37000000
+     #:divisions
+     (extra-divisions 'misto
+                      '(("Київ" 2900000 national-capital)
+                        ("Харків" 1400000 city)
+                        ("Одеса" 1000000 city)
+                        ("Львів" 720000 city)))
+     #:history
+     (extra-history 37000000
+                    (list 'scythia 'scythian 'pagan 'tribe 'pleme "Scythians")
+                    (list 'kyivan_rus 'ukrainian 'orthodox 'principality 'kniazivstvo
+                          "Kyivan Rus'")
+                    (list 'cossack_hetmanate 'ukrainian 'orthodox 'hetmanate 'hetmanate
+                          "Cossack Hetmanate"))))))
+
+(define (kosovo-gap-ring features)
+  ;; Kosovo is not a NUTS 2021 region, but its neighbours Albania, Montenegro,
+  ;; North Macedonia and Serbia are.  Their shared borders cancel out, leaving
+  ;; the outline of their union and the Kosovo hole; return the hole ring.
+  (define (feature-country feature)
+    (table-ref-or (table-ref feature 'properties 'feature) 'CNTR_CODE #f))
+  (define (ring-negative ring)
+    (if (> (ring-area2 ring) 0) (reverse ring) ring))
+  (define neighbours
+    (filter (lambda (feature)
+              (member (feature-country feature) '("AL" "ME" "MK" "RS")))
+            features))
+  (define rings
+    (append-map
+     (lambda (feature)
+       (call-with-values
+           (lambda () (feature-geometry feature))
+         (lambda (outers holes)
+           (append (map ring-positive outers)
+                   (map ring-negative holes)))))
+     neighbours))
+  (define segments (append-map ring-edges rings))
+  (define counts (make-hash-table))
+  (for-each (lambda (segment)
+              (let ((key (segment-key segment)))
+                (hash-set! counts key (+ 1 (hash-ref counts key 0)))))
+            segments)
+  (define boundary
+    (filter (lambda (segment)
+              (= 1 (hash-ref counts (segment-key segment) 0)))
+            segments))
+  (define loops (stitch-segments boundary))
+  (define pristina (project 21.166 42.663))
+  (let loop ((rest loops) (best #f) (best-area #f))
+    (if (null? rest)
+        (if best
+            (ring-positive best)
+            (error "no Kosovo gap ring in the NUTS 2021 neighbours"))
+        (let* ((ring (car rest))
+               (area (abs (ring-area2 ring))))
+          (if (and (ring-contains? ring (car pristina) (cadr pristina))
+                   (or (not best) (< area best-area)))
+              (loop (cdr rest) ring area)
+              (loop (cdr rest) best best-area))))))
 
 (define (build-provinces features provinces)
-  ;; Attach the NUTS 2021 geometry to every land province.
-  (define by-nuts
+  ;; Attach the NUTS 2021 or supplementary country geometry to every land
+  ;; province; Kosovo is derived from its NUTS 2021 neighbours.
+  (define by-id
     (map (lambda (feature)
-           (cons (table-ref (table-ref feature 'properties 'feature) 'NUTS_ID 'property)
-                 feature))
+           (cons (feature-id feature) feature))
          features))
+  (define (attach meta feature)
+    (call-with-values
+        (lambda () (feature-geometry feature))
+      (lambda (polygons holes)
+        (when (null? polygons)
+          (error "province has no polygon after rounding" (ref meta 'key)))
+        (set (set meta 'polygons polygons) 'holes holes))))
   (define with-geometry
     (map (lambda (meta)
-           (let* ((nuts (ref meta 'nuts))
-                  (feature (let ((entry (assoc nuts by-nuts)))
-                             (if entry
-                                 (cdr entry)
-                                 (error "no GeoJSON feature for NUTS region" nuts)))))
-             (call-with-values
-                 (lambda () (feature-geometry feature))
-               (lambda (polygons holes)
-                 (when (null? polygons)
-                   (error "province has no polygon after rounding" (ref meta 'key)))
-                 (set (set meta 'polygons polygons) 'holes holes)))))
+           (let* ((id (or (ref meta 'region) (ref meta 'nuts)))
+                  (entry (and id (assoc id by-id))))
+             (cond
+              (entry (attach meta (cdr entry)))
+              ((string=? (or (ref meta 'region) "") "XK")
+               (set (set meta 'polygons (list (kosovo-gap-ring features)))
+                    'holes '()))
+              (else
+               (error "no GeoJSON feature for region" (or id (ref meta 'key)))))))
          provinces))
   ;; An enclave hole and the enclave polygon that fills it are the same
   ;; boundary.  Use the polygon's exact ring for the hole so both provinces
@@ -4517,33 +5224,40 @@
            with-enclaves))))
 
 (define (check-feature-ids features metadata)
-  ;; Check that the GeoJSON features and the script metadata list the same NUTS
-  ;; IDs, naming any missing, extra or duplicate ID.
-  (define expected (delete-duplicates (map (lambda (meta) (ref meta 'nuts)) metadata)))
+  ;; Check that the GeoJSON features and the script metadata list the same
+  ;; region IDs, naming any missing, extra or duplicate ID.  Kosovo has no
+  ;; feature: its ring is derived from the NUTS 2021 neighbours.
+  (define (region-id meta)
+    (or (ref meta 'region) (ref meta 'nuts)))
+  (define expected
+    (delete-duplicates
+     (filter-map (lambda (meta)
+                   (let ((id (region-id meta)))
+                     (and id (not (string=? id "XK")) id)))
+                 metadata)))
   (define ids (map (lambda (feature)
-                     (let ((nuts (table-ref (table-ref feature 'properties 'feature)
-                                            'NUTS_ID 'property)))
-                       (and (string? nuts) nuts)))
+                     (let ((id (feature-id feature)))
+                       (and (string? id) id)))
                    features))
   (define named (filter string? ids))
-  (define unnamed (filter (lambda (nuts) (not nuts)) ids))
+  (define unnamed (filter (lambda (id) (not id)) ids))
   (define duplicate
     (sort (delete-duplicates
-           (filter (lambda (nuts)
-                     (> (count (lambda (other) (string=? other nuts)) named) 1))
+           (filter (lambda (id)
+                     (> (count (lambda (other) (string=? other id)) named) 1))
                    named))
           string<?))
-  (define missing (sort (filter (lambda (nuts) (not (member nuts named))) expected)
+  (define missing (sort (filter (lambda (id) (not (member id named))) expected)
                         string<?))
   (define extra (sort (delete-duplicates
-                       (filter (lambda (nuts) (not (member nuts expected))) named))
+                       (filter (lambda (id) (not (member id expected))) named))
                       string<?))
   (define problems
     (append
      (if (null? unnamed)
          '()
          (list (string-append (number->string (length unnamed))
-                              " feature(s) without a NUTS_ID string")))
+                              " feature(s) without an id string")))
      (if (null? duplicate)
          '()
          (list (string-append "duplicate in GeoJSON: " (string-join duplicate ", "))))
@@ -4554,7 +5268,7 @@
          '()
          (list (string-append "missing from script metadata: " (string-join extra ", "))))))
   (unless (null? problems)
-    (display (string-append nuts-file-name ": " (string-join problems "; ") "\n")
+    (display (string-append "bundled GeoJSON: " (string-join problems "; ") "\n")
              (current-error-port))
     (exit 1)))
 
@@ -4608,7 +5322,7 @@
              '((nl . "De Zwarte Zee") (fr . "La mer Noire")
                (de . "Das Schwarze Meer") (pl . "Morze Czarne")
                (sv . "Svarta havet"))
-             5400 1900 map-width 6900)
+             5400 1900 map-width 7600)
    (sea-zone 'mediterranean_sea "The Mediterranean Sea"
              '((nl . "De Middellandse Zee") (fr . "La mer Méditerranée")
                (de . "Das Mittelmeer") (da . "Middelhavet")
@@ -4619,7 +5333,7 @@
    (sea-zone 'aegean_sea "The Aegean Sea"
              '((nl . "De Egeïsche Zee") (fr . "La mer Égée")
                (de . "Die Ägäis") (pl . "Morze Egejskie"))
-             5400 6900 map-width map-height)))
+             5400 7600 map-width map-height)))
 
 (define links
   '(
@@ -4730,7 +5444,45 @@
     (sardegna . corse)
     (corse . provence_alpes_cote_d_azur)
     (sicilia . calabria)
-    (illes_balears . comunitat_valenciana)))
+    (illes_balears . comunitat_valenciana)
+    ;; The Balkans, Ukraine and the microstates: the Adriatic, Ionian and
+    ;; Black Sea coasts, and the island crossings for Malta, the Aegean and
+    ;; the Ionian Islands.
+    (mediterranean_sea . northern_albania)
+    (mediterranean_sea . central_albania)
+    (mediterranean_sea . southern_albania)
+    (mediterranean_sea . bosnia_and_herzegovina)
+    (mediterranean_sea . epirus)
+    (mediterranean_sea . ionian_islands)
+    (mediterranean_sea . western_greece)
+    (mediterranean_sea . central_greece)
+    (mediterranean_sea . peloponnese)
+    (mediterranean_sea . crete)
+    (mediterranean_sea . malta)
+    (mediterranean_sea . monaco)
+    (mediterranean_sea . montenegro)
+    (aegean_sea . attica)
+    (aegean_sea . north_aegean)
+    (aegean_sea . south_aegean)
+    (aegean_sea . crete)
+    (aegean_sea . eastern_macedonia_and_thrace)
+    (aegean_sea . central_macedonia)
+    (aegean_sea . thessaly)
+    (aegean_sea . central_greece)
+    (black_sea . northeast_bulgaria)
+    (black_sea . southeast_bulgaria)
+    (black_sea . southeast_romania)
+    (black_sea . ukraine)
+    ;; Greek and Maltese islands are joined to the mainland and each other by
+    ;; strait links, like the western Mediterranean islands.
+    (north_aegean . attica)
+    (north_aegean . south_aegean)
+    (south_aegean . attica)
+    (south_aegean . crete)
+    (crete . attica)
+    (ionian_islands . epirus)
+    (ionian_islands . western_greece)
+    (malta . sicilia)))
 
 ;;; --- writing the map program ---
 
@@ -4831,7 +5583,9 @@
          "\n" indent ")"))))
 
 (define (land-data-lines meta)
-  (let ((history (ref meta 'history)))
+  (let ((history (ref meta 'history))
+        (nuts (ref meta 'nuts))
+        (region (ref meta 'region)))
     (append
      (list "      #:data"
            "      (list"
@@ -4839,8 +5593,13 @@
            (string-append "        '(culture " (symbol->string (ref meta 'culture)) ")")
            (string-append "        '(religion " (symbol->string (ref meta 'religion)) ")")
            (string-append "        '(inhabitants "
-                          (number->string (ref meta 'inhabitants)) ")")
-           (string-append "        '(property nuts2021 " (ref meta 'nuts) ")"))
+                          (number->string (ref meta 'inhabitants)) ")"))
+     (if (string? nuts)
+         (list (string-append "        '(property nuts2021 " nuts ")"))
+         '())
+     (if (string? region)
+         (list (string-append "        '(property iso3166 " region ")"))
+         '())
      (map (lambda (division) (format-division division "        "))
           (ref meta 'divisions))
      (list "      )")
@@ -4896,25 +5655,32 @@
      ";;; A pure quoted `'(map ...)` datum is still accepted by the fast static"
      ";;; data parser (with 1-based line numbers), but this demo is a program."
      ";;;"
-     ";;; The map covers 20 countries of western, central and northern Europe:"
-     ";;; the Netherlands, Belgium, Luxembourg, Denmark, Germany and Poland,"
-     ";;; with France, Switzerland, Austria, Czechia, Slovakia, Hungary,"
-     ";;; Slovenia, Croatia, Italy, Spain, Portugal, Sweden, Norway and"
-     ";;; Finland: 208 land provinces (NUTS 2021 level 2) and eight sea zones."
-     ";;; Sea zones come first and partition the canvas; land polygons paint"
+     ";;; The map covers 36 countries of Europe: the Netherlands, Belgium,"
+     ";;; Luxembourg, Denmark, Germany and Poland, with France, Switzerland,"
+     ";;; Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy, Spain,"
+     ";;; Portugal, Sweden, Norway and Finland; the Balkans (Albania, Bosnia and"
+     ";;; Herzegovina, Bulgaria, Greece, Kosovo, Montenegro, North Macedonia,"
+     ";;; Romania and Serbia); Ukraine; and the microstates (Andorra,"
+     ";;; Liechtenstein, Malta, Monaco, San Marino and Vatican City): 253 land"
+     ";;; provinces and eight sea zones.  The NUTS 2021 level-2 regions cover"
+     ";;; 29 countries; Bosnia and Herzegovina, Kosovo, Ukraine, Andorra,"
+     ";;; Monaco, San Marino and Vatican City are single provinces.  Sea zones"
+     ";;; come first and partition the 8000 x 9500 canvas; land polygons paint"
      ";;; over them.  Two provinces are neighbours when they share a complete"
      ";;; polygon edge, so the international borders come from the shapes."
      ";;; Enclaves and exclave rings use holes and later declarations: Brussels"
      ";;; in Flemish Brabant, the Antwerp ring in Noord-Brabant, Berlin in"
-     ";;; Brandenburg and a small Bremen exclave ring in Lüneburg; shared hole"
-     ";;; edges make the neighbours without a link.  Hamburg shares outer"
-     ";;; boundary edges.  The Warsaw Capital Region is cut out of Mazovia."
+     ";;; Brandenburg, a small Bremen exclave ring in Lüneburg, and San Marino"
+     ";;; and the Vatican in Italy; shared hole edges make the neighbours"
+     ";;; without a link.  Hamburg shares outer boundary edges.  The Warsaw"
+     ";;; Capital Region is cut out of Mazovia."
      ";;; Islands are extra rings of the same province, including Texel, the"
      ";;; Wadden islands, Zeeland's delta, Rügen, Sylt, Fehmarn, Bornholm,"
      ";;; Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula, the"
-     ";;; Croatian archipelago, the Swedish skerries and the Norwegian fjord"
-     ";;; coast.  Corsica, Sardinia, Sicily and the Balearic Islands are"
-     ";;; single-province islands joined to the mainland by strait links."
+     ";;; Croatian archipelago, the Greek and Ionian archipelagos, Malta's"
+     ";;; islands, the Swedish skerries and the Norwegian fjord coast.  Corsica,"
+     ";;; Sardinia, Sicily, the Balearic Islands, Malta, Crete and the Aegean"
+     ";;; and Ionian Islands are joined to the mainland by strait links."
      ";;;"
      ";;; Inland water is cut out of the provinces that the NUTS regions give it"
      ";;; to: the IJsselmeer and the Markermeer out of Flevoland, Friesland and"
@@ -4922,21 +5688,23 @@
      ";;; and Bodensee out of the regions around them.  The lake outlines come"
      ";;; from Natural Earth 1:10m lakes (tools/lakes-10m.geojson); the sea"
      ";;; zone underneath shows through, and land inside a lake is put back."
-     ";;; Lakes and microstates the NUTS outline leaves as a gap with no water"
-     ";;; outline show the sea zone too."
+     ";;; Gaps the outlines leave with no province or water outline show the"
+     ";;; sea zone too; the microstates are filled by their own provinces."
      ";;;"
      ";;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions"
-     ";;; (1:3 million generalisation), projected with an equirectangular"
+     ";;; (1:3 million generalisation) and GISCO Countries 2020 (1:3 million)"
+     ";;; for the non-NUTS countries, projected with an equirectangular"
      ";;; projection at standard parallel 52.15 degrees (255 pixels per"
-     ";;; degree of latitude) and rounded to integer map units."
+     ";;; degree of latitude) and rounded to integer map units.  Kosovo's ring"
+     ";;; is the gap left by its NUTS 2021 neighbours."
      ";;; Rebuild this file with tools/build_demo_map.scm; the bundled source"
      ";;; data and the recipe are in the repository (docs/contributing.org)."
      ";;;"
      ";;; Names are localised: default names are English (`language en`),"
      ";;; `own-language` gives endonym languages, and `names` holds translations"
      ";;; and exonyms.  Province data is dated: default data describes 2024"
-     ";;; (country, culture, religion, inhabitants, major cities and a"
-     ";;; nuts2021 property); `history` adds inclusive Roman (-57..475),"
+     ";;; (country, culture, religion, inhabitants, major cities and a nuts2021"
+     ";;; or iso3166 property); `history` adds inclusive Roman (-57..475),"
      ";;; medieval (476..1499) and early-modern (1500..1829) eras.  Population"
      ";;; figures and historical polities are approximate and illustrative.")
     "\n")

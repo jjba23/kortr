@@ -10,6 +10,83 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* Unreleased
+
+The Europe demo now covers the whole Balkans, Ukraine and the European
+microstates.  The canvas grows to 8000×9500 and the map to 261 provinces (253
+land, eight sea) across 36 countries.
+
+** Added
+
+- *The Balkans*: the NUTS 2021 level-2 regions of Albania (3), Bulgaria (6),
+  Greece (13), Montenegro (1), North Macedonia (1), Romania (8) and Serbia (4)
+  join the existing Slovenia and Croatia, with English names, endonyms in
+  Albanian, Bulgarian, Greek, Montenegrin, Macedonian, Romanian and Serbian,
+  German and French exonyms, four divisions per region, and dated historical
+  eras.  Bosnia and Herzegovina, and Kosovo, are single provinces; Kosovo's
+  ring is the gap left by its NUTS 2021 neighbours Albania, Montenegro, North
+  Macedonia and Serbia, so it shares their exact borders.
+- *Ukraine*: a single province from the GISCO Countries 2020 outline (its
+  border with Poland, Slovakia, Hungary and Romania matches the NUTS 2021
+  regions after rounding), with divisions for Kyiv, Kharkiv, Odesa and Lviv
+  and Scythian, Kyivan Rus' and Cossack Hetmanate eras.
+- *Microstates*: Andorra, Liechtenstein (NUTS LI00), Malta (NUTS MT00),
+  Monaco, San Marino and Vatican City are provinces of their own.  San Marino
+  and the Vatican fill the holes in the Italian regions; Malta and the Greek
+  island regions (Crete, the North and South Aegean and the Ionian Islands)
+  get strait links so the fifteen realms can reach them.
+- *Supplementary outlines*: =tools/extra-regions.geojson= bundles the GISCO
+  Countries 2020 outlines for Andorra, Bosnia and Herzegovina, Monaco, San
+  Marino, Ukraine and Vatican City.  =tools/nuts2-2021-level2.geojson= grows
+  from 208 to 246 features (29 countries).
+- *Sea zones*: the Black Sea zone extends south to include the waters around
+  Crimea and the Romanian and Bulgarian coasts, and the Aegean zone starts
+  there; the widened canvas is tiled by the same eight sea zones and links.
+
+** Changed
+
+- *Demo map*: =examples/demo/map.scm= grows from 1.23 MB to 1.45 MB.  The
+  canvas is 8000×9500 (longitude -10.3 to 40.6, latitude 34.4 to 71.7), so
+  Ukraine and Crete fit.  Existing land shapes, keys and borders are unchanged.
+- *Rules story*: the fifteen realms still hold the same 32 provinces at setup
+  and claim the same provinces on ticks 1 to 4 (47, 62, 76 and 90 owned);
+  they now fill the Balkans, Ukraine and the microstates and own all 253 land
+  provinces on tick 32.
+- *Tests and docs*: the locked neighbour graph, ring and hole counts, tick
+  story, render pixels, save headers and CLI count move to 261 provinces, and
+  the script test adds endonym, exonym, property, division and era checks for
+  the new countries.  The README, user guide and contributing guide describe
+  the wider map, the new data sources and the rebuild recipe.
+- *Demo GIF and still*: =tools/build_demo_gif.scm= uses 800×950 frames for the
+  wider canvas and is rebuilt for the 32-tick story.
+- Save format =kortr-save 2=, log format =kortr-log 1= and state hash tag
+  =kortr-state-3= are unchanged.
+
+** Limits
+
+- The British Isles, the Baltic states, Belarus, Moldova, Russia and Turkey
+  are still not modelled, and the sea zones cover their area.
+- Bosnia and Herzegovina, Kosovo, Ukraine and the microstates are single
+  provinces rather than NUTS-level regions; the Balkans and Greece use the
+  NUTS 2021 level-2 regions.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 87 unit
+  tests (82 library plus 5 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (261 provinces, 8 sea zones, 1.45 MB).
+- =kortr examples/demo --check= reports 261 provinces and =check: ok=.
+- =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (33 frames,
+  800×994) and =docs/demo.png= (2000×2375).
+- The demo at tick 2 reports 62 owned provinces and state
+  =e9e70a06934f027c=; tick 32 reports 253 owned provinces and state
+  =26231dea018f7513=.
+
 * 0.12.0 — 2026-12-30
 
 The demo map now cuts inland water out of the provinces the NUTS regions hand it

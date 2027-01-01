@@ -47,8 +47,8 @@
 
 ;;; --- frame geometry and caption style ---
 ;;;
-;;; The map area of a frame is one tenth of the map canvas (668x934 for the
-;;; 6680x9340 Europe map), rendered at twice that size and scaled down so the
+;;; The map area of a frame is one tenth of the map canvas (800x950 for the
+;;; 8000x9500 Europe map), rendered at twice that size and scaled down so the
 ;;; borders stay smooth.  The caption band under it is 44 pixels tall, in
 ;;; DejaVu Sans, light grey on near-black, and shrinks to fit the band.
 
@@ -62,8 +62,8 @@
 (define caption-padding 24)
 (define still-scale 5/2)
 
-(define map-width 668)
-(define map-height 934)
+(define map-width 800)
+(define map-height 950)
 
 ;;; --- running external commands ---
 
