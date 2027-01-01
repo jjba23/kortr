@@ -10,6 +10,123 @@
 All notable changes to Kortr are listed here, newest first.  Kortr follows
 [[https://semver.org/][Semantic Versioning]].
 
+* 0.14.0 — 2027-01-01
+
+Ukraine and Moldova become full regions on the Europe demo map, and the
+interactive window gains on-screen controls for mouse and keyboard users.  The
+demo now covers 37 countries and 324 provinces (316 land and eight sea zones),
+and its fifteen realms claim every land province on tick 55.
+
+** Added
+
+- *Ukraine's provinces*: the 27 Ukrainian ADM1 units replace the single
+  Ukraine province — the 24 oblasts (Volyn, Rivne, Lviv, Zakarpattia,
+  Ivano-Frankivsk, Ternopil, Chernivtsi, Khmelnytskyi, Vinnytsia, Zhytomyr,
+  Kyiv Oblast, Chernihiv, Sumy, Poltava, Cherkasy, Kirovohrad,
+  Dnipropetrovsk, Kharkiv, Luhansk, Donetsk, Odesa, Mykolaiv, Kherson and
+  Zaporizhzhia) plus Kyiv, Crimea and Sevastopol.  Each has Ukrainian
+  endonyms, German and French exonyms, ISO 3166-2 codes (=UA-30= for Kyiv and
+  so on), =misto= and =raion= divisions with cities, and Scythian, Kyivan
+  Rus'/Galicia-Volhynia/Crimean Khanate and Cossack Hetmanate/Galicia and
+  Lodomeria eras.  Kyiv is an enclave cut out of Kyiv Oblast with a hole.
+- *Moldova and its provinces*: 37 Moldovan ADM1 units join the map — 32
+  districts, the municipalities of Bălți, Bender and Chișinău, and the
+  autonomous units of Gagauzia and Transnistria — with Moldovan endonyms,
+  German and French exonyms, =oraș=, =municipiu= and =raion= divisions, and
+  Dacian, Principality of Moldavia and Ottoman/Bessarabia Governorate eras.
+  Moldova's borders share complete edges with Romania and Ukraine.
+- *Eastern province geometry*: =tools/eastern-subregions.geojson= bundles the
+  64 province features for Ukraine and Moldova.  The shapes come from the
+  GeoBoundaries =gbOpen= ADM1 releases for Ukraine (OpenStreetMap, Wambacher,
+  ODbL 1.0) and Moldova (UNHCR, OCHA FISS, CC BY 3.0 IGO).  They were clipped
+  to the Eurostat GISCO Countries 2020 country outlines, simplified at 0.75
+  map units, snapped to the country ring vertices, rounded to the integer map
+  grid and partitioned by planar linework so every shared border and every
+  CNTR neighbour edge (Poland, Slovakia, Hungary, Romania and the Black Sea
+  coast) is exact.  The generator checks that the province faces cover the
+  country outline and do not overlap.  Tiny artifact polygons and
+  point-touching invalid enclave holes were dropped, so a few minor boundary
+  details are approximated.
+- *On-screen window controls*: =--window= draws a high-contrast cluster of
+  geometric buttons in the lower-left corner — pan up, pan left, fit, pan
+  right, pan down, zoom in, zoom out, advance tick and next map mode.  Click a
+  button to act, hover for a lighter face and pointer cursor, and the title
+  shows the hovered control.  =Tab= and =Shift+Tab= move focus through the
+  buttons, =Enter= or =Space= activates the focused button, and =Escape=
+  clears focus before closing the window.  The focused button gets a yellow
+  focus ring and its label appears in the title; the tick button is dimmed in
+  a =--replay= session.  This complements the existing drag/arrow/WASD pan,
+  wheel and =+=- zoom, =F= fit, =1=–=5= and =M= map modes, =Space= tick and
+  =Q= close.  New code: =src/window/hud.rs= with layout, drawing, hit tests
+  and two unit tests.
+
+** Changed
+
+- *Demo map*: =examples/demo/map.scm= grows from 1.45 MB to 1.93 MB
+  (2,018,568 bytes) and from 261 to 324 provinces: 37 countries, 316 land
+  provinces and eight sea zones, on the same 8000×9500 canvas.  The previous
+  260 land provinces keep their shapes, keys and borders; the old single
+  =ukraine= key is replaced by the 27 Ukrainian keys and the 37 Moldovan keys
+  are new.  =tools/extra-regions.geojson= now holds the five outlines for
+  Andorra, Bosnia and Herzegovina, Monaco, San Marino and Vatican City, since
+  Ukraine and Moldova are partitioned provinces.
+- *Sea links*: the Black Sea zone links to Odesa, Mykolaiv, Kherson,
+  Zaporizhzhia, Donetsk, Crimea and Sevastopol instead of the old Ukraine
+  province.
+- *Rules story*: the fifteen realms still hold 32 provinces at setup and claim
+  the same provinces on ticks 1 to 4 (47, 62, 76 and 90 owned); they now reach
+  across Ukraine and Moldova and own all 316 land provinces on tick 55.  The
+  demo rules comment and map header document the new story.
+- *Tests*: =tests/script.rs= and =tests/check.rs= move to 324 provinces, 316
+  land provinces, tick 55, the regenerated neighbour, topology and ring lists,
+  and Ukrainian and Moldovan metadata/era checks (=kyiv=, =lviv=, =chisinau=,
+  =transnistria=, =gagauzia=).  Total unit tests: 89 library plus 6 CLI.
+- *Documentation*: the README, user guide, contributing guide, architecture,
+  FAQ, rendering guide and documentation index describe the 37-country map,
+  the 27 Ukrainian and 37 Moldovan provinces, the GeoBoundaries/GISCO sources
+  and licences, the rebuild recipe, the 56-frame demo GIF, and how to run the
+  example map in a window with mouse, keyboard and accessible controls.
+- The crate version is 0.14.0.  Save format =kortr-save 2=, log format
+  =kortr-log 1= and state hash tag =kortr-state-3= are unchanged, but the new
+  map has a different province count and identity, so saves and logs written
+  for the 0.13.0 map do not load on the 0.14.0 map.
+
+** Limits
+
+- The window still presents only the software renderer; the Compatibility and
+  Native GPU backends, cached ID tiles and a text interface remain milestones.
+- The provincial borders of Ukraine and Moldova are approximated from
+  simplified GeoBoundaries ADM1 outlines on the map grid; a few tiny boundary
+  artifacts and point-touching enclave holes were dropped rather than
+  weakening the map format's hole rules.
+- The British Isles, the Baltic states, Belarus, Russia and Turkey are still
+  not modelled, and the sea zones cover their area.
+- Bosnia and Herzegovina, Kosovo and the microstates are single provinces
+  rather than subdivided; the Balkans, Greece, Ukraine and Moldova use
+  subnational units.
+
+** Verified
+
+- =cargo fmt --all -- --check=,
+  =cargo clippy --all-targets --locked -- -D warnings=,
+  =RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --locked=,
+  =cargo test --locked= and =cargo build --release --locked= pass: 95 unit
+  tests (89 library plus 6 CLI) and six integration processes (=script=,
+  =scenario=, =resume=, =events=, =replay= and =check=).
+- =guile tools/build_demo_map.scm= run twice writes the same bytes for
+  =examples/demo/map.scm= (324 provinces, 316 land and 8 sea zones, 2,018,568
+  bytes).
+- =kortr examples/demo --check= reports 324 provinces and =check: ok=.
+- =kortr examples/demo --window --ticks 0= opens an interactive window with
+  the on-screen control cluster on the Wayland display and on X11 without
+  errors; =--window --out= and =--window --renderer native= still fail before
+  Guile starts.
+- =guile tools/build_demo_gif.scm= rebuilds =docs/demo.gif= (56 frames,
+  800×994) and =docs/demo.png= (2000×2375).
+- The demo at tick 2 reports 62 owned provinces and state
+  =2b49573fd66889bb=; tick 55 reports 316 owned provinces and state
+  =3f45091db18ed752=.
+
 * 0.13.0 — 2027-01-01
 
 Kortr opens its first interactive window: =kortr DIR --window= presents the

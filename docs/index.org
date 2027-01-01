@@ -55,10 +55,12 @@ colours and what each tick does.  This page is the map of the documentation.
   Five map modes share the same ID buffer: political, terrain, culture,
   religion and country.  =kortr DIR --window= presents the same frames in an
   interactive Wayland or X11 window with pan, zoom, hover, click picking, map
-  mode switching and tick stepping.
+  mode switching, tick stepping and on-screen buttons that work with the mouse
+  or with =Tab= / =Shift+Tab= focus and =Enter= or =Space=; the title names
+  the focused or hovered control.
 - *Hardware tiers* are chosen by policy: =auto= tries =native=, then
   =compatibility=, then =software=.  Only the software tier is implemented in
-  0.13.0; the other two are contracts with a tested fallback ladder and backend
+  0.14.0; the other two are contracts with a tested fallback ladder and backend
   seam.
 
 * Documentation pages

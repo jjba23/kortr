@@ -17,9 +17,9 @@ and pixels live in Rust; the rules live in GNU Guile Scheme.
 * Is Kortr a game?
 
 No.  It is an engine for making map-centred strategy games.  The Europe demo
-in =examples/demo/= is a worked scenario with real province outlines for 20
-countries, from Portugal to Finland, not a product.  Games built on Kortr
-bring their own maps, rules, scenarios and interface.
+in =examples/demo/= is a worked scenario with real province outlines for 37
+countries, from Portugal to Ukraine and Moldova, not a product.  Games built
+on Kortr bring their own maps, rules, scenarios and interface.
 
 * Who is it for?
 
@@ -47,13 +47,13 @@ reads as named fields.
 Yes, today through the *software renderer*, which needs no GPU at all.  The
 policy for GPU machines is already designed and tested: =auto= tries =native=,
 then =compatibility= (OpenGL 3.3 / GLES 3.0), then =software=.  The two GPU
-backends are not implemented in 0.13.0 yet; they are the next milestone.  The
+backends are not implemented in 0.14.0 yet; they are the next milestone.  The
 software tier is also the safe mode, remote-desktop path, VM path and CI path,
 and it backs the interactive =--window=.
 
 * Can I get nicer graphics on a good GPU?
 
-Not in 0.13.0.  =--window= opens an interactive native window, but it
+Not in 0.14.0.  =--window= opens an interactive native window, but it
 presents the software renderer; the GPU tier table, quality profiles (FXAA,
 MSAA, terrain relief, normal maps, gradient borders, post-processing) and
 backend seam exist as tested policy and no GPU renderer is built yet.
@@ -73,7 +73,7 @@ a palette and neighbour comparison.  See
 
 * Why does =--renderer native= fail?
 
-Because no native backend is built in 0.13.0.  The fallback ladder deliberately
+Because no native backend is built in 0.14.0.  The fallback ladder deliberately
 does not downgrade an explicit =native= request: a user who asks for the best
 path should not silently receive the slow one.  Use =auto= or =software=.
 
@@ -81,8 +81,11 @@ path should not silently receive the slow one.  Use =auto= or =software=.
 
 No.  The command line scenario runner, the software renderer, =--out= image
 export and =--check= work headless, which is why the same path is used in CI.
-=kortr DIR --window= opens an optional Wayland or X11 window with pan, zoom,
-picking, map modes and tick stepping; it needs a display, while a text UI and
+=kortr DIR --window= opens an optional Wayland or X11 window with on-screen
+pan/zoom/fit/tick/map-mode buttons, drag and keyboard panning, wheel zoom,
+picking, map modes and tick stepping.  The buttons work with the mouse or with
+=Tab= / =Shift+Tab= focus and =Enter= or =Space=, and the focused control is
+named in the window title.  The window needs a display, while a text UI and
 the GPU backends are still milestones for later.
 
 * How do I make islands and straits?
@@ -98,9 +101,9 @@ add a =(hole ...)= form to the surrounding province: the hole cuts the shape
 out, and an enclave declared later with the same ring shares the hole edges and
 becomes a neighbour with no link.  The demo uses holes for Brussels in Flemish
 Brabant, the Antwerp exclave ring in Noord-Brabant, Berlin in Brandenburg, a
-small Bremen exclave ring in Lüneburg, the shared Warsaw Capital Region and
-Mazovia rings, and small NUTS exclave rings in Kuyavia-Pomerania (from
-Mazovia) and Lesser Poland (from Silesia).
+small Bremen exclave ring in Lüneburg, Kyiv in Kyiv Oblast, the shared Warsaw
+Capital Region and Mazovia rings, and small NUTS exclave rings in
+Kuyavia-Pomerania (from Mazovia) and Lesser Poland (from Silesia).
 A sea zone under the land, a separate island province or a
 strait shares no edge with its neighbour, so add =(link KEY_A KEY_B)= between
 the provinces.  Declare sea zones before the land so land and island rings

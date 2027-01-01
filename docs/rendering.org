@@ -13,12 +13,15 @@ remote desktop and a CI runner.  The same map data is used everywhere; the
 presentation layer chooses how much work to do and degrades in steps instead of
 failing.
 
-* Status in 0.13.0
+* Status in 0.14.0
 
 - The *software* tier is implemented and registered, and it backs both image
-export and the interactive =--window=.  The window adds a public =Camera=
-(=src/render/view.rs=) and =render_software_view=, which draws the visible
-sub-view and hovered/selected highlights into the same =Frame= and ID buffer.
+  export and the interactive =--window=.  The window adds a public =Camera=
+  (=src/render/view.rs=) and =render_software_view=, which draws the visible
+  sub-view and hovered/selected highlights into the same =Frame= and ID buffer.
+  The on-screen pan/zoom/fit/tick/map-mode controls are painted over the
+  finished software frame by =src/window/hud.rs= with geometric icons and
+  focus/hover rings, so they need no font or GPU path.
 - The *compatibility* (OpenGL 3.3 / GLES 3.0) and *native* (Vulkan / Metal /
   D3D12) tiers are design contracts for the next milestone.  Their policy,
   quality profiles, fallback ladder and backend seam exist and are tested with

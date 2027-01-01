@@ -23,31 +23,34 @@ the software renderer runs on any CPU.
 
 *[[file:docs/guide.org][User guide]]* · *[[file:docs/rendering.org][Rendering & performance]]* · *[[file:docs/architecture.org][Architecture]]* · *[[file:docs/contributing.org][Contributing]]* · *[[file:docs/faq.org][FAQ]]* · [[file:NEWS.org][Changelog]] · [[file:docs/index.org][All documentation]]
 
-#+attr_html: :width 800 :alt Animated demo of Kortr rendering a map of Europe — 36 countries from Portugal to Ukraine, 253 land provinces and eight sea zones — while Guile Scheme rules play fifteen realms, from Frisia and Castile to Sweden and Venice, for 32 ticks until every province is claimed
+#+attr_html: :width 800 :alt Animated demo of Kortr rendering a map of Europe — 37 countries from Portugal to Ukraine and Moldova, 316 land provinces and eight sea zones — while Guile Scheme rules play fifteen realms, from Frisia and Castile to Sweden and Venice, for 55 ticks until every province is claimed
 [[file:docs/demo.gif]]
 
-*The Europe demo.*  Setup and ticks 1–32, drawn by the software renderer with no
-GPU.  The map covers 36 countries of Europe: 253 land provinces — the 246
+*The Europe demo.*  Setup and ticks 1–55, drawn by the software renderer with no
+GPU.  The map covers 37 countries of Europe: 316 land provinces — the 246
 Eurostat GISCO NUTS 2021 level-2 regions of 29 countries (the twelve Dutch,
 eleven Belgian, one Luxembourg, five Danish, 38 German, 17 Polish, 22 French,
 seven Swiss, nine Austrian, eight Czech, four Slovak, eight Hungarian, two
 Slovenian, four Croatian, 21 Italian, 16 Spanish, five Portuguese, eight
 Swedish, six Norwegian, four Finnish, three Albanian, six Bulgarian, thirteen
 Greek, one Liechtenstein, one Montenegrin, one North Macedonian, one Maltese,
-eight Romanian and four Serbian regions), plus single provinces for Bosnia and
-Herzegovina, Kosovo, Ukraine, Andorra, Monaco, San Marino and Vatican City —
-islands, lakes and enclave holes, and eight sea zones around the coast.  The rules play *fifteen realms*: Frisia, Holland and
+eight Romanian and four Serbian regions), the 27 Ukrainian ADM1 units (24
+oblasts plus Kyiv, Crimea and Sevastopol), the 37 Moldovan ADM1 units (32
+districts, the municipalities of Bălți, Bender and Chișinău, and Gagauzia and
+Transnistria), plus single provinces for Bosnia and Herzegovina, Kosovo,
+Andorra, Monaco, San Marino and Vatican City — islands, lakes and enclave
+holes, and eight sea zones around the coast.  The rules play *fifteen realms*: Frisia, Holland and
 Brabant in the Low Countries; Denmark and Sweden in the north; Prussia,
 Bavaria, Austria, Bohemia, Poland and Hungary in the centre; Venice in Italy;
 France in the west; and Castile and Portugal in Iberia.  Each holds two or
 three provinces at setup and claims the first reachable province every tick,
 so the map fills from fifteen directions at once: the Dutch and German lands
 fill first, France and the Alps follow, and the fifteen realms meet in
-Germany, the Balkans, Ukraine and the microstates until all 253 land provinces
-are owned on tick 32.  The map frames are actual BMP files written by =kortr
-examples/demo --out ...= at setup and ticks 1 through 32;
+Germany, the Balkans, Ukraine, Moldova and the microstates until all 316 land
+provinces are owned on tick 55.  The map frames are actual BMP files written by =kortr
+examples/demo --out ...= at setup and ticks 1 through 55;
 =tools/build_demo_gif.scm= renders them, draws the captions with ImageMagick
-and assembles the GIF with gifsicle.  The tick-32 still frame lives at
+and assembles the GIF with gifsicle.  The tick-55 still frame lives at
 =docs/demo.png=.
 
 |                        |                                                                 |
@@ -86,17 +89,21 @@ The name *Kortr* is built on Old Norse =kort= ("map", the source of Icelandic
 
 * Status: a working vertical slice
 
-Version 0.13.0 opens Kortr's first interactive window.  =kortr DIR --window=
-presents the software-rendered map in a native Wayland or X11 window (winit and
-softbuffer): drag or use the keyboard to pan, scroll to zoom around the cursor,
-click to pick a province, switch the five map modes and step ticks while the
-rules engine stays alive.  The same release extends the Europe demo to 36
-countries and 261 provinces (253 land and eight sea zones): the whole Balkans,
-Ukraine and the European microstates, with the 0.12.0 lake cut-outs still in
-place.  The demo plays fifteen realms from Frisia and Castile to Sweden and
-Venice for 32 ticks until all 253 land provinces are claimed.  Command logs
-and replay from 0.6.0 still work without changes.  It is still a vertical
-slice, not a finished engine.
+Version 0.14.0 splits Ukraine and Moldova into their provinces and makes the
+interactive window usable with the mouse and keyboard alike.  =kortr DIR
+--window= presents the software-rendered map in a native Wayland or X11 window
+(winit and softbuffer) with on-screen pan, zoom, fit, tick and map-mode
+buttons: click a button, drag or use the keyboard to pan, scroll to zoom
+around the cursor, click a province to pick it, switch the five map modes and
+step ticks while the rules engine stays alive; =Tab= and =Shift+Tab= move
+focus between the buttons and =Enter= or =Space= activates them.  The Europe
+demo now covers 37 countries and 324 provinces (316 land and eight sea zones):
+the whole Balkans, the 27 Ukrainian ADM1 units, the 37 Moldovan ADM1 units and
+the European microstates, with the 0.12.0 lake cut-outs still in place.  The
+demo plays fifteen realms from Frisia and Castile to Sweden and Venice for 55
+ticks until all 316 land provinces are claimed.  Command logs and replay from
+0.6.0 still work without changes.  It is still a vertical slice, not a
+finished engine.
 
 ** Works now
 
@@ -119,7 +126,9 @@ slice, not a finished engine.
   =examples/demo/map.scm= from the bundled =tools/nuts2-2021-level2.geojson=
   (the 246 NUTS 2021 level-2 regions of 29 countries, without overseas
   regions), =tools/extra-regions.geojson= (GISCO Countries 2020 outlines for
-  Bosnia and Herzegovina, Ukraine and the microstates), Kosovo's derived gap
+  Andorra, Bosnia and Herzegovina, Monaco, San Marino and Vatican City),
+  =tools/eastern-subregions.geojson= (the GeoBoundaries ADM1 provinces of
+  Ukraine and Moldova, partitioned on the GISCO outlines), Kosovo's derived gap
   ring and the metadata in the script.  It is a Guile 3 program that needs
   only modules shipped with Guile, including its own small JSON reader, checks
   that the GeoJSON features and metadata region IDs match, and needs no files
@@ -204,11 +213,15 @@ slice, not a finished engine.
   a per-mode palette, darkens province/realm/coast/data borders, supports
   picking from the same buffer, and writes a 24-bit BMP.  No GPU is needed.
 - *Interactive window*: =--window= opens a native Wayland or X11 window through
-  winit and softbuffer, presents the software frame, and adds a public camera
+  winit and softbuffer, presents the software frame with an on-screen control
+  cluster (pan, zoom, fit, tick and map-mode buttons), and adds a public camera
   (pan, zoom around the cursor, fit), hover and click picking with highlights,
-  map-mode keys and a Space bar that steps ticks through a live rules session.
-  =--save= and =--log= are written when the window closes.  It stays optional:
-  the command line and BMP export still work headlessly.
+  map-mode keys, map-mode buttons and a tick button that steps ticks through a
+  live rules session.  The buttons work with the mouse and with =Tab= /
+  =Shift+Tab= focus, =Enter= or =Space=, and =Escape= clears focus; the title
+  names the focused or hovered control.  =--save= and =--log= are written when
+  the window closes.  It stays optional: the command line and BMP export still
+  work headlessly.
 - *Renderer policy and seam*: chooses a tier with a fallback ladder and a
   quality profile per adapter class.  Backends implement =MapRenderer= and
   register with =RendererHost=, which hands the chosen plan to the backend's
@@ -217,10 +230,11 @@ slice, not a finished engine.
   registered today; the GPU tiers are contracts with a clear plan.
 - *Checks*: unit tests for the map, map checker, names, province data and
   history, campaign and event queue, saves, command logs and replay, map modes,
-  renderer and policy, the camera and highlighted sub-view, a 5,000 province
-  render test, and six end-to-end processes through Guile: rules and callbacks,
-  a scenario run with a stub Compatibility host, resuming a saved campaign,
-  scheduled events, command log replay and the map checker.
+  renderer and policy, the camera and highlighted sub-view, the window control
+  layout and drawing, a 5,000 province render test, and six end-to-end
+  processes through Guile: rules and callbacks, a scenario run with a stub
+  Compatibility host, resuming a saved campaign, scheduled events, command log
+  replay and the map checker.
 - *A small command line*: one command opens a scenario, runs ticks, can resume
   and write saves, record and replay command logs, check the map and rules,
   resolves localized names for a viewer, chooses a map mode, prints a summary
@@ -292,7 +306,7 @@ put the build directory on =PATH= for this shell:
 
 #+begin_src sh
 export PATH="$PWD/target/release:$PATH"
-kortr --version        # kortr 0.13.0
+kortr --version        # kortr 0.14.0
 #+end_src
 
 Every =kortr ...= command in the documentation works after that; without it,
@@ -302,16 +316,18 @@ with =cargo run --release -- ...=.
 * Quick start: your first map in under a minute
 
 The worked example is [[file:examples/demo/map.scm][Europe]], a
-261-province map (253 land, eight sea): the twelve Dutch provinces, the eleven
+324-province map (316 land, eight sea): the twelve Dutch provinces, the eleven
 Belgian NUTS 2021 regions, Luxembourg, the five Danish regions, the 38 German
 NUTS 2021 regions, the 17 Polish NUTS 2021 regions, the 22 French, seven Swiss,
 nine Austrian, eight Czech, four Slovak, eight Hungarian, two Slovenian, four
 Croatian, 21 Italian, 16 Spanish, five Portuguese, eight Swedish, six
 Norwegian, four Finnish, three Albanian, six Bulgarian, 13 Greek, one
 Liechtenstein, one Montenegrin, one North Macedonian, one Maltese, eight
-Romanian and four Serbian regions, plus Bosnia and Herzegovina, Kosovo,
-Ukraine, Andorra, Monaco, San Marino and Vatican City, with fifteen realms and
-32 ticks that claim every land province:
+Romanian and four Serbian regions, the 27 Ukrainian ADM1 units (24 oblasts
+plus Kyiv, Crimea and Sevastopol), the 37 Moldovan ADM1 units (districts,
+municipalities, Gagauzia and Transnistria), plus Bosnia and Herzegovina,
+Kosovo, Andorra, Monaco, San Marino and Vatican City, with fifteen realms and
+55 ticks that claim every land province:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --out /tmp/kortr-demo.bmp
@@ -322,10 +338,10 @@ Ryzen 5 7640U):
 
 #+begin_example
 scenario: Europe
-provinces: 261
+provinces: 324
 realms: 15 (62 owned provinces)
 ticks: 2
-state: e9e70a06934f027c
+state: 2b49573fd66889bb
 map-mode: political
 renderer: software
 wrote: /tmp/kortr-demo.bmp (1280x720, 13.9 ms)
@@ -337,18 +353,21 @@ take Guile keyword arguments (=#:name= style), quasiquote and list processing
 build a =(map ...)= datum that Rust then validates.  A static quoted datum is still read without Guile for fast,
 line-numbered schema errors.
 The outlines are adapted from the Eurostat GISCO NUTS 2021 level-2 regions for
-29 countries and GISCO Countries 2020 for Bosnia and Herzegovina, Ukraine and
-the microstates, projected with the same equirectangular transform so every
-international border shares complete edges; Kosovo's ring is the gap left by
-its NUTS 2021 neighbours; extra rings cover Texel, the Wadden islands, the
-separate Zeeland land rings, Rügen, Sylt, Fehmarn, Bornholm, Funen, Zealand,
-Lolland, Falster, Møn, the Hel peninsula, the Croatian archipelago, the Greek
-archipelagos, Malta, the Swedish skerries and the Norwegian fjord coast.
-Brussels is cut out of Flemish Brabant, the Antwerp exclave ring out of
-Noord-Brabant, Berlin out of Brandenburg, a small Bremen exclave ring out of
-Lüneburg, Budapest out of Pest, and the Warsaw Capital Region and Mazovia share
-hole and exclave rings; small NUTS exclave rings also fill holes in
-Kuyavia-Pomerania (from Mazovia) and Lesser Poland (from Silesia).  Each
+29 countries, GISCO Countries 2020 for Bosnia and Herzegovina and the
+microstates, and the GeoBoundaries ADM1 outlines for Ukraine and Moldova
+(OpenStreetMap/Wambacher, ODbL 1.0; UNHCR/OCHA FISS, CC BY 3.0 IGO) clipped to
+the GISCO countries and partitioned on the map grid, all in one equirectangular
+projection so every international border shares complete edges; Kosovo's ring
+is the gap left by its NUTS 2021 neighbours; extra rings cover Texel, the
+Wadden islands, the separate Zeeland land rings, Rügen, Sylt, Fehmarn,
+Bornholm, Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula, the
+Croatian archipelago, the Greek archipelagos, Malta, the Swedish skerries and
+the Norwegian fjord coast.  Brussels is cut out of Flemish Brabant, the
+Antwerp exclave ring out of Noord-Brabant, Berlin out of Brandenburg, a small
+Bremen exclave ring out of Lüneburg, Budapest out of Pest, Kyiv out of Kyiv
+Oblast, and the Warsaw Capital Region and Mazovia share hole and exclave
+rings; small NUTS exclave rings also fill holes in Kuyavia-Pomerania (from
+Mazovia) and Lesser Poland (from Silesia).  Each
 enclave or exclave ring is filled by a later province with the same ring, so
 the shared hole edges make the neighbours without a link.  Islands that are
 regions of their own — Corsica, Sardinia, Sicily, the Balearic Islands, Malta,
@@ -361,8 +380,9 @@ lake outlines, so the sea zone underneath shows through and the polders and
 lake islands stay land.  Lakes and gaps the outlines leave as a gap show the
 sea zone too; the microstates are filled by their own provinces.
 =tools/build_demo_map.scm= rebuilds this map from the bundled NUTS 2021 subset,
-the GISCO Countries 2020 outlines, the lake outlines and the metadata tables
-in the script; see [[file:docs/contributing.org][Contributing]] for the recipe.
+the GISCO Countries 2020 outlines, the eastern subregion outlines, the lake
+outlines and the metadata tables in the script; see
+[[file:docs/contributing.org][Contributing]] for the recipe.
 The output is a 24-bit BMP that any image viewer opens.  To convert it to PNG
 (ImageMagick 7; use =convert= on ImageMagick 6):
 
@@ -370,18 +390,42 @@ The output is a 24-bit BMP that any image viewer opens.  To convert it to PNG
 magick /tmp/kortr-demo.bmp /tmp/kortr-demo.png
 #+end_src
 
-Open the same map as an interactive window instead of an image:
+Open the same map as an interactive window instead of an image.  You need a
+Wayland or X11 display (the window uses winit and softbuffer, which are already
+built by =cargo build --release=; no extra packages are needed):
 
 #+begin_src sh
 cargo run --release -- examples/demo --window --ticks 2
 #+end_src
 
-Drag with the left mouse button or use the arrow keys or WASD to pan, scroll
-or use + and - to zoom around the cursor, press F to fit the map, 1-5 or M to
-switch map modes, Space to advance one tick and Q or Escape to close.  A click
-selects a province and the title shows the selected and hovered localized
-names; =--save= and =--log= are written when the window closes, including
-ticks stepped interactively.  =--window= cannot be combined with =--out=.
+The window opens at 1280×720 by default; add =--size 1600x1000= to start at
+another size, or =--ticks 0= to start at setup before any tick has run.  Once
+the window is open, the map can be driven entirely with the mouse, entirely
+with the keyboard, or both:
+
+| Input | Action |
+|-------+--------|
+| On-screen buttons (lower-left corner) | Click the arrows to pan, the corners icon to fit the map, + and − to zoom, the play triangle to advance a tick (dimmed in a replay) and the three-dot icon to switch map modes |
+| Left drag, arrow keys or W A S D | Pan the map, clamped to the canvas |
+| Mouse wheel, =+= or =-= | Zoom around the cursor or the window centre |
+| =F= or Home | Fit the whole map again |
+| =1=..=5= or =M= | Political, terrain, culture, religion or country map mode |
+| Left click on the map | Select the province under the cursor (highlighted) |
+| Hover | Show the province name (and any hovered control) in the title |
+| =Tab= / =Shift+Tab= | Move keyboard focus between the on-screen buttons |
+| =Enter= or Space (with a button focused) | Activate the focused button |
+| =Space= (no button focused) | Advance one tick when rules are loaded (disabled in a =--replay= session) |
+| =Escape= | Clear button focus; press again to close the window |
+| =Q= | Close the window |
+
+Each button is a high-contrast geometric icon so it does not depend on a font;
+the focused button gets a yellow ring and the title names it, the hovered
+button gets a lighter face and a pointer cursor, and the on-screen targets
+scale with the window height so they stay usable on small windows.  The title
+shows the tick, map mode, selected and hovered localized names and the
+focused or hovered control.  =--save= and =--log= are written when the window
+closes, including ticks stepped interactively.  =--window= cannot be combined
+with =--out=.  Without a display, use =--out= or =--check= as before.
 
 Try the story one tick at a time:
 
@@ -407,9 +451,9 @@ takes Zeeland, Brabant takes Dutch Limburg and Frisia crosses into Germany at
 Weser-Ems (62 owned), so all twelve Dutch land provinces are claimed while the
 sea stays unowned.  Tick 3 adds Antwerp, Belgian Limburg and Hanover (76
 owned), tick 4 adds East Flanders, Flemish Brabant and Brunswick (90 owned),
-and the fifteen realms then meet in Germany, the Alps, Italy and the Balkans
-until all 253 land provinces are owned on tick 32 while the eight sea zones
-stay unowned.
+and the fifteen realms then meet in Germany, the Alps, Italy, the Balkans,
+Ukraine and Moldova until all 316 land provinces are owned on tick 55 while
+the eight sea zones stay unowned.
 
 The demo provinces also carry dated data.  Each has default 2024 country,
 culture, religion, inhabitants and major municipalities/cities (=gemeente= in
@@ -419,8 +463,9 @@ the Netherlands and Flanders, =commune= in Wallonia and Luxembourg, bilingual
 Spain, =concelho= in Portugal, =obec= in Czechia and Slovakia, =varos= in
 Hungary, =grad= in Croatia, =mesto= in Slovenia, =bashki= in Albania, =obshtina=
 in Bulgaria, =dimos= in Greece, =opstina= in Montenegro, Serbia and North
-Macedonia, =municipiu= in Romania, =misto= in Ukraine, =kommun= in Sweden and
-Norway and =kunta= in Finland), plus historical eras.  For example, Liege is Roman
+Macedonia, =municipiu= and =oras= in Romania and Moldova, =misto= and =raion=
+in Ukraine, =kommun= in Sweden and Norway and =kunta= in Finland), plus
+historical eras.  For example, Liege is Roman
 with =latin= culture and =roman-pagan= religion in year 100, Cologne is an
 electorate in 1200, the Danish Capital Region is Danish and Lutheran in 1600,
 Lesser Poland is part of the Kingdom of Poland in 1200, Brittany is the Celtic
@@ -469,9 +514,9 @@ cargo run --release -- examples/demo --ticks 0 --language fi      # scenario: Eu
 #+end_src
 
 Recolour the same map in other modes.  =culture= shows Frisian Friesland apart
-from the Dutch and Belgian provinces; =country= separates all 36 countries,
-from Portugal to Ukraine; =religion= and =terrain= colour the same province ID
-map:
+from the Dutch and Belgian provinces; =country= separates all 37 countries,
+from Portugal to Ukraine and Moldova; =religion= and =terrain= colour the same
+province ID map:
 
 #+begin_src sh
 cargo run --release -- examples/demo --ticks 2 --map-mode culture --out /tmp/culture.bmp
@@ -545,14 +590,14 @@ OPTIONS:
 | =--replay FILE= | Apply a =kortr-log 1= file to a fresh campaign on the map instead of loading rules and ticking: =rules.scm= is not read, no rules or ticks run and the rules engine is not started (static map data needs no Guile).  Cannot be used with =--ticks=, =--load= or =--log=; =--save=, =--out=, =--size=, =--language=, =--as-realm= and =--map-mode= work on the replayed state. |
 | =--check= | Checks the scenario and exits without running the full scenario or writing a save, log or image.  Reports gaps, overlaps, unreachable provinces, missing neighbours and province or realm keys that =rules.scm= rejects in =setup= or the first tick.  Cannot be used with run options.  The summary prints =check: ok= or an issue list; exit status is 0 when clean and 1 when issues are found. |
 | =--out FILE= | Renders after the last tick and writes a 24-bit BMP.  Without it, no image is made. |
-| =--window= | Opens a native Wayland or X11 window instead of writing a BMP.  Drag or arrows/WASD pan, wheel or +/- zoom around the cursor, F fits, 1-5 or M switch map modes, click selects, Space advances a tick when rules are loaded, Q or Escape closes.  Cannot be combined with =--out=; =--save= and =--log= are written when the window closes. |
+| =--window= | Opens a native Wayland or X11 window instead of writing a BMP.  On-screen buttons in the lower-left corner pan, zoom, fit, advance a tick when rules are loaded and switch map modes; Tab/Shift+Tab move focus, Enter or Space activates the focused button, Escape clears focus then closes.  Drag or arrows/WASD pan, wheel or +/- zoom around the cursor, F fits, 1-5 or M switch map modes, click selects, Space advances a tick when no button is focused, Q closes.  Cannot be combined with =--out=; =--save= and =--log= are written when the window closes. |
 | =--size WxH= | Output or initial window size.  Maximum side 8,192 pixels; maximum 16,777,216 pixels (for example 4096×4096 or 8192×2048). |
 | =--renderer NAME= | =auto=, =software=, =compatibility= or =native=.  On the built-in host =auto= and =compatibility= resolve to =software=; =native= fails today because no GPU backend is built. |
 | =--map-mode NAME= | =political= (default), =terrain=, =culture=, =religion= or =country=.  Political uses realm colours; the other modes colour the same province ID map from map data. |
 | =--language TAG= | Adds a viewer language preference, most preferred first.  Repeat it for a fallback order.  Tags are case-insensitive ASCII such as =nl=, =en-GB= or =fy=. |
 | =--as-realm REALM= | Puts the named realm's language (set by =rules.scm=) before the =--language= tags, so names follow the player's perspective.  An unknown realm is an error. |
 | =-h=, =--help= | Print usage and exit. |
-| =-V=, =--version= | Print =kortr 0.13.0=. |
+| =-V=, =--version= | Print =kortr 0.14.0=. |
 
 Exit status is 0 on success, 1 when =--check= finds issues, and 2 for a usage,
 map, rule, save, log, viewer realm, renderer or output error.  Errors go to
@@ -590,8 +635,8 @@ path that keeps 1-based line numbers.
 ** Map format at a glance
 
 A small map shows the shape of the file (the demo in =examples/demo/map.scm= has
-261 provinces: 36 countries' regions from Portugal to Ukraine and 8 sea zones,
-with detailed outlines):
+324 provinces: 37 countries' regions from Portugal to Ukraine and Moldova and
+8 sea zones, with detailed outlines):
 
 #+begin_src scheme
 ; The final value of map.scm is a (map ...) datum.  A static quoted datum is
@@ -845,7 +890,7 @@ work to do.
 - On =native=, the adapter matters.  A discrete GPU gets the full quality
   profile.  An integrated GPU gets the same map with FXAA and no heavy effects,
   and a 32 MB tile budget (graphics memory on an integrated GPU is system RAM).
-- Only the software tier is registered in 0.13.0.  =RendererHost= is the seam:
+- Only the software tier is registered in 0.14.0.  =RendererHost= is the seam:
   a backend registers a tier and a factory, the host picks the plan and hands it
   to that factory, and =Scenario= renders through the result.  Adding a GPU
   backend means registering it after its probe passes and passing the host to
@@ -952,8 +997,9 @@ NEWS.org                release notes
 
 1. *Window and GPU baseline*: the first window milestone is in place — =--window=
    opens a Wayland or X11 window with camera pan/zoom, hover, click picking,
-   map-mode switching and tick stepping over the software renderer.  Next:
-   cached ID tiles and the Compatibility and Native GPU tiers.
+   map-mode switching, tick stepping and on-screen mouse/Tab-focusable
+   controls over the software renderer.  Next: cached ID tiles and the
+   Compatibility and Native GPU tiers.
 2. *Runtime quality control*: watch frame time; drop post effects, then MSAA,
    then relief, then render scale; fall back a tier after device loss.
 3. *Map pipeline*: the map checker (=kortr DIR --check=) reports gaps,

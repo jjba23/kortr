@@ -58,7 +58,7 @@ fn run() -> Result<(), String> {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/demo");
     let map = Map::from_file(&directory.join("map.scm")).map_err(|error| error.to_string())?;
     check_eq(map.name(), "Europe", "map name")?;
-    check_eq(map.len(), 261, "province count")?;
+    check_eq(map.len(), 324, "province count")?;
     check_eq(map.width(), 8000, "map width")?;
     check_eq(map.height(), 9500, "map height")?;
     check_eq(map.primary_language(), Some("en"), "map primary language")?;
@@ -1171,7 +1171,11 @@ fn run() -> Result<(), String> {
             "la",
             "Civitas Vaticana",
         ),
-        ("ukraine", "Україна", "ru", "Украина"),
+        ("kyiv", "Київ", "de", "Kiew"),
+        ("lviv", "Львівська область", "fr", "Lviv"),
+        ("chisinau", "Chișinău", "de", "Kischinau"),
+        ("transnistria", "Transnistria", "de", "Transnistrien"),
+        ("gagauzia", "Găgăuzia", "fr", "Gagaouzie"),
     ] {
         check_eq(
             map.province_endonym(key),
@@ -1205,7 +1209,10 @@ fn run() -> Result<(), String> {
         ("monaco", "iso3166", "MC"),
         ("san_marino", "iso3166", "SM"),
         ("vatican_city", "iso3166", "VA"),
-        ("ukraine", "iso3166", "UA"),
+        ("kyiv", "iso3166", "UA-30"),
+        ("lviv", "iso3166", "UA-46"),
+        ("chisinau", "iso3166", "MD-CU"),
+        ("balti", "iso3166", "MD-BA"),
     ] {
         let data = map
             .province_data(key)
@@ -1234,23 +1241,41 @@ fn run() -> Result<(), String> {
         Some("national-capital"),
         "Andorra la Vella role",
     )?;
-    let modern_ukraine = map
-        .province_data("ukraine")
-        .ok_or_else(|| "ukraine has no data".to_owned())?;
+    let modern_kyiv = map
+        .province_data("kyiv")
+        .ok_or_else(|| "kyiv has no data".to_owned())?;
     check_eq(
-        modern_ukraine.inhabitants,
-        Some(37_000_000),
-        "modern Ukraine inhabitants",
+        modern_kyiv.inhabitants,
+        Some(2_950_000),
+        "modern Kyiv inhabitants",
     )?;
     check_eq(
-        modern_ukraine.divisions[0].name.as_str(),
+        modern_kyiv.divisions[0].name.as_str(),
         "Київ",
         "modern Kyiv division",
     )?;
     check_eq(
-        modern_ukraine.divisions[0].local_kind.as_deref(),
+        modern_kyiv.divisions[0].local_kind.as_deref(),
         Some("misto"),
         "Ukrainian city local kind",
+    )?;
+    let modern_chisinau = map
+        .province_data("chisinau")
+        .ok_or_else(|| "chisinau has no data".to_owned())?;
+    check_eq(
+        modern_chisinau.country.as_deref(),
+        Some("moldova"),
+        "modern Chisinau country",
+    )?;
+    check_eq(
+        modern_chisinau.divisions[0].name.as_str(),
+        "Chișinău",
+        "modern Chisinau division",
+    )?;
+    check_eq(
+        modern_chisinau.divisions[0].local_kind.as_deref(),
+        Some("municipiu"),
+        "Moldovan municipality local kind",
     )?;
     for (key, year, country) in [
         ("andorra", 100, "iberia"),
@@ -1268,9 +1293,12 @@ fn run() -> Result<(), String> {
         ("malta", 1700, "order_of_saint_john"),
         ("san_marino", 1700, "republic_of_san_marino"),
         ("vatican_city", 1200, "papal_states"),
-        ("ukraine", 100, "scythia"),
-        ("ukraine", 1200, "kyivan_rus"),
-        ("ukraine", 1700, "cossack_hetmanate"),
+        ("kyiv", 100, "scythia"),
+        ("kyiv", 1200, "kyivan_rus"),
+        ("kyiv", 1700, "cossack_hetmanate"),
+        ("chisinau", 100, "dacia"),
+        ("chisinau", 1200, "principality_of_moldavia"),
+        ("chisinau", 1700, "ottoman_empire"),
     ] {
         let era = map
             .province_data_at(key, year)
@@ -1295,7 +1323,7 @@ fn run() -> Result<(), String> {
     };
 
     // Lock the whole neighbour graph: shared-edge land borders between all
-    // 253 land provinces, links across straits and sea zones (including the
+    // 316 land provinces, links across straits and sea zones (including the
     // island crossings to Corsica, Sardinia, Sicily, the Balearic Islands,
     // Malta, Crete and the Aegean and Ionian islands, and Zealand's crossing
     // to Scania), enclave holes (Brussels, Antwerp, Berlin, Bremen, Budapest,
@@ -1404,10 +1432,16 @@ fn run() -> Result<(), String> {
             &[
                 "aegean_sea",
                 "barents_sea",
+                "crimea",
+                "donetsk",
+                "kherson",
+                "mykolaiv",
                 "northeast_bulgaria",
+                "odesa",
+                "sevastopol",
                 "southeast_bulgaria",
                 "southeast_romania",
-                "ukraine",
+                "zaporizhzhia",
             ],
         ),
         (
@@ -2160,10 +2194,11 @@ fn run() -> Result<(), String> {
             "lublin",
             &[
                 "holy_cross",
+                "lviv",
                 "mazovia",
                 "podlasie",
                 "subcarpathia",
-                "ukraine",
+                "volyn",
             ],
         ),
         (
@@ -2226,8 +2261,9 @@ fn run() -> Result<(), String> {
                 "holy_cross",
                 "lesser_poland",
                 "lublin",
-                "ukraine",
+                "lviv",
                 "vychodne_slovensko",
+                "zakarpattia",
             ],
         ),
         (
@@ -2742,7 +2778,7 @@ fn run() -> Result<(), String> {
                 "lesser_poland",
                 "stredne_slovensko",
                 "subcarpathia",
-                "ukraine",
+                "zakarpattia",
             ],
         ),
         ("budapest", &["pest"]),
@@ -2806,8 +2842,8 @@ fn run() -> Result<(), String> {
                 "eszak_magyarorszag",
                 "northwest_romania",
                 "pest",
-                "ukraine",
                 "vychodne_slovensko",
+                "zakarpattia",
             ],
         ),
         (
@@ -3566,9 +3602,10 @@ fn run() -> Result<(), String> {
                 "centre_romania",
                 "del_alfold",
                 "eszak_alfold",
+                "ivano_frankivsk",
                 "northeast_romania",
-                "ukraine",
                 "west_romania",
+                "zakarpattia",
             ],
         ),
         (
@@ -3585,22 +3622,34 @@ fn run() -> Result<(), String> {
         (
             "northeast_romania",
             &[
+                "briceni",
+                "cahul",
+                "cantemir",
                 "centre_romania",
+                "chernivtsi",
+                "edinet",
+                "falesti",
+                "glodeni",
+                "hincesti",
+                "leova",
+                "nisporeni",
                 "northwest_romania",
+                "riscani",
                 "southeast_romania",
-                "ukraine",
+                "ungheni",
             ],
         ),
         (
             "southeast_romania",
             &[
                 "black_sea",
+                "cahul",
                 "centre_romania",
                 "north_central_bulgaria",
                 "northeast_bulgaria",
                 "northeast_romania",
+                "odesa",
                 "south_muntenia",
-                "ukraine",
             ],
         ),
         (
@@ -3681,6 +3730,501 @@ fn run() -> Result<(), String> {
                 "west_romania",
             ],
         ),
+        ("volyn", &["lublin", "lviv", "rivne"]),
+        (
+            "rivne",
+            &["khmelnytskyi", "lviv", "ternopil", "volyn", "zhytomyr"],
+        ),
+        (
+            "lviv",
+            &[
+                "ivano_frankivsk",
+                "lublin",
+                "rivne",
+                "subcarpathia",
+                "ternopil",
+                "volyn",
+                "zakarpattia",
+            ],
+        ),
+        (
+            "zakarpattia",
+            &[
+                "eszak_alfold",
+                "ivano_frankivsk",
+                "lviv",
+                "northwest_romania",
+                "subcarpathia",
+                "vychodne_slovensko",
+            ],
+        ),
+        (
+            "ivano_frankivsk",
+            &[
+                "chernivtsi",
+                "lviv",
+                "northwest_romania",
+                "ternopil",
+                "zakarpattia",
+            ],
+        ),
+        (
+            "ternopil",
+            &[
+                "chernivtsi",
+                "ivano_frankivsk",
+                "khmelnytskyi",
+                "lviv",
+                "rivne",
+            ],
+        ),
+        (
+            "chernivtsi",
+            &[
+                "briceni",
+                "ivano_frankivsk",
+                "khmelnytskyi",
+                "northeast_romania",
+                "ocnita",
+                "ternopil",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "khmelnytskyi",
+            &["chernivtsi", "rivne", "ternopil", "vinnytsia", "zhytomyr"],
+        ),
+        (
+            "vinnytsia",
+            &[
+                "cherkasy",
+                "chernivtsi",
+                "donduseni",
+                "floresti",
+                "khmelnytskyi",
+                "kirovohrad",
+                "kyiv_oblast",
+                "ocnita",
+                "odesa",
+                "soroca",
+                "transnistria",
+                "zhytomyr",
+            ],
+        ),
+        (
+            "zhytomyr",
+            &["khmelnytskyi", "kyiv_oblast", "rivne", "vinnytsia"],
+        ),
+        (
+            "kyiv_oblast",
+            &[
+                "cherkasy",
+                "chernihiv",
+                "kyiv",
+                "poltava",
+                "vinnytsia",
+                "zhytomyr",
+            ],
+        ),
+        ("kyiv", &["kyiv_oblast"]),
+        ("chernihiv", &["kyiv_oblast", "poltava", "sumy"]),
+        ("sumy", &["chernihiv", "kharkiv", "poltava"]),
+        (
+            "poltava",
+            &[
+                "cherkasy",
+                "chernihiv",
+                "dnipropetrovsk",
+                "kharkiv",
+                "kirovohrad",
+                "kyiv_oblast",
+                "sumy",
+            ],
+        ),
+        (
+            "cherkasy",
+            &["kirovohrad", "kyiv_oblast", "poltava", "vinnytsia"],
+        ),
+        (
+            "kirovohrad",
+            &[
+                "cherkasy",
+                "dnipropetrovsk",
+                "mykolaiv",
+                "odesa",
+                "poltava",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "dnipropetrovsk",
+            &[
+                "donetsk",
+                "kharkiv",
+                "kherson",
+                "kirovohrad",
+                "mykolaiv",
+                "poltava",
+                "zaporizhzhia",
+            ],
+        ),
+        (
+            "kharkiv",
+            &["dnipropetrovsk", "donetsk", "luhansk", "poltava", "sumy"],
+        ),
+        ("luhansk", &["donetsk", "kharkiv"]),
+        (
+            "donetsk",
+            &[
+                "black_sea",
+                "dnipropetrovsk",
+                "kharkiv",
+                "luhansk",
+                "zaporizhzhia",
+            ],
+        ),
+        (
+            "odesa",
+            &[
+                "basarabeasca",
+                "black_sea",
+                "cahul",
+                "causeni",
+                "cimislia",
+                "dubasari",
+                "gagauzia",
+                "kirovohrad",
+                "mykolaiv",
+                "orhei",
+                "southeast_romania",
+                "stefan_voda",
+                "taraclia",
+                "transnistria",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "mykolaiv",
+            &[
+                "black_sea",
+                "dnipropetrovsk",
+                "kherson",
+                "kirovohrad",
+                "odesa",
+            ],
+        ),
+        (
+            "kherson",
+            &[
+                "black_sea",
+                "crimea",
+                "dnipropetrovsk",
+                "mykolaiv",
+                "zaporizhzhia",
+            ],
+        ),
+        (
+            "zaporizhzhia",
+            &["black_sea", "dnipropetrovsk", "donetsk", "kherson"],
+        ),
+        ("crimea", &["black_sea", "kherson", "sevastopol"]),
+        ("sevastopol", &["black_sea", "crimea"]),
+        (
+            "anenii_noi",
+            &[
+                "bender",
+                "causeni",
+                "chisinau",
+                "criuleni",
+                "ialoveni",
+                "transnistria",
+            ],
+        ),
+        ("balti", &["falesti", "glodeni", "riscani", "singerei"]),
+        ("bender", &["anenii_noi", "causeni", "transnistria"]),
+        ("briceni", &["chernivtsi", "edinet", "northeast_romania"]),
+        ("basarabeasca", &["cimislia", "gagauzia", "odesa"]),
+        (
+            "cahul",
+            &[
+                "cantemir",
+                "gagauzia",
+                "northeast_romania",
+                "odesa",
+                "southeast_romania",
+                "taraclia",
+            ],
+        ),
+        (
+            "calarasi",
+            &["nisporeni", "orhei", "straseni", "telenesti", "ungheni"],
+        ),
+        (
+            "cimislia",
+            &[
+                "basarabeasca",
+                "causeni",
+                "gagauzia",
+                "hincesti",
+                "ialoveni",
+                "leova",
+                "odesa",
+            ],
+        ),
+        (
+            "criuleni",
+            &[
+                "anenii_noi",
+                "chisinau",
+                "dubasari",
+                "orhei",
+                "straseni",
+                "transnistria",
+            ],
+        ),
+        (
+            "causeni",
+            &[
+                "anenii_noi",
+                "bender",
+                "cimislia",
+                "ialoveni",
+                "odesa",
+                "stefan_voda",
+                "transnistria",
+            ],
+        ),
+        (
+            "cantemir",
+            &["cahul", "gagauzia", "leova", "northeast_romania"],
+        ),
+        (
+            "chisinau",
+            &["anenii_noi", "criuleni", "dubasari", "ialoveni", "straseni"],
+        ),
+        (
+            "donduseni",
+            &[
+                "drochia",
+                "edinet",
+                "ocnita",
+                "riscani",
+                "soroca",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "drochia",
+            &["donduseni", "floresti", "riscani", "singerei", "soroca"],
+        ),
+        (
+            "dubasari",
+            &["chisinau", "criuleni", "odesa", "orhei", "transnistria"],
+        ),
+        (
+            "edinet",
+            &[
+                "briceni",
+                "donduseni",
+                "northeast_romania",
+                "ocnita",
+                "riscani",
+            ],
+        ),
+        (
+            "falesti",
+            &[
+                "balti",
+                "glodeni",
+                "northeast_romania",
+                "singerei",
+                "ungheni",
+            ],
+        ),
+        (
+            "floresti",
+            &[
+                "drochia",
+                "singerei",
+                "soldanesti",
+                "soroca",
+                "telenesti",
+                "transnistria",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "gagauzia",
+            &[
+                "basarabeasca",
+                "cahul",
+                "cantemir",
+                "cimislia",
+                "leova",
+                "odesa",
+                "taraclia",
+            ],
+        ),
+        (
+            "glodeni",
+            &["balti", "falesti", "northeast_romania", "riscani"],
+        ),
+        (
+            "hincesti",
+            &[
+                "cimislia",
+                "ialoveni",
+                "leova",
+                "nisporeni",
+                "northeast_romania",
+                "straseni",
+            ],
+        ),
+        (
+            "ialoveni",
+            &[
+                "anenii_noi",
+                "causeni",
+                "chisinau",
+                "cimislia",
+                "hincesti",
+                "straseni",
+            ],
+        ),
+        (
+            "leova",
+            &[
+                "cantemir",
+                "cimislia",
+                "gagauzia",
+                "hincesti",
+                "northeast_romania",
+            ],
+        ),
+        (
+            "nisporeni",
+            &[
+                "calarasi",
+                "hincesti",
+                "northeast_romania",
+                "straseni",
+                "ungheni",
+            ],
+        ),
+        (
+            "ocnita",
+            &["chernivtsi", "donduseni", "edinet", "vinnytsia"],
+        ),
+        (
+            "orhei",
+            &[
+                "calarasi",
+                "criuleni",
+                "dubasari",
+                "odesa",
+                "rezina",
+                "straseni",
+                "telenesti",
+                "transnistria",
+            ],
+        ),
+        (
+            "rezina",
+            &["orhei", "soldanesti", "telenesti", "transnistria"],
+        ),
+        (
+            "riscani",
+            &[
+                "balti",
+                "donduseni",
+                "drochia",
+                "edinet",
+                "glodeni",
+                "northeast_romania",
+                "singerei",
+            ],
+        ),
+        (
+            "soldanesti",
+            &["floresti", "rezina", "telenesti", "transnistria"],
+        ),
+        (
+            "singerei",
+            &[
+                "balti",
+                "drochia",
+                "falesti",
+                "floresti",
+                "riscani",
+                "telenesti",
+                "ungheni",
+            ],
+        ),
+        (
+            "transnistria",
+            &[
+                "anenii_noi",
+                "bender",
+                "causeni",
+                "criuleni",
+                "dubasari",
+                "floresti",
+                "odesa",
+                "orhei",
+                "rezina",
+                "soldanesti",
+                "soroca",
+                "stefan_voda",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "soroca",
+            &[
+                "donduseni",
+                "drochia",
+                "floresti",
+                "transnistria",
+                "vinnytsia",
+            ],
+        ),
+        (
+            "straseni",
+            &[
+                "calarasi",
+                "chisinau",
+                "criuleni",
+                "hincesti",
+                "ialoveni",
+                "nisporeni",
+                "orhei",
+            ],
+        ),
+        ("stefan_voda", &["causeni", "odesa", "transnistria"]),
+        ("taraclia", &["cahul", "gagauzia", "odesa"]),
+        (
+            "telenesti",
+            &[
+                "calarasi",
+                "floresti",
+                "orhei",
+                "rezina",
+                "singerei",
+                "soldanesti",
+                "ungheni",
+            ],
+        ),
+        (
+            "ungheni",
+            &[
+                "calarasi",
+                "falesti",
+                "nisporeni",
+                "northeast_romania",
+                "singerei",
+                "telenesti",
+            ],
+        ),
         (
             "andorra",
             &["cataluna", "languedoc_roussillon", "midi_pyrenees"],
@@ -3712,19 +4256,6 @@ fn run() -> Result<(), String> {
         ),
         ("san_marino", &["emilia_romagna", "marche"]),
         ("vatican_city", &["lazio"]),
-        (
-            "ukraine",
-            &[
-                "black_sea",
-                "eszak_alfold",
-                "lublin",
-                "northeast_romania",
-                "northwest_romania",
-                "southeast_romania",
-                "subcarpathia",
-                "vychodne_slovensko",
-            ],
-        ),
     ];
     for &(key, expected) in topology {
         let mut actual = neighbours(key)?;
@@ -3997,13 +4528,76 @@ fn run() -> Result<(), String> {
         ("vojvodina", 1),
         ("sumadija_and_western_serbia", 1),
         ("southern_and_eastern_serbia", 1),
+        ("volyn", 1),
+        ("rivne", 1),
+        ("lviv", 1),
+        ("zakarpattia", 1),
+        ("ivano_frankivsk", 2),
+        ("ternopil", 1),
+        ("chernivtsi", 1),
+        ("khmelnytskyi", 1),
+        ("vinnytsia", 1),
+        ("zhytomyr", 1),
+        ("kyiv_oblast", 3),
+        ("kyiv", 1),
+        ("chernihiv", 2),
+        ("sumy", 1),
+        ("poltava", 1),
+        ("cherkasy", 1),
+        ("kirovohrad", 2),
+        ("dnipropetrovsk", 1),
+        ("kharkiv", 1),
+        ("luhansk", 1),
+        ("donetsk", 2),
+        ("odesa", 1),
+        ("mykolaiv", 1),
+        ("kherson", 1),
+        ("zaporizhzhia", 1),
+        ("crimea", 1),
+        ("sevastopol", 2),
+        ("anenii_noi", 1),
+        ("balti", 2),
+        ("bender", 1),
+        ("briceni", 1),
+        ("basarabeasca", 2),
+        ("cahul", 2),
+        ("calarasi", 1),
+        ("cimislia", 1),
+        ("criuleni", 2),
+        ("causeni", 2),
+        ("cantemir", 1),
+        ("chisinau", 1),
+        ("donduseni", 1),
+        ("drochia", 1),
+        ("dubasari", 2),
+        ("edinet", 1),
+        ("falesti", 1),
+        ("floresti", 2),
+        ("gagauzia", 4),
+        ("glodeni", 1),
+        ("hincesti", 1),
+        ("ialoveni", 1),
+        ("leova", 1),
+        ("nisporeni", 1),
+        ("ocnita", 1),
+        ("orhei", 1),
+        ("rezina", 1),
+        ("riscani", 1),
+        ("soldanesti", 1),
+        ("singerei", 1),
+        ("transnistria", 5),
+        ("soroca", 3),
+        ("straseni", 1),
+        ("stefan_voda", 1),
+        ("taraclia", 4),
+        ("telenesti", 1),
+        ("ungheni", 2),
         ("andorra", 1),
         ("bosnia_and_herzegovina", 1),
         ("kosovo", 1),
         ("monaco", 1),
         ("san_marino", 1),
         ("vatican_city", 1),
-        ("ukraine", 24),
     ] {
         check_eq(
             ring_count(key),
@@ -4276,7 +4870,7 @@ fn run() -> Result<(), String> {
     (error "missing neighbours should be #f"))
   (when (null? (province-neighbors "groningen"))
     (error "groningen should have neighbours"))
-  (unless (= 261 (province-count))
+  (unless (= 324 (province-count))
     (error "wrong province count"))
   (unless (string=? "en" (map-language))
     (error "wrong map language"))
@@ -4715,15 +5309,15 @@ fn run() -> Result<(), String> {
     // Later ticks fill the spaces between the fifteen realms: the Dutch and
     // German lands, Luxembourg, France, the Alps, Italy, the Balkans,
     // Scandinavia, Iberia, Finland, the Balkans, Ukraine and the microstates.
-    // The full thirty-two tick run claims every land province and leaves the
+    // The full fifty-five tick run claims every land province and leaves the
     // sea alone.
     let mut finished = expanded.clone();
-    for tick in 5..=32 {
+    for tick in 5..=55 {
         engine
             .run_tick(&mut finished, tick)
             .map_err(|error| format!("tick {tick} failed: {error}"))?;
     }
-    check_eq(finished.owned_count(), 253, "owned provinces after tick 32")?;
+    check_eq(finished.owned_count(), 316, "owned provinces after tick 55")?;
     check_eq(finished.owner_key(north_sea_id), None, "sea stays unowned")?;
     // Each realm ends where its neighbours left room: Denmark keeps its
     // islands, Prussia holds Berlin, Bavaria keeps Upper Bavaria, Poland holds
@@ -4806,7 +5400,7 @@ fn run() -> Result<(), String> {
 
     let save = save_text(&campaign);
     check(
-        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8000 9500\nprovinces 261\ntick 2\n"),
+        save.starts_with("kortr-save 2\nmap \"Europe\"\nsize 8000 9500\nprovinces 324\ntick 2\n"),
         "unexpected save header",
     )?;
     check(
@@ -5151,7 +5745,7 @@ fn run() -> Result<(), String> {
     let save_text = std::fs::read_to_string(&session_save)
         .map_err(|error| format!("could not read the session save: {error}"))?;
     check(
-        save_text.contains("provinces 261\ntick 1\n"),
+        save_text.contains("provinces 324\ntick 1\n"),
         format!("session save did not include the stepped tick: {save_text}"),
     )?;
     let log_text = std::fs::read_to_string(&session_log)

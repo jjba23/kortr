@@ -1,12 +1,14 @@
 ;;; build_demo_map.scm -- build examples/demo/map.scm, the Europe demo map.
 ;;;
 ;;; Reads tools/nuts2-2021-level2.geojson, the bundled 29-country subset of the
-;;; Eurostat GISCO NUTS 2021 level-2 regions (1:3 million, EPSG:4326), and
+;;; Eurostat GISCO NUTS 2021 level-2 regions (1:3 million, EPSG:4326),
 ;;; tools/extra-regions.geojson, the GISCO Countries 2020 outlines for Andorra,
-;;; Bosnia and Herzegovina, Monaco, San Marino, Ukraine and Vatican City, and
-;;; combines them with the province metadata defined below.  Kosovo's ring is
-;;; derived from its NUTS 2021 neighbours.  The output is deterministic:
-;;; running this script rewrites examples/demo/map.scm with the same bytes.
+;;; Bosnia and Herzegovina, Monaco, San Marino and Vatican City, and
+;;; tools/eastern-subregions.geojson, the GeoBoundaries ADM1 provinces of
+;;; Ukraine and Moldova partitioned on the CNTR outlines, and combines them
+;;; with the province metadata defined below.  Kosovo's ring is derived from
+;;; its NUTS 2021 neighbours.  The output is deterministic: running this
+;;; script rewrites examples/demo/map.scm with the same bytes.
 ;;;
 ;;; Only GNU Guile 3 and its bundled modules are needed.  See
 ;;; docs/contributing.org for the rebuild recipe and the data source.
@@ -3460,13 +3462,16 @@
                  (list 'kingdom_of_sweden 'finnish 'catholic 'duchy 'hertigdome "Duchy of Finland")
                  (list 'kingdom_of_sweden 'finnish 'lutheran 'duchy 'hertigdome "Duchy of Finland")))
 
-;; --- the Balkans, Ukraine and the European microstates ---
+;; --- the Balkans, Ukraine, Moldova and the European microstates ---
 ;;
 ;; The Balkan countries that NUTS 2021 covers use their level-2 regions
 ;; (Albania, Bulgaria, Greece, Montenegro, North Macedonia, Romania and
 ;; Serbia); each keeps a country-wide antiquity, medieval and early-modern
-;; tuple with region refinements where the history differs.  Bosnia and
-;; Herzegovina, Kosovo, Ukraine and the microstates are single provinces.
+;; tuple with region refinements where the history differs.  Ukraine and
+;; Moldova use the GeoBoundaries ADM1 provinces partitioned on the countries'
+;; GISCO outlines (24 Ukrainian oblasts plus Kyiv, Crimea and Sevastopol; 37
+;; Moldovan districts, municipalities and autonomous units).  Bosnia and
+;; Herzegovina, Kosovo and the microstates are single provinces.
 
 (define (region-history nuts-id pop antiquity medieval early)
   (build-history pop
@@ -3944,7 +3949,646 @@
 (define (serbian-history nuts-id pop)
   (region-history nuts-id pop rs-antiquity rs-medieval rs-early))
 
-;; --- Bosnia and Herzegovina, Kosovo, Ukraine and the microstates ---
+; --- Ukraine ---
+
+(define ua-provinces
+  (list
+    (list "UA-07" 'volyn "Volyn Oblast" 1030000 '(uk)
+          "Волинська область" '((de . "Wolhynien") (fr . "Volhynie")))
+    (list "UA-56" 'rivne "Rivne Oblast" 1150000 '(uk)
+          "Рівненська область" '((de . "Riwne") (fr . "Rivne")))
+    (list "UA-46" 'lviv "Lviv Oblast" 2500000 '(uk)
+          "Львівська область" '((de . "Lwiw") (fr . "Lviv")))
+    (list "UA-21" 'zakarpattia "Zakarpattia Oblast" 1250000 '(uk)
+          "Закарпатська область" '((de . "Transkarpatien") (fr . "Transcarpatie")))
+    (list "UA-26" 'ivano_frankivsk "Ivano-Frankivsk Oblast" 1360000 '(uk)
+          "Івано-Франківська область" '((de . "Iwano-Frankiwsk") (fr . "Ivano-Frankivsk")))
+    (list "UA-61" 'ternopil "Ternopil Oblast" 1040000 '(uk)
+          "Тернопільська область" '((de . "Ternopil") (fr . "Ternopil")))
+    (list "UA-77" 'chernivtsi "Chernivtsi Oblast" 900000 '(uk)
+          "Чернівецька область" '((de . "Tscherniwzi") (fr . "Tchernivtsi")))
+    (list "UA-68" 'khmelnytskyi "Khmelnytskyi Oblast" 1250000 '(uk)
+          "Хмельницька область" '((de . "Chmelnyzkyj") (fr . "Khmelnytskyï")))
+    (list "UA-05" 'vinnytsia "Vinnytsia Oblast" 1530000 '(uk)
+          "Вінницька область" '((de . "Winnyzja") (fr . "Vinnytsia")))
+    (list "UA-18" 'zhytomyr "Zhytomyr Oblast" 1180000 '(uk)
+          "Житомирська область" '((de . "Schytomyr") (fr . "Jytomyr")))
+    (list "UA-32" 'kyiv_oblast "Kyiv Oblast" 1790000 '(uk)
+          "Київська область" '((de . "Kiew") (fr . "Kiev")))
+    (list "UA-30" 'kyiv "Kyiv" 2950000 '(uk)
+          "Київ" '((de . "Kiew") (fr . "Kiev")))
+    (list "UA-74" 'chernihiv "Chernihiv Oblast" 1000000 '(uk)
+          "Чернігівська область" '((de . "Tschernihiw") (fr . "Tchernihiv")))
+    (list "UA-59" 'sumy "Sumy Oblast" 1080000 '(uk)
+          "Сумська область" '((de . "Sumy") (fr . "Soumy")))
+    (list "UA-53" 'poltava "Poltava Oblast" 1380000 '(uk)
+          "Полтавська область" '((de . "Poltawa") (fr . "Poltava")))
+    (list "UA-71" 'cherkasy "Cherkasy Oblast" 1200000 '(uk)
+          "Черкаська область" '((de . "Tscherkassy") (fr . "Tcherkassy")))
+    (list "UA-35" 'kirovohrad "Kirovohrad Oblast" 920000 '(uk)
+          "Кіровоградська область" '((de . "Kirowohrad") (fr . "Kirovohrad")))
+    (list "UA-12" 'dnipropetrovsk "Dnipropetrovsk Oblast" 3100000 '(uk)
+          "Дніпропетровська область" '((de . "Dnipropetrowsk") (fr . "Dnipropetrovsk")))
+    (list "UA-63" 'kharkiv "Kharkiv Oblast" 2650000 '(uk)
+          "Харківська область" '((de . "Charkiw") (fr . "Kharkiv")))
+    (list "UA-09" 'luhansk "Luhansk Oblast" 2100000 '(uk)
+          "Луганська область" '((de . "Luhansk") (fr . "Louhansk")))
+    (list "UA-14" 'donetsk "Donetsk Oblast" 4100000 '(uk)
+          "Донецька область" '((de . "Donezk") (fr . "Donetsk")))
+    (list "UA-51" 'odesa "Odesa Oblast" 2370000 '(uk)
+          "Одеська область" '((de . "Odesa") (fr . "Odessa")))
+    (list "UA-48" 'mykolaiv "Mykolaiv Oblast" 1110000 '(uk)
+          "Миколаївська область" '((de . "Mykolajiw") (fr . "Mykolaïv")))
+    (list "UA-65" 'kherson "Kherson Oblast" 1040000 '(uk)
+          "Херсонська область" '((de . "Cherson") (fr . "Kherson")))
+    (list "UA-23" 'zaporizhzhia "Zaporizhzhia Oblast" 1640000 '(uk)
+          "Запорізька область" '((de . "Saporischschja") (fr . "Zaporijjia")))
+    (list "UA-43" 'crimea "Crimea" 1900000 '(uk)
+          "Автономна Республіка Крим" '((de . "Krim") (fr . "Crimée")))
+    (list "UA-40" 'sevastopol "Sevastopol" 550000 '(uk)
+          "Севастополь" '((de . "Sewastopol") (fr . "Sébastopol")))
+  ))
+
+(define ua-cities
+  (list
+    (cons "UA-07"
+      (list
+        (city 'misto "Луцьк" 215000 'regional-capital)
+        (city 'misto "Ковель" 68000 'city)
+        (city 'misto "Нововолинськ" 50000 'city)
+        (city 'misto "Володимир" 38000 'city)
+      ))
+    (cons "UA-56"
+      (list
+        (city 'misto "Рівне" 245000 'regional-capital)
+        (city 'misto "Вараш" 42000 'city)
+        (city 'misto "Дубно" 38000 'city)
+        (city 'misto "Костопіль" 32000 'city)
+      ))
+    (cons "UA-46"
+      (list
+        (city 'misto "Львів" 720000 'regional-capital)
+        (city 'misto "Дрогобич" 75000 'city)
+        (city 'misto "Червоноград" 65000 'city)
+        (city 'misto "Стрий" 60000 'city)
+      ))
+    (cons "UA-21"
+      (list
+        (city 'misto "Ужгород" 115000 'regional-capital)
+        (city 'misto "Мукачево" 85000 'city)
+        (city 'misto "Хуст" 32000 'city)
+        (city 'misto "Берегове" 23000 'city)
+      ))
+    (cons "UA-26"
+      (list
+        (city 'misto "Івано-Франківськ" 235000 'regional-capital)
+        (city 'misto "Калуш" 65000 'city)
+        (city 'misto "Коломия" 61000 'city)
+        (city 'misto "Надвірна" 22000 'city)
+      ))
+    (cons "UA-61"
+      (list
+        (city 'misto "Тернопіль" 225000 'regional-capital)
+        (city 'misto "Чортків" 30000 'city)
+        (city 'misto "Кременець" 22000 'city)
+        (city 'misto "Бережани" 18000 'city)
+      ))
+    (cons "UA-77"
+      (list
+        (city 'misto "Чернівці" 265000 'regional-capital)
+        (city 'misto "Сторожинець" 15000 'city)
+        (city 'misto "Хотин" 11000 'city)
+        (city 'misto "Новодністровськ" 10000 'city)
+      ))
+    (cons "UA-68"
+      (list
+        (city 'misto "Хмельницький" 270000 'regional-capital)
+        (city 'misto "Кам'янець-Подільський" 100000 'city)
+        (city 'misto "Шепетівка" 42000 'city)
+        (city 'misto "Старокостянтинів" 35000 'city)
+      ))
+    (cons "UA-05"
+      (list
+        (city 'misto "Вінниця" 370000 'regional-capital)
+        (city 'misto "Жмеринка" 35000 'city)
+        (city 'misto "Могилів-Подільський" 30000 'city)
+        (city 'misto "Хмільник" 27000 'city)
+      ))
+    (cons "UA-18"
+      (list
+        (city 'misto "Житомир" 265000 'regional-capital)
+        (city 'misto "Бердичів" 75000 'city)
+        (city 'misto "Коростень" 62000 'city)
+        (city 'misto "Новоград-Волинський" 56000 'city)
+      ))
+    (cons "UA-32"
+      (list
+        (city 'misto "Біла Церква" 210000 'regional-capital)
+        (city 'misto "Бровари" 110000 'city)
+        (city 'misto "Бориспіль" 65000 'city)
+        (city 'misto "Фастів" 45000 'city)
+      ))
+    (cons "UA-30"
+      (list
+        (city 'misto "Київ" 2950000 'national-capital)
+        (city 'raion "Шевченківський" 220000 'city)
+        (city 'raion "Печерський" 160000 'city)
+        (city 'raion "Подільський" 200000 'city)
+      ))
+    (cons "UA-74"
+      (list
+        (city 'misto "Чернігів" 285000 'regional-capital)
+        (city 'misto "Ніжин" 70000 'city)
+        (city 'misto "Прилуки" 55000 'city)
+        (city 'misto "Бахмач" 18000 'city)
+      ))
+    (cons "UA-59"
+      (list
+        (city 'misto "Суми" 265000 'regional-capital)
+        (city 'misto "Конотоп" 88000 'city)
+        (city 'misto "Шостка" 75000 'city)
+        (city 'misto "Охтирка" 48000 'city)
+      ))
+    (cons "UA-53"
+      (list
+        (city 'misto "Полтава" 285000 'regional-capital)
+        (city 'misto "Кременчук" 220000 'city)
+        (city 'misto "Лубни" 45000 'city)
+        (city 'misto "Миргород" 40000 'city)
+      ))
+    (cons "UA-71"
+      (list
+        (city 'misto "Черкаси" 275000 'regional-capital)
+        (city 'misto "Умань" 85000 'city)
+        (city 'misto "Сміла" 65000 'city)
+        (city 'misto "Золотоноша" 28000 'city)
+      ))
+    (cons "UA-35"
+      (list
+        (city 'misto "Кропивницький" 220000 'regional-capital)
+        (city 'misto "Олександрія" 80000 'city)
+        (city 'misto "Світловодськ" 45000 'city)
+        (city 'misto "Знам'янка" 22000 'city)
+      ))
+    (cons "UA-12"
+      (list
+        (city 'misto "Дніпро" 980000 'regional-capital)
+        (city 'misto "Кривий Ріг" 610000 'city)
+        (city 'misto "Кам'янське" 230000 'city)
+        (city 'misto "Нікополь" 105000 'city)
+      ))
+    (cons "UA-63"
+      (list
+        (city 'misto "Харків" 1430000 'regional-capital)
+        (city 'misto "Лозова" 60000 'city)
+        (city 'misto "Ізюм" 55000 'city)
+        (city 'misto "Куп'янськ" 30000 'city)
+      ))
+    (cons "UA-09"
+      (list
+        (city 'misto "Луганськ" 400000 'regional-capital)
+        (city 'misto "Алчевськ" 105000 'city)
+        (city 'misto "Сєвєродонецьк" 100000 'city)
+        (city 'misto "Лисичанськ" 95000 'city)
+      ))
+    (cons "UA-14"
+      (list
+        (city 'misto "Донецьк" 900000 'regional-capital)
+        (city 'misto "Маріуполь" 430000 'city)
+        (city 'misto "Макіївка" 340000 'city)
+        (city 'misto "Горлівка" 240000 'city)
+      ))
+    (cons "UA-51"
+      (list
+        (city 'misto "Одеса" 1010000 'regional-capital)
+        (city 'misto "Ізмаїл" 72000 'city)
+        (city 'misto "Чорноморськ" 58000 'city)
+        (city 'misto "Білгород-Дністровський" 50000 'city)
+      ))
+    (cons "UA-48"
+      (list
+        (city 'misto "Миколаїв" 480000 'regional-capital)
+        (city 'misto "Первомайськ" 65000 'city)
+        (city 'misto "Южноукраїнськ" 40000 'city)
+        (city 'misto "Вознесенськ" 35000 'city)
+      ))
+    (cons "UA-65"
+      (list
+        (city 'misto "Херсон" 285000 'regional-capital)
+        (city 'misto "Нова Каховка" 45000 'city)
+        (city 'misto "Каховка" 35000 'city)
+        (city 'misto "Скадовськ" 18000 'city)
+      ))
+    (cons "UA-23"
+      (list
+        (city 'misto "Запоріжжя" 710000 'regional-capital)
+        (city 'misto "Мелітополь" 150000 'city)
+        (city 'misto "Бердянськ" 110000 'city)
+        (city 'misto "Енергодар" 52000 'city)
+      ))
+    (cons "UA-43"
+      (list
+        (city 'misto "Сімферополь" 340000 'regional-capital)
+        (city 'misto "Керч" 150000 'city)
+        (city 'misto "Євпаторія" 110000 'city)
+        (city 'misto "Феодосія" 70000 'city)
+      ))
+    (cons "UA-40"
+      (list
+        (city 'misto "Севастополь" 550000 'regional-capital)
+        (city 'raion "Гагарінський" 150000 'city)
+        (city 'raion "Нахімовський" 120000 'city)
+        (city 'raion "Ленінський" 110000 'city)
+      ))
+  ))
+
+(define ua-antiquity
+  (list (cons 'default (list 'scythia 'scythian 'pagan 'tribe 'pleme "Scythians"))))
+(define ua-medieval
+  (list (cons 'default (list 'kyivan_rus 'ukrainian 'orthodox 'principality 'kniazivstvo "Kyivan Rus'"))
+        (cons "UA-07" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-56" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-46" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-21" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-26" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-61" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-77" (list 'principality_of_galicia_volhynia 'ukrainian 'orthodox 'principality 'kniazivstvo "Principality of Galicia-Volhynia"))
+        (cons "UA-43" (list 'crimean_khanate 'crimean_tatar 'muslim 'khanate 'khanate "Crimean Khanate"))
+        (cons "UA-40" (list 'crimean_khanate 'crimean_tatar 'muslim 'khanate 'khanate "Crimean Khanate"))
+  ))
+(define ua-early
+  (list (cons 'default (list 'cossack_hetmanate 'ukrainian 'orthodox 'hetmanate 'hetmanate "Cossack Hetmanate"))
+        (cons "UA-07" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-56" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-46" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-21" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-26" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-61" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-77" (list 'habsburg_monarchy 'ukrainian 'orthodox 'kingdom 'korolivstvo "Kingdom of Galicia and Lodomeria"))
+        (cons "UA-43" (list 'ottoman_empire 'crimean_tatar 'muslim 'khanate 'khanate "Crimean Khanate"))
+        (cons "UA-40" (list 'ottoman_empire 'crimean_tatar 'muslim 'khanate 'khanate "Crimean Khanate"))
+  ))
+(define (ukrainian-history region-id pop)
+  (region-history region-id pop ua-antiquity ua-medieval ua-early))
+
+
+; --- Moldova ---
+
+(define md-provinces
+  (list
+    (list "MD-AN" 'anenii_noi "Anenii Noi" 78000 '(ro)
+          "Anenii Noi" '((de . "Anenii Noi") (fr . "Anenii Noi")))
+    (list "MD-BA" 'balti "Balti" 100000 '(ro)
+          "Bălți" '((de . "Belz") (fr . "Bălți")))
+    (list "MD-BD" 'bender "Bender" 90000 '(ro)
+          "Bender" '((de . "Bender") (fr . "Bender")))
+    (list "MD-BR" 'briceni "Briceni" 70000 '(ro)
+          "Briceni" '((de . "Briceni") (fr . "Briceni")))
+    (list "MD-BS" 'basarabeasca "Basarabeasca" 23000 '(ro)
+          "Basarabeasca" '((de . "Basarabeasca") (fr . "Basarabeasca")))
+    (list "MD-CA" 'cahul "Cahul" 105000 '(ro)
+          "Cahul" '((de . "Kahul") (fr . "Cahul")))
+    (list "MD-CL" 'calarasi "Calarasi" 64000 '(ro)
+          "Călărași" '((de . "Kalarasch") (fr . "Călărași")))
+    (list "MD-CM" 'cimislia "Cimislia" 56000 '(ro)
+          "Cimișlia" '((de . "Tschimischlija") (fr . "Cimișlia")))
+    (list "MD-CR" 'criuleni "Criuleni" 70000 '(ro)
+          "Criuleni" '((de . "Kriulen") (fr . "Criuleni")))
+    (list "MD-CS" 'causeni "Causeni" 81000 '(ro)
+          "Căușeni" '((de . "Kauschany") (fr . "Căușeni")))
+    (list "MD-CT" 'cantemir "Cantemir" 60000 '(ro)
+          "Cantemir" '((de . "Kantemir") (fr . "Cantemir")))
+    (list "MD-CU" 'chisinau "Chisinau" 550000 '(ro)
+          "Chișinău" '((de . "Kischinau") (fr . "Chișinău")))
+    (list "MD-DO" 'donduseni "Donduseni" 40000 '(ro)
+          "Dondușeni" '((de . "Donduscheni") (fr . "Dondușeni")))
+    (list "MD-DR" 'drochia "Drochia" 75000 '(ro)
+          "Drochia" '((de . "Drochia") (fr . "Drochia")))
+    (list "MD-DU" 'dubasari "Dubasari" 35000 '(ro)
+          "Dubăsari" '((de . "Dubossari") (fr . "Dubăsari")))
+    (list "MD-ED" 'edinet "Edinet" 72000 '(ro)
+          "Edineț" '((de . "Edinzi") (fr . "Edineț")))
+    (list "MD-FA" 'falesti "Falesti" 70000 '(ro)
+          "Fălești" '((de . "Faleschty") (fr . "Fălești")))
+    (list "MD-FL" 'floresti "Floresti" 73000 '(ro)
+          "Florești" '((de . "Floreschty") (fr . "Florești")))
+    (list "MD-GA" 'gagauzia "Gagauzia" 120000 '(ro)
+          "Găgăuzia" '((de . "Gagausien") (fr . "Gagaouzie")))
+    (list "MD-GL" 'glodeni "Glodeni" 55000 '(ro)
+          "Glodeni" '((de . "Glodeni") (fr . "Glodeni")))
+    (list "MD-HI" 'hincesti "Hincesti" 105000 '(ro)
+          "Hîncești" '((de . "Hyntschescht") (fr . "Hîncești")))
+    (list "MD-IA" 'ialoveni "Ialoveni" 90000 '(ro)
+          "Ialoveni" '((de . "Ialoveni") (fr . "Ialoveni")))
+    (list "MD-LE" 'leova "Leova" 42000 '(ro)
+          "Leova" '((de . "Leowa") (fr . "Leova")))
+    (list "MD-NI" 'nisporeni "Nisporeni" 50000 '(ro)
+          "Nisporeni" '((de . "Nisporeni") (fr . "Nisporeni")))
+    (list "MD-OC" 'ocnita "Ocnita" 45000 '(ro)
+          "Ocnița" '((de . "Okniza") (fr . "Ocnița")))
+    (list "MD-OR" 'orhei "Orhei" 105000 '(ro)
+          "Orhei" '((de . "Orhei") (fr . "Orhei")))
+    (list "MD-RE" 'rezina "Rezina" 42000 '(ro)
+          "Rezina" '((de . "Resina") (fr . "Rezina")))
+    (list "MD-RI" 'riscani "Riscani" 60000 '(ro)
+          "Rîșcani" '((de . "Ryschkany") (fr . "Rîșcani")))
+    (list "MD-SD" 'soldanesti "Soldanesti" 36000 '(ro)
+          "Șoldănești" '((de . "Scholdaneschty") (fr . "Șoldănești")))
+    (list "MD-SI" 'singerei "Singerei" 80000 '(ro)
+          "Sîngerei" '((de . "Sengerei") (fr . "Sîngerei")))
+    (list "MD-SN" 'transnistria "Transnistria" 470000 '(ro)
+          "Transnistria" '((de . "Transnistrien") (fr . "Transnistrie")))
+    (list "MD-SO" 'soroca "Soroca" 78000 '(ro)
+          "Soroca" '((de . "Soroka") (fr . "Soroca")))
+    (list "MD-ST" 'straseni "Straseni" 80000 '(ro)
+          "Strășeni" '((de . "Straseni") (fr . "Strășeni")))
+    (list "MD-SV" 'stefan_voda "Stefan Voda" 55000 '(ro)
+          "Ștefan Vodă" '((de . "Stefan Woda") (fr . "Ștefan Vodă")))
+    (list "MD-TA" 'taraclia "Taraclia" 38000 '(ro)
+          "Taraclia" '((de . "Taraclia") (fr . "Taraclia")))
+    (list "MD-TE" 'telenesti "Telenesti" 65000 '(ro)
+          "Telenești" '((de . "Teleneschty") (fr . "Telenești")))
+    (list "MD-UN" 'ungheni "Ungheni" 110000 '(ro)
+          "Ungheni" '((de . "Ungheni") (fr . "Ungheni")))
+  ))
+
+(define md-cities
+  (list
+    (cons "MD-AN"
+      (list
+        (city 'oras "Anenii Noi" 12000 'regional-capital)
+        (city 'oras "Varnița" 5000 'city)
+        (city 'oras "Bulboaca" 5000 'city)
+        (city 'oras "Cobusca Nouă" 3000 'city)
+      ))
+    (cons "MD-BA"
+      (list
+        (city 'municipiu "Bălți" 100000 'regional-capital)
+        (city 'sector "Centru" 20000 'city)
+        (city 'sector "Elizaveta" 10000 'city)
+        (city 'sector "Slobozia-Bălți" 5000 'city)
+      ))
+    (cons "MD-BD"
+      (list
+        (city 'municipiu "Bender" 90000 'regional-capital)
+        (city 'sector "Gîsca" 7000 'city)
+        (city 'sector "Varnița" 5000 'city)
+        (city 'sector "Proteagailovca" 3000 'city)
+      ))
+    (cons "MD-BR"
+      (list
+        (city 'oras "Briceni" 9000 'regional-capital)
+        (city 'oras "Lipcani" 5000 'city)
+        (city 'oras "Trinca" 3000 'city)
+        (city 'oras "Halahora de Sus" 2000 'city)
+      ))
+    (cons "MD-BS"
+      (list
+        (city 'oras "Basarabeasca" 12000 'regional-capital)
+        (city 'oras "Abaclia" 4000 'city)
+        (city 'oras "Iordanovca" 3000 'city)
+        (city 'oras "Sadaclia" 3000 'city)
+      ))
+    (cons "MD-CA"
+      (list
+        (city 'municipiu "Cahul" 40000 'regional-capital)
+        (city 'oras "Slobozia Mare" 4000 'city)
+        (city 'oras "Vulcănești" 3000 'city)
+        (city 'oras "Giurgiulești" 3000 'city)
+      ))
+    (cons "MD-CL"
+      (list
+        (city 'oras "Călărași" 16000 'regional-capital)
+        (city 'oras "Sipoteni" 4000 'city)
+        (city 'oras "Vărzărești" 4000 'city)
+        (city 'oras "Bravicea" 3000 'city)
+      ))
+    (cons "MD-CM"
+      (list
+        (city 'oras "Cimișlia" 16000 'regional-capital)
+        (city 'oras "Lipoveni" 3000 'city)
+        (city 'oras "Mihailovca" 3000 'city)
+        (city 'oras "Selemet" 3000 'city)
+      ))
+    (cons "MD-CR"
+      (list
+        (city 'oras "Criuleni" 8000 'regional-capital)
+        (city 'oras "Dubăsarii Vechi" 6000 'city)
+        (city 'oras "Bălăbănești" 4000 'city)
+        (city 'oras "Măgdăcești" 4000 'city)
+      ))
+    (cons "MD-CS"
+      (list
+        (city 'oras "Căușeni" 20000 'regional-capital)
+        (city 'oras "Căinari" 4000 'city)
+        (city 'oras "Sălcuța" 3000 'city)
+        (city 'oras "Zaim" 3000 'city)
+      ))
+    (cons "MD-CT"
+      (list
+        (city 'oras "Cantemir" 6000 'regional-capital)
+        (city 'oras "Baimaclia" 4000 'city)
+        (city 'oras "Cania" 3000 'city)
+        (city 'oras "Lărguța" 3000 'city)
+      ))
+    (cons "MD-CU"
+      (list
+        (city 'municipiu "Chișinău" 550000 'national-capital)
+        (city 'sector "Buiucani" 110000 'city)
+        (city 'sector "Botanica" 170000 'city)
+        (city 'sector "Rîșcani" 150000 'city)
+      ))
+    (cons "MD-DO"
+      (list
+        (city 'oras "Dondușeni" 6000 'regional-capital)
+        (city 'oras "Sudarca" 3000 'city)
+        (city 'oras "Tîrnova" 3000 'city)
+        (city 'oras "Boghenii Noi" 2000 'city)
+      ))
+    (cons "MD-DR"
+      (list
+        (city 'oras "Drochia" 16000 'regional-capital)
+        (city 'oras "Peliniia" 3000 'city)
+        (city 'oras "Popeștii de Sus" 3000 'city)
+        (city 'oras "Mîndîc" 3000 'city)
+      ))
+    (cons "MD-DU"
+      (list
+        (city 'oras "Dubăsari" 25000 'regional-capital)
+        (city 'oras "Cocieri" 4000 'city)
+        (city 'oras "Corjova" 3000 'city)
+        (city 'oras "Pîrîta" 3000 'city)
+      ))
+    (cons "MD-ED"
+      (list
+        (city 'oras "Edineț" 20000 'regional-capital)
+        (city 'oras "Cupcini" 7000 'city)
+        (city 'oras "Brătușeni" 4000 'city)
+        (city 'oras "Tîrnova" 3000 'city)
+      ))
+    (cons "MD-FA"
+      (list
+        (city 'oras "Fălești" 12000 'regional-capital)
+        (city 'oras "Călinești" 4000 'city)
+        (city 'oras "Glinjeni" 3000 'city)
+        (city 'oras "Ilenuța" 3000 'city)
+      ))
+    (cons "MD-FL"
+      (list
+        (city 'oras "Florești" 15000 'regional-capital)
+        (city 'oras "Ghindești" 2000 'city)
+        (city 'oras "Mărculești" 2000 'city)
+        (city 'oras "Văscăuți" 3000 'city)
+      ))
+    (cons "MD-GA"
+      (list
+        (city 'municipiu "Comrat" 26000 'regional-capital)
+        (city 'oras "Ceadîr-Lunga" 16000 'city)
+        (city 'oras "Vulcănești" 12000 'city)
+        (city 'oras "Congaz" 11000 'city)
+      ))
+    (cons "MD-GL"
+      (list
+        (city 'oras "Glodeni" 8000 'regional-capital)
+        (city 'oras "Cobani" 3000 'city)
+        (city 'oras "Hîjdieni" 3000 'city)
+        (city 'oras "Iabloana" 3000 'city)
+      ))
+    (cons "MD-HI"
+      (list
+        (city 'oras "Hîncești" 15000 'regional-capital)
+        (city 'oras "Cărpineni" 6000 'city)
+        (city 'oras "Logănești" 4000 'city)
+        (city 'oras "Bozieni" 3000 'city)
+      ))
+    (cons "MD-IA"
+      (list
+        (city 'oras "Ialoveni" 15000 'regional-capital)
+        (city 'oras "Costești" 11000 'city)
+        (city 'oras "Dănceni" 4000 'city)
+        (city 'oras "Suruceni" 3000 'city)
+      ))
+    (cons "MD-LE"
+      (list
+        (city 'oras "Leova" 9000 'regional-capital)
+        (city 'oras "Iargara" 4000 'city)
+        (city 'oras "Cazangic" 3000 'city)
+        (city 'oras "Sarata-Galbena" 2000 'city)
+      ))
+    (cons "MD-NI"
+      (list
+        (city 'oras "Nisporeni" 10000 'regional-capital)
+        (city 'oras "Vărzărești" 5000 'city)
+        (city 'oras "Bălănești" 3000 'city)
+        (city 'oras "Grozești" 3000 'city)
+      ))
+    (cons "MD-OC"
+      (list
+        (city 'oras "Ocnița" 7000 'regional-capital)
+        (city 'oras "Otaci" 8000 'city)
+        (city 'oras "Frunze" 1000 'city)
+        (city 'oras "Lencăuți" 2000 'city)
+      ))
+    (cons "MD-OR"
+      (list
+        (city 'oras "Orhei" 22000 'regional-capital)
+        (city 'oras "Peresecina" 5000 'city)
+        (city 'oras "Sirota" 3000 'city)
+        (city 'oras "Pelivan" 3000 'city)
+      ))
+    (cons "MD-RE"
+      (list
+        (city 'oras "Rezina" 12000 'regional-capital)
+        (city 'oras "Saharna" 4000 'city)
+        (city 'oras "Stohnaia" 2000 'city)
+        (city 'oras "Mateuți" 3000 'city)
+      ))
+    (cons "MD-RI"
+      (list
+        (city 'oras "Rîșcani" 12000 'regional-capital)
+        (city 'oras "Costești" 10000 'city)
+        (city 'oras "Duruitoarea Nouă" 3000 'city)
+        (city 'oras "Pîrjota" 3000 'city)
+      ))
+    (cons "MD-SD"
+      (list
+        (city 'oras "Șoldănești" 5000 'regional-capital)
+        (city 'oras "Cotiujenii Mari" 4000 'city)
+        (city 'oras "Răspopeni" 3000 'city)
+        (city 'oras "Vadul-Rașcov" 2000 'city)
+      ))
+    (cons "MD-SI"
+      (list
+        (city 'oras "Sîngerei" 14000 'regional-capital)
+        (city 'oras "Biruința" 4000 'city)
+        (city 'oras "Copăceni" 3000 'city)
+        (city 'oras "Bilicenii Vechi" 4000 'city)
+      ))
+    (cons "MD-SN"
+      (list
+        (city 'oras "Tiraspol" 135000 'regional-capital)
+        (city 'oras "Rîbnița" 48000 'city)
+        (city 'oras "Slobozia" 20000 'city)
+        (city 'oras "Dnestrovsc" 10000 'city)
+      ))
+    (cons "MD-SO"
+      (list
+        (city 'oras "Soroca" 22000 'regional-capital)
+        (city 'oras "Vădeni" 3000 'city)
+        (city 'oras "Cosăuți" 3000 'city)
+        (city 'oras "Rublenița" 3000 'city)
+      ))
+    (cons "MD-ST"
+      (list
+        (city 'oras "Strășeni" 20000 'regional-capital)
+        (city 'oras "Codreanca" 3000 'city)
+        (city 'oras "Cojușna" 3000 'city)
+        (city 'oras "Căpriana" 2000 'city)
+      ))
+    (cons "MD-SV"
+      (list
+        (city 'oras "Ștefan Vodă" 8000 'regional-capital)
+        (city 'oras "Căplani" 4000 'city)
+        (city 'oras "Purcari" 2000 'city)
+        (city 'oras "Răscăieți" 3000 'city)
+      ))
+    (cons "MD-TA"
+      (list
+        (city 'oras "Taraclia" 13000 'regional-capital)
+        (city 'oras "Ciumai" 2000 'city)
+        (city 'oras "Budăi" 2000 'city)
+        (city 'oras "Valea Perjei" 3000 'city)
+      ))
+    (cons "MD-TE"
+      (list
+        (city 'oras "Telenești" 9000 'regional-capital)
+        (city 'oras "Sărătenii Vechi" 3000 'city)
+        (city 'oras "Mîndrești" 4000 'city)
+        (city 'oras "Chiștelnița" 3000 'city)
+      ))
+    (cons "MD-UN"
+      (list
+        (city 'municipiu "Ungheni" 35000 'regional-capital)
+        (city 'oras "Cornești" 3000 'city)
+        (city 'oras "Pîrlița" 5000 'city)
+        (city 'oras "Sculeni" 4000 'city)
+      ))
+  ))
+
+(define md-antiquity
+  (list (cons 'default (list 'dacia 'dacian 'pagan 'kingdom 'regat "Dacian Kingdom"))))
+(define md-medieval
+  (list (cons 'default (list 'principality_of_moldavia 'moldovan 'orthodox 'principality 'principat "Principality of Moldavia"))
+  ))
+(define md-early
+  (list (cons 'default (list 'ottoman_empire 'moldovan 'orthodox 'principality 'principat "Principality of Moldavia"))
+        (cons "MD-SN" (list 'russian_empire 'moldovan 'orthodox 'guberniya 'guberniya "Bessarabia Governorate"))
+  ))
+(define (moldovan-history region-id pop)
+  (region-history region-id pop md-antiquity md-medieval md-early))
+
+
+;; --- Bosnia and Herzegovina, Kosovo and the microstates ---
 
 (define (extra-divisions local-kind entries)
   "Municipality divisions from (name inhabitants role) triples."
@@ -4079,6 +4723,8 @@
 (define nuts-path (string-append tools-dir "/" nuts-file-name))
 (define extra-file-name "extra-regions.geojson")
 (define extra-path (string-append tools-dir "/" extra-file-name))
+(define eastern-file-name "eastern-subregions.geojson")
+(define eastern-path (string-append tools-dir "/" eastern-file-name))
 (define out-path (string-append (dirname tools-dir) "/examples/demo/map.scm"))
 (define out-name "examples/demo/map.scm")
 
@@ -4314,6 +4960,8 @@
    (table-ref (json-parse (call-with-input-file nuts-path get-string-all))
               'features 'geojson)
    (table-ref (json-parse (call-with-input-file extra-path get-string-all))
+              'features 'geojson)
+   (table-ref (json-parse (call-with-input-file eastern-path get-string-all))
               'features 'geojson)))
 
 
@@ -4838,16 +5486,19 @@
 ;;; --- metadata for all land provinces ---
 
 (define* (country-provinces table cities history
-                            #:key country culture religion)
+                            #:key country culture religion (code 'nuts))
   ;; The provinces of one country from its region table: the English name is
   ;; the default, the endonym is listed for the region's own languages and the
-  ;; rest of the names are co-official endonyms and exonyms.
+  ;; rest of the names are co-official endonyms and exonyms.  With
+  ;; #:code 'region the first column is an ISO 3166-2 code for a non-NUTS
+  ;; region instead of a NUTS 2021 region.
   (map (lambda (row)
          (match row
-           ((nuts key english population own-languages endonym exonyms)
+           ((region key english population own-languages endonym exonyms)
             (make-province
              #:key key
-             #:nuts nuts
+             #:nuts (if (eq? code 'nuts) region #f)
+             #:region (if (eq? code 'region) region #f)
              #:name english
              #:kind 'land
              #:own-languages own-languages
@@ -4856,8 +5507,8 @@
              #:culture culture
              #:religion religion
              #:inhabitants population
-             #:divisions (table-ref cities nuts 'cities)
-             #:history (history nuts population)))))
+             #:divisions (table-ref cities region 'cities)
+             #:history (history region population)))))
        table))
 
 (define (build-metadata)
@@ -4985,6 +5636,12 @@
                       #:country 'romania #:culture 'romanian #:religion 'secular)
    (country-provinces rs-provinces rs-cities serbian-history
                       #:country 'serbia #:culture 'serbian #:religion 'secular)
+   (country-provinces ua-provinces ua-cities ukrainian-history
+                      #:country 'ukraine #:culture 'ukrainian #:religion 'secular
+                      #:code 'region)
+   (country-provinces md-provinces md-cities moldovan-history
+                      #:country 'moldova #:culture 'moldovan #:religion 'secular
+                      #:code 'region)
    (list
     (make-province
      #:key 'andorra #:region "AD" #:name "Andorra" #:kind 'land
@@ -5091,25 +5748,7 @@
      (extra-history 800
                     (list 'rome 'latin 'roman-pagan 'civitas 'civitas "Civitas Vaticana")
                     (list 'papal_states 'italian 'catholic 'papacy 'papato "Papal States")
-                    (list 'papal_states 'italian 'catholic 'papacy 'papato "Papal States")))
-    (make-province
-     #:key 'ukraine #:region "UA" #:name "Ukraine" #:kind 'land
-     #:own-languages '(uk)
-     #:names '((uk . "Україна") (ru . "Украина"))
-     #:country 'ukraine #:culture 'ukrainian #:religion 'secular #:inhabitants 37000000
-     #:divisions
-     (extra-divisions 'misto
-                      '(("Київ" 2900000 national-capital)
-                        ("Харків" 1400000 city)
-                        ("Одеса" 1000000 city)
-                        ("Львів" 720000 city)))
-     #:history
-     (extra-history 37000000
-                    (list 'scythia 'scythian 'pagan 'tribe 'pleme "Scythians")
-                    (list 'kyivan_rus 'ukrainian 'orthodox 'principality 'kniazivstvo
-                          "Kyivan Rus'")
-                    (list 'cossack_hetmanate 'ukrainian 'orthodox 'hetmanate 'hetmanate
-                          "Cossack Hetmanate"))))))
+                    (list 'papal_states 'italian 'catholic 'papacy 'papato "Papal States"))))))
 
 (define (kosovo-gap-ring features)
   ;; Kosovo is not a NUTS 2021 region, but its neighbours Albania, Montenegro,
@@ -5472,7 +6111,13 @@
     (black_sea . northeast_bulgaria)
     (black_sea . southeast_bulgaria)
     (black_sea . southeast_romania)
-    (black_sea . ukraine)
+    (black_sea . odesa)
+    (black_sea . mykolaiv)
+    (black_sea . kherson)
+    (black_sea . zaporizhzhia)
+    (black_sea . donetsk)
+    (black_sea . crimea)
+    (black_sea . sevastopol)
     ;; Greek and Maltese islands are joined to the mainland and each other by
     ;; strait links, like the western Mediterranean islands.
     (north_aegean . attica)
@@ -5655,25 +6300,27 @@
      ";;; A pure quoted `'(map ...)` datum is still accepted by the fast static"
      ";;; data parser (with 1-based line numbers), but this demo is a program."
      ";;;"
-     ";;; The map covers 36 countries of Europe: the Netherlands, Belgium,"
+     ";;; The map covers 37 countries of Europe: the Netherlands, Belgium,"
      ";;; Luxembourg, Denmark, Germany and Poland, with France, Switzerland,"
      ";;; Austria, Czechia, Slovakia, Hungary, Slovenia, Croatia, Italy, Spain,"
      ";;; Portugal, Sweden, Norway and Finland; the Balkans (Albania, Bosnia and"
      ";;; Herzegovina, Bulgaria, Greece, Kosovo, Montenegro, North Macedonia,"
-     ";;; Romania and Serbia); Ukraine; and the microstates (Andorra,"
-     ";;; Liechtenstein, Malta, Monaco, San Marino and Vatican City): 253 land"
+     ";;; Romania and Serbia); Moldova with its 37 districts; Ukraine with its"
+     ";;; 27 oblasts, Crimea and Sevastopol; and the microstates (Andorra,"
+     ";;; Liechtenstein, Malta, Monaco, San Marino and Vatican City): 316 land"
      ";;; provinces and eight sea zones.  The NUTS 2021 level-2 regions cover"
-     ";;; 29 countries; Bosnia and Herzegovina, Kosovo, Ukraine, Andorra,"
+     ";;; 29 countries, the Ukrainian and Moldovan provinces come from"
+     ";;; GeoBoundaries ADM1, and Bosnia and Herzegovina, Kosovo, Andorra,"
      ";;; Monaco, San Marino and Vatican City are single provinces.  Sea zones"
      ";;; come first and partition the 8000 x 9500 canvas; land polygons paint"
      ";;; over them.  Two provinces are neighbours when they share a complete"
      ";;; polygon edge, so the international borders come from the shapes."
      ";;; Enclaves and exclave rings use holes and later declarations: Brussels"
      ";;; in Flemish Brabant, the Antwerp ring in Noord-Brabant, Berlin in"
-     ";;; Brandenburg, a small Bremen exclave ring in Lüneburg, and San Marino"
-     ";;; and the Vatican in Italy; shared hole edges make the neighbours"
-     ";;; without a link.  Hamburg shares outer boundary edges.  The Warsaw"
-     ";;; Capital Region is cut out of Mazovia."
+     ";;; Brandenburg, a small Bremen exclave ring in Lüneburg, Kyiv in Kyiv"
+     ";;; Oblast, and San Marino and the Vatican in Italy; shared hole edges"
+     ";;; make the neighbours without a link.  Hamburg shares outer boundary"
+     ";;; edges.  The Warsaw Capital Region is cut out of Mazovia."
      ";;; Islands are extra rings of the same province, including Texel, the"
      ";;; Wadden islands, Zeeland's delta, Rügen, Sylt, Fehmarn, Bornholm,"
      ";;; Funen, Zealand, Lolland, Falster, Møn, the Hel peninsula, the"
@@ -5692,11 +6339,12 @@
      ";;; sea zone too; the microstates are filled by their own provinces."
      ";;;"
      ";;; Outlines adapted from Eurostat GISCO NUTS 2021 level-2 regions"
-     ";;; (1:3 million generalisation) and GISCO Countries 2020 (1:3 million)"
-     ";;; for the non-NUTS countries, projected with an equirectangular"
-     ";;; projection at standard parallel 52.15 degrees (255 pixels per"
-     ";;; degree of latitude) and rounded to integer map units.  Kosovo's ring"
-     ";;; is the gap left by its NUTS 2021 neighbours."
+     ";;; (1:3 million generalisation), GISCO Countries 2020 (1:3 million) for"
+     ";;; the non-NUTS countries and GeoBoundaries ADM1 for Ukraine and Moldova"
+     ";;; (clipped and partitioned on the CNTR outlines), projected with an"
+     ";;; equirectangular projection at standard parallel 52.15 degrees (255"
+     ";;; pixels per degree of latitude) and rounded to integer map units."
+     ";;; Kosovo's ring is the gap left by its NUTS 2021 neighbours."
      ";;; Rebuild this file with tools/build_demo_map.scm; the bundled source"
      ";;; data and the recipe are in the repository (docs/contributing.org)."
      ";;;"

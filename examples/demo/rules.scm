@@ -72,8 +72,9 @@
 ;; Holland, Brabant), Denmark and Sweden in the north, Prussia, Bavaria,
 ;; Austria, Bohemia, Poland and Hungary in the centre, Venice in Italy,
 ;; France in the west, and Castile and Portugal in Iberia.  They meet in
-;; Germany, the Alps and the Balkans, and every land province is claimed on
-;; tick 32.  Islands and coasts joined by the map's strait links (Zealand to
+;; Germany, the Alps, the Balkans, Ukraine and Moldova, and every land
+;; province is claimed on tick 55.  Islands and coasts joined by the map's
+;; strait links (Zealand to
 ;; Scania, Corsica to Provence, Sardinia to Corsica, Sicily to Calabria, the
 ;; Balearic Islands to Valencia, Malta to Sicily, and the Aegean and Ionian
 ;; islands to the Greek mainland) are reached like any other neighbour.

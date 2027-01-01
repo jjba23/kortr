@@ -429,6 +429,14 @@ and then a setup-only file to prove the module reset, and loads a file without
   zooms, hover and click pick through the ID buffer, map modes switch and
   Space steps ticks through a live =ScenarioSession=.  The implementation is
   =src/window.rs= and =src/render/view.rs=.
+- *Done in 0.14.0*: the window draws an on-screen control cluster over the
+  finished software frame — pan arrows, fit, zoom in/out, tick and map-mode
+  buttons — with mouse hit testing, hover highlighting and a pointer cursor,
+  plus =Tab= / =Shift+Tab= focus order, =Enter= or =Space= activation and
+  =Escape= clearing focus.  The focused or hovered control label appears in
+  the window title (no font dependency; icons are geometric).  The layout,
+  drawing and hit tests live in =src/window/hud.rs=; =src/window.rs= routes
+  input and focus.
 - Remaining: the other desktop platforms through the same host boundary; the
   ID tile generator and disk cache; Compatibility and Native backends behind
   =RendererHost= and =MapRenderer= (the seam and plan selection exist; only

@@ -53,13 +53,17 @@ scenario is opened; static map data needs no Guile).  --ticks, --load and
 --log cannot be used with it, while --save, --out, --language, --as-realm
 and --map-mode work on the replayed state.
 
---window opens a native Wayland or X11 window with the software renderer:
-drag or use the arrow keys or WASD to pan, scroll or use +/- to zoom around the
-cursor, F fits the map, 1-5 or M switch map modes, Space advances one tick when
-rules are loaded (not in a replay), and Q or Escape closes the window.  A
-click selects a province; the title shows the selected and hovered names.  It
-cannot be combined with --out; --save and --log are written when the window
-closes, so they include ticks stepped interactively.
+--window opens a native Wayland or X11 window with the software renderer.
+On-screen buttons in the lower-left corner pan, zoom, fit the map, advance a
+tick when rules are loaded (not in a replay) and switch map modes for mouse
+users; Tab and Shift+Tab move keyboard focus between them, Enter or Space
+activates the focused button, and Escape clears focus or closes the window.
+Drag or use the arrow keys or WASD to pan, scroll or use +/- to zoom around
+the cursor, F fits, 1-5 or M switch map modes, Space advances a tick when no
+button is focused, and Q closes the window.  A click selects a province; the
+title shows the selected and hovered names, the focused or hovered control and
+the replay state.  It cannot be combined with --out; --save and --log are
+written when the window closes, so they include ticks stepped interactively.
 
 Localized names are resolved for the viewer: --as-realm puts that realm's
 language (set by rules.scm) first, then --language tags in order, then the
